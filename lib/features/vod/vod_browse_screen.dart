@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/brand.dart';
 import '../../app/hero_provider.dart';
 import '../../app/shell_providers.dart';
 import '../../app/ui_scale.dart';
@@ -136,9 +137,11 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
         rows.add(
           _Row(
             title: 'Continuar assistindo',
+            wide: true,
             children: [
               for (final item in cont)
                 PosterCard.movie(
+                  wide: true,
                   key: ValueKey('c:${item.movie.key}'),
                   movie: item.movie,
                   progress: item.entry.fraction,
@@ -171,9 +174,11 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
         rows.add(
           _Row(
             title: 'Continuar assistindo',
+            wide: true,
             children: [
               for (final item in cont)
                 PosterCard.series(
+                  wide: true,
                   key: ValueKey('c:${item.series.key}'),
                   series: item.series,
                   progress: item.resume?.fraction,
@@ -271,30 +276,40 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.children});
+  const _Row({required this.title, required this.children, this.wide = false});
   final String title;
   final List<Widget> children;
 
+  /// Cartões 16:9 (Continuar assistindo).
+  final bool wide;
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 6),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      ),
-      SizedBox(
-        height: kPosterHeight + 48,
-        child: FocusTraversalGroup(
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            children: children,
+  Widget build(BuildContext context) {
+    final scale = UiScale.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(scale(40), scale(14), scale(40), 0),
+          child: Text(
+            title,
+            style: TextStyle(fontSize: scale(19), fontWeight: FontWeight.w800),
           ),
         ),
-      ),
-    ],
-  );
+        SizedBox(
+          height: posterRowHeight(context, wide: wide),
+          child: FocusTraversalGroup(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: EdgeInsets.symmetric(horizontal: scale(34)),
+              children: children,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _SeeAll extends StatelessWidget {
@@ -302,16 +317,31 @@ class _SeeAll extends StatelessWidget {
   final VoidCallback onSelect;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: kPosterWidth,
-    child: FocusableTile(
-      onSelect: onSelect,
-      child: const SizedBox(
-        height: kPosterHeight,
-        child: Center(child: Text('Ver todos')),
+  Widget build(BuildContext context) {
+    final f = UiScale.of(context).factor;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 6 * f, vertical: 12),
+      child: FocusableTile(
+        onSelect: onSelect,
+        focusScale: 1.08,
+        radius: BorderRadius.circular(Brand.radius),
+        child: Container(
+          width: kPosterWidth * f,
+          height: kPosterHeight * f,
+          decoration: BoxDecoration(
+            color: Brand.surface,
+            borderRadius: BorderRadius.circular(Brand.radius),
+          ),
+          child: const Center(
+            child: Text(
+              'Ver todos',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _GroupScreen extends StatelessWidget {

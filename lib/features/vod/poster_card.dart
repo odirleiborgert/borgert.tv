@@ -4,14 +4,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
 import '../../app/vod_providers.dart';
+import '../../app/ui_scale.dart';
 import '../../core/vod/tmdb.dart';
 import '../../core/vod/vod_catalog.dart';
 import '../../widgets/focusable_tile.dart';
+import '../../widgets/shimmer.dart';
 
-const kPosterWidth = 140.0;
-const kPosterHeight = 210.0;
+const kPosterWidth = 150.0;
+const kPosterHeight = 225.0;
+const kWideWidth = 300.0;
+const kWideHeight = 169.0;
 
-/// Capa de filme ou série. Pede os dados ao TMDB só quando aparece na tela.
+/// Espaço do nome/legenda abaixo da imagem + folga para a capa crescer.
+const _below = 52.0;
+const _growRoom = 24.0;
+
+/// Altura de uma fileira de capas (vertical) ou de cartões largos (16:9).
+double posterRowHeight(BuildContext context, {bool wide = false}) {
+  final f = UiScale.of(context).factor;
+  return (wide ? kWideHeight : kPosterHeight) * f + _below * f + _growRoom;
+}
+
+/// Capa de filme ou série (vertical) ou cartão largo 16:9 (Continuar).
+/// Pede os dados ao TMDB só quando aparece na tela.
 class PosterCard extends ConsumerWidget {
   const PosterCard.movie({
     super.key,
@@ -21,6 +36,7 @@ class PosterCard extends ConsumerWidget {
     this.progress,
     this.caption,
     this.onRemove,
+    this.wide = false,
   }) : series = null;
   const PosterCard.series({
     super.key,
@@ -30,6 +46,7 @@ class PosterCard extends ConsumerWidget {
     this.progress,
     this.caption,
     this.onRemove,
+    this.wide = false,
   }) : movie = null;
 
   final VodMovie? movie;
@@ -46,67 +63,117 @@ class PosterCard extends ConsumerWidget {
   /// Delete/Backspace/menu ou clique longo.
   final VoidCallback? onRemove;
 
+  /// Cartão 16:9 com a imagem de fundo (Continuar assistindo).
+  final bool wide;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scale = UiScale.of(context);
     final m = movie, sr = series;
     final name = m != null ? m.name : sr!.name;
     final year = m != null ? m.year : sr!.year;
     final logo = m != null ? m.logo : sr!.logo;
-    final TmdbInfo? info = movie != null
-        ? ref.watch(movieInfoProvider(movie!.key)).value
-        : ref.watch(seriesInfoProvider(series!.key)).value;
-    final image = info?.posterUrl ?? logo;
+    final infoAsync = m != null
+        ? ref.watch(movieInfoProvider(m.key))
+        : ref.watch(seriesInfoProvider(sr!.key));
+    final TmdbInfo? info = infoAsync.value;
+    final image = wide
+        ? (info?.backdropUrl ?? info?.posterUrl)
+        : (info?.posterUrl ?? logo);
     final shownYear = year ?? info?.year;
+    final w = (wide ? kWideWidth : kPosterWidth) * scale.factor;
+    final h = (wide ? kWideHeight : kPosterHeight) * scale.factor;
+    final radius = BorderRadius.circular(Brand.radius);
+    final namePoster = NamePoster(name: name);
 
-    Widget card = SizedBox(
-      width: kPosterWidth,
-      child: FocusableTile(
-        autofocus: autofocus,
-        onSelect: onSelect,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
+    final Widget picture;
+    if (image != null) {
+      picture = Image.network(
+        image,
+        fit: BoxFit.cover,
+        cacheWidth: (w * 2).round(),
+        loadingBuilder: (_, child, progress) => progress == null
+            ? child
+            : Shimmer(width: w, height: h, radius: radius),
+        errorBuilder: (_, _, _) => namePoster,
+      );
+    } else if (infoAsync.isLoading) {
+      picture = Shimmer(width: w, height: h, radius: radius);
+    } else {
+      picture = namePoster;
+    }
+
+    Widget card = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: scale(6),
+        vertical: _growRoom / 2,
+      ),
+      child: SizedBox(
+        width: w,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FocusableTile(
+              autofocus: autofocus,
+              onSelect: onSelect,
+              focusScale: 1.08,
+              showBackground: false,
+              radius: radius,
+              child: ClipRRect(
+                borderRadius: radius,
+                child: SizedBox(
+                  width: w,
+                  height: h,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      picture,
+                      if (progress != null)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 4,
+                            color: Brand.accent,
+                            backgroundColor: Colors.black54,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Toque no nome/legenda também abre (celular).
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onSelect,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: kPosterWidth - 8,
-                      height: kPosterHeight - 12,
-                      child: image == null
-                          ? NamePoster(name: name)
-                          : Image.network(
-                              image,
-                              fit: BoxFit.cover,
-                              cacheWidth: 300,
-                              errorBuilder: (_, _, _) => NamePoster(name: name),
-                            ),
+                  SizedBox(height: scale(8)),
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: scale(14),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (progress != null)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 4,
-                        color: Brand.accent,
-                        backgroundColor: Colors.black54,
-                      ),
+                  Text(
+                    caption ?? shownYear?.toString() ?? '',
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: Brand.textSecondary,
+                      fontSize: scale(12),
                     ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(
-                caption ?? shownYear?.toString() ?? '',
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -136,21 +203,25 @@ class NamePoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    alignment: Alignment.center,
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(
+    alignment: Alignment.bottomLeft,
+    padding: const EdgeInsets.all(12),
+    decoration: const BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Brand.accent.withValues(alpha: 0.45), Brand.surface],
+        colors: [Brand.surfaceHigh, Color(0xFF0E2A33)],
       ),
     ),
     child: Text(
       name,
-      textAlign: TextAlign.center,
       maxLines: 4,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      style: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w900,
+        height: 1.1,
+        letterSpacing: -0.3,
+      ),
     ),
   );
 }
@@ -161,13 +232,16 @@ class PosterGrid extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => GridView.builder(
-    padding: const EdgeInsets.all(20),
-    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: kPosterWidth + 10,
-      mainAxisExtent: kPosterHeight + 48,
-    ),
-    itemCount: children.length,
-    itemBuilder: (_, i) => children[i],
-  );
+  Widget build(BuildContext context) {
+    final f = UiScale.of(context).factor;
+    return GridView.builder(
+      padding: const EdgeInsets.all(20),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: kPosterWidth * f + 12 * f,
+        mainAxisExtent: posterRowHeight(context),
+      ),
+      itemCount: children.length,
+      itemBuilder: (_, i) => children[i],
+    );
+  }
 }
