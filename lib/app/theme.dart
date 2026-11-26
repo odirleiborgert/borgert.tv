@@ -3,15 +3,122 @@ import 'package:material_ui/material_ui.dart';
 import 'brand.dart';
 
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: Brand.accent,
-    brightness: Brightness.dark,
-  ).copyWith(primary: Brand.accent, surface: Brand.surface);
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: Brand.accent,
+        brightness: Brightness.dark,
+      ).copyWith(
+        primary: Brand.accent,
+        onPrimary: Brand.onAccent,
+        secondary: Brand.accentDark,
+        surface: Brand.surface,
+        onSurface: Brand.textPrimary,
+        onSurfaceVariant: Brand.textSecondary,
+        surfaceContainerHigh: Brand.surfaceHigh,
+      );
+  final shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(Brand.radius),
+  );
   return ThemeData(
     colorScheme: scheme,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: Brand.background,
-    focusColor: Brand.accent.withValues(alpha: 0.35),
+    canvasColor: Brand.background,
+    focusColor: Brand.accent.withValues(alpha: 0.30),
     useMaterial3: true,
+    textTheme: const TextTheme(
+      headlineLarge: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -1),
+      headlineMedium: TextStyle(
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.8,
+      ),
+      titleLarge: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.3),
+      titleMedium: TextStyle(fontWeight: FontWeight.w700),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: Brand.accent,
+        foregroundColor: Brand.onAccent,
+        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        shape: shape,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Brand.textPrimary,
+        backgroundColor: Colors.white.withValues(alpha: 0.12),
+        side: BorderSide.none,
+        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        shape: shape,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: Brand.textPrimary,
+        shape: shape,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Brand.surfaceHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Brand.surfaceHigh,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Brand.radius),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Brand.radius),
+        borderSide: const BorderSide(color: Brand.accent, width: 2),
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: Brand.accent,
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeUpPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeUpPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeUpPageTransitionsBuilder(),
+        TargetPlatform.macOS: FadeUpPageTransitionsBuilder(),
+        TargetPlatform.iOS: FadeUpPageTransitionsBuilder(),
+      },
+    ),
   );
+}
+
+/// Entrada de tela: esmaece e sobe um pouco.
+class FadeUpPageTransitionsBuilder extends PageTransitionsBuilder {
+  const FadeUpPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Brand.normal;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 0.03),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
 }

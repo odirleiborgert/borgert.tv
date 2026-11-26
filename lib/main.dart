@@ -5,24 +5,36 @@ import 'package:media_kit/media_kit.dart';
 import 'app/brand.dart';
 import 'app/home_gate.dart';
 import 'app/theme.dart';
+import 'app/ui_scale.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  runApp(const ProviderScope(child: BboxApp()));
+  final tv = await detectTvDevice();
+  runApp(ProviderScope(child: BboxApp(tvDevice: tv)));
 }
 
 class BboxApp extends StatelessWidget {
-  const BboxApp({super.key, this.home});
+  const BboxApp({super.key, this.home, this.tvDevice = false});
 
   /// Tela inicial; null = decide entre adicionar lista e ao vivo.
   final Widget? home;
+
+  /// Rodando numa Android TV / TV Box.
+  final bool tvDevice;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: Brand.name,
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    builder: (context, child) => UiScaleScope(
+      scale: UiScale.resolve(
+        width: MediaQuery.sizeOf(context).width,
+        tvDevice: tvDevice,
+      ),
+      child: child ?? const SizedBox(),
+    ),
     home: home ?? const HomeGate(),
   );
 }
