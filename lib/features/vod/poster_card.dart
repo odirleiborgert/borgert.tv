@@ -154,3 +154,20 @@ class NamePoster extends StatelessWidget {
     ),
   );
 }
+
+/// Grade de capas (busca, "Ver todos").
+class PosterGrid extends StatelessWidget {
+  const PosterGrid({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => GridView.builder(
+    padding: const EdgeInsets.all(20),
+    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: kPosterWidth + 10,
+      mainAxisExtent: kPosterHeight + 48,
+    ),
+    itemCount: children.length,
+    itemBuilder: (_, i) => children[i],
+  );
+}

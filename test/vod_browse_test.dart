@@ -96,14 +96,6 @@ void main() {
     expect(find.text('Sintel'), findsNothing);
   });
 
-  testWidgets('busca filtra (sem acento)', (tester) async {
-    await pump(tester, VodSection.movies);
-    await tester.enterText(find.byType(TextField), 'acao');
-    await tester.pumpAndSettle();
-    expect(find.text('Ação Total'), findsWidgets);
-    expect(find.text('Sintel'), findsNothing);
-  });
-
   testWidgets('Enter na capa abre a ficha', (tester) async {
     await pump(tester, VodSection.movies);
     await tester.tap(find.text('Sintel').first);
@@ -111,15 +103,20 @@ void main() {
     expect(find.byType(MovieDetailsScreen), findsOneWidget);
   });
 
-  testWidgets('teclado: ↓ sai da busca para as capas e Enter abre', (
-    tester,
-  ) async {
+  testWidgets('teclado: ↓ chega às capas e Enter abre', (tester) async {
     await pump(tester, VodSection.movies);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(MovieDetailsScreen), findsOneWidget);
+  });
+
+  testWidgets('sem campo de busca na tela (a busca é pela lupa)', (
+    tester,
+  ) async {
+    await pump(tester, VodSection.movies);
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('sem lista → aviso', (tester) async {
@@ -191,7 +188,7 @@ void main() {
     );
     await tester.sendKeyEvent(
       LogicalKeyboardKey.arrowDown,
-    ); // busca → primeira capa (Continuar)
+    ); // primeira capa (Continuar) já tem o foco
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await tester.pumpAndSettle();

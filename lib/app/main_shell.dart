@@ -5,10 +5,13 @@ import '../core/storage.dart';
 import '../features/lists/lists_screen.dart';
 import '../features/live/live_screen.dart';
 import '../features/onboarding/welcome_screen.dart';
+import '../features/vod/search_screen.dart';
 import '../features/vod/vod_browse_screen.dart';
 import '../widgets/focusable_tile.dart';
 import 'brand.dart';
 import 'providers.dart';
+import 'shell_providers.dart';
+import 'ui_scale.dart';
 
 const kTabs = ['Ao vivo', 'Filmes', 'Séries', 'Listas'];
 
@@ -39,54 +42,141 @@ class _MainShellState extends ConsumerState<MainShell> {
     }
   }
 
+  bool get _vodTab => _tab == 1 || _tab == 2;
+
+  void _openSearch() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SearchScreen(
+        section: _tab == 1 ? VodSection.movies : VodSection.series,
+      ),
+    ),
+  );
+
+  void _select(int i) {
+    if (i == _tab) return;
+    ref.read(topBarSolidProvider.notifier).set(false);
+    setState(() => _tab = i);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scale = UiScale.of(context);
+    final barHeight = kTopBarHeight * scale.factor;
+    // Filmes/Séries: barra transparente sobre o destaque até rolar.
+    final solid = !_vodTab || ref.watch(topBarSolidProvider);
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            FocusTraversalGroup(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                child: Row(
-                  children: [
-                    const BrandLogo(),
-                    const SizedBox(width: 24),
-                    for (var i = 0; i < kTabs.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: FocusableTile(
-                          selected: i == _tab,
-                          onSelect: () => setState(() => _tab = i),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            top: _vodTab ? 0 : barHeight + MediaQuery.paddingOf(context).top,
+            child: FocusTraversalGroup(
+              child: KeyedSubtree(key: ValueKey(_tab), child: _content()),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: AnimatedContainer(
+              duration: Brand.normal,
+              decoration: BoxDecoration(
+                color: solid
+                    ? Brand.background.withValues(alpha: 0.96)
+                    : Colors.transparent,
+                gradient: solid
+                    ? null
+                    : const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xB30A0D12), Color(0x000A0D12)],
+                      ),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: SizedBox(
+                  height: barHeight,
+                  child: FocusTraversalGroup(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: scale(32)),
+                      child: Row(
+                        children: [
+                          BrandLogo(size: scale(28)),
+                          SizedBox(width: scale(28)),
+                          for (var i = 0; i < kTabs.length; i++)
+                            _TabLabel(
+                              text: kTabs[i],
+                              active: i == _tab,
+                              onSelect: () => _select(i),
                             ),
-                            child: Text(
-                              kTabs[i],
-                              style: TextStyle(
-                                fontWeight: i == _tab
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: i == _tab
-                                    ? Colors.white
-                                    : Colors.white70,
+                          const Spacer(),
+                          if (_vodTab)
+                            FocusableTile(
+                              onSelect: _openSearch,
+                              child: Padding(
+                                padding: EdgeInsets.all(scale(8)),
+                                child: Tooltip(
+                                  message: 'Buscar',
+                                  child: Icon(Icons.search, size: scale(26)),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                        ],
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
             ),
-            Expanded(
-              child: FocusTraversalGroup(
-                child: KeyedSubtree(key: ValueKey(_tab), child: _content()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aba em texto: ativa em branco com sublinhado verde-água.
+class _TabLabel extends StatelessWidget {
+  const _TabLabel({
+    required this.text,
+    required this.active,
+    required this.onSelect,
+  });
+  final String text;
+  final bool active;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = UiScale.of(context);
+    return Padding(
+      padding: EdgeInsets.only(right: scale(4)),
+      child: FocusableTile(
+        onSelect: onSelect,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: scale(12),
+            vertical: scale(6),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: scale(15),
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+                  color: active ? Brand.textPrimary : Brand.textSecondary,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 3),
+              AnimatedContainer(
+                duration: Brand.fast,
+                height: 2,
+                width: active ? scale(18) : 0,
+                color: Brand.accent,
+              ),
+            ],
+          ),
         ),
       ),
     );

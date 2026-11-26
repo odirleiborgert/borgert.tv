@@ -1,7 +1,8 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/shell_providers.dart';
+import '../../app/ui_scale.dart';
 import '../../app/vod_providers.dart';
 import '../../app/watch_providers.dart';
 import '../../core/vod/watch_history.dart';
@@ -9,6 +10,7 @@ import '../player/playable.dart';
 import '../../core/storage.dart';
 import '../../core/vod/vod_catalog.dart';
 import '../../widgets/back_on_esc.dart';
+import '../../widgets/focus_first.dart';
 import '../../widgets/focusable_tile.dart';
 import '../onboarding/welcome_screen.dart';
 import 'details_screen.dart';
@@ -37,16 +39,7 @@ class VodBrowseScreen extends ConsumerStatefulWidget {
 }
 
 class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
-  final _search = TextEditingController();
-  String _query = '';
-
   bool get _movies => widget.section == VodSection.movies;
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,44 +56,22 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
 
   Widget _content(VodCatalog c) {
     final empty = _movies ? c.movies.isEmpty : c.series.isEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-          child: Shortcuts(
-            shortcuts: const {
-              SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
-              SingleActivator(LogicalKeyboardKey.arrowUp):
-                  PreviousFocusIntent(),
-            },
-            child: TextField(
-              controller: _search,
-              autofocus: true,
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: _movies ? 'Buscar filmes' : 'Buscar séries',
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-          ),
+    if (empty) {
+      return Center(
+        child: Text(
+          _movies ? 'Nenhum filme nesta lista.' : 'Nenhuma série nesta lista.',
         ),
-        Expanded(
-          child: empty
-              ? Center(
-                  child: Text(
-                    _movies
-                        ? 'Nenhum filme nesta lista.'
-                        : 'Nenhuma série nesta lista.',
-                  ),
-                )
-              : _query.trim().isEmpty
-              ? _rows(c)
-              : _results(c),
-        ),
-      ],
+      );
+    }
+    return NotificationListener<ScrollUpdateNotification>(
+      // Barra de abas ganha fundo quando o conteúdo rola.
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical) {
+          ref.read(topBarSolidProvider.notifier).set(n.metrics.pixels > 40);
+        }
+        return false;
+      },
+      child: _rows(c),
     );
   }
 
@@ -235,43 +206,44 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
     final groups = _movies ? c.movieGroups : c.seriesGroups;
     final top = _topRows();
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(
+        top: kTopBarHeight * UiScale.of(context).factor,
+        bottom: 24,
+      ),
       itemCount: top.length + groups.length,
       itemBuilder: (context, index) {
+        if (index == 0) {
+          // Foco inicial na primeira capa (o destaque assume depois).
+          return FocusFirst(
+            child: index < top.length ? top[0] : _groupRow(c, groups, 0),
+          );
+        }
         if (index < top.length) return top[index];
-        final i = index - top.length;
-        final g = groups[i];
-        final cards = _movies
-            ? [for (final m in c.moviesIn(g)) _movieCard(m)]
-            : [for (final s in c.seriesIn(g)) _seriesCard(s)];
-        return _Row(
-          title: g,
-          children: [
-            ...cards.take(_rowLimit),
-            if (cards.length > _rowLimit)
-              _SeeAll(
-                onSelect: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => _GroupScreen(title: g, children: cards),
-                  ),
-                ),
-              ),
-          ],
-        );
+        return _groupRow(c, groups, index - top.length);
       },
     );
   }
 
-  Widget _results(VodCatalog c) {
+  /// Fileira de um grupo (até 30 capas + "Ver todos").
+  Widget _groupRow(VodCatalog c, List<String> groups, int i) {
+    final g = groups[i];
     final cards = _movies
-        ? [for (final m in c.searchMovies(_query)) _movieCard(m)]
-        : [for (final s in c.searchSeries(_query)) _seriesCard(s)];
-    if (cards.isEmpty) {
-      return const Center(
-        child: Text('Nada com esse nome. Tente uma parte do nome.'),
-      );
-    }
-    return _Grid(children: cards);
+        ? [for (final m in c.moviesIn(g)) _movieCard(m)]
+        : [for (final s in c.seriesIn(g)) _seriesCard(s)];
+    return _Row(
+      title: g,
+      children: [
+        ...cards.take(_rowLimit),
+        if (cards.length > _rowLimit)
+          _SeeAll(
+            onSelect: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => _GroupScreen(title: g, children: cards),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _movieCard(VodMovie m) => PosterCard.movie(
@@ -314,22 +286,6 @@ class _Row extends StatelessWidget {
   );
 }
 
-class _Grid extends StatelessWidget {
-  const _Grid({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => GridView.builder(
-    padding: const EdgeInsets.all(20),
-    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: kPosterWidth + 10,
-      mainAxisExtent: kPosterHeight + 48,
-    ),
-    itemCount: children.length,
-    itemBuilder: (_, i) => children[i],
-  );
-}
-
 class _SeeAll extends StatelessWidget {
   const _SeeAll({required this.onSelect});
   final VoidCallback onSelect;
@@ -356,7 +312,7 @@ class _GroupScreen extends StatelessWidget {
   Widget build(BuildContext context) => BackOnEsc(
     child: Scaffold(
       appBar: AppBar(title: Text(title), backgroundColor: Colors.transparent),
-      body: _Grid(children: children),
+      body: PosterGrid(children: children),
     ),
   );
 }

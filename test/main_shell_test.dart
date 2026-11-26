@@ -3,12 +3,14 @@ import 'package:bbox/app/providers.dart';
 import 'package:bbox/app/vod_providers.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/features/lists/lists_screen.dart';
+import 'package:bbox/features/vod/search_screen.dart';
 import 'package:bbox/features/live/live_screen.dart';
 import 'package:bbox/features/onboarding/welcome_screen.dart';
 import 'package:bbox/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
 import 'focus_helpers.dart';
@@ -79,4 +81,55 @@ void main() {
     await pressKey(tester, LogicalKeyboardKey.enter);
     expect(find.byType(ListsScreen), findsOneWidget);
   });
+
+  testWidgets('lupa só em Filmes/Séries; abre a busca e Esc volta', (
+    tester,
+  ) async {
+    await pumpHome(
+      tester,
+      MemoryStorage()
+        ..playlist = pl()
+        ..vod = pl(),
+    );
+    expect(find.byTooltip('Buscar'), findsNothing, reason: 'Ao vivo');
+    await tester.tap(find.text('Filmes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Buscar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsOneWidget);
+    expect(find.text('Buscar filmes'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsNothing);
+  });
+
+  testWidgets('lupa alcançável pelo controle', (tester) async {
+    await pumpHome(tester, MemoryStorage()..vod = pl());
+    await pressKey(tester, LogicalKeyboardKey.arrowUp);
+    for (var i = 0; i < 6 && focusedTooltip() != 'Buscar'; i++) {
+      await pressKey(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(focusedTooltip(), 'Buscar');
+    await pressKey(tester, LogicalKeyboardKey.enter);
+    expect(find.byType(SearchScreen), findsOneWidget);
+  });
+}
+
+/// Tooltip do item focado (ícones).
+String? focusedTooltip() {
+  final ctx = FocusManager.instance.primaryFocus?.context;
+  if (ctx == null) return null;
+  String? found;
+  void visit(Element e) {
+    if (found != null) return;
+    final w = e.widget;
+    if (w is Tooltip) {
+      found = w.message;
+      return;
+    }
+    e.visitChildren(visit);
+  }
+
+  (ctx as Element).visitChildren(visit);
+  return found;
 }
