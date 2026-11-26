@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.bbox" "\0"
-            VALUE "FileDescription", "bbox" "\0"
+            VALUE "FileDescription", "Bbox" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "bbox" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.bbox. All rights reserved." "\0"
             VALUE "OriginalFilename", "bbox.exe" "\0"
-            VALUE "ProductName", "bbox" "\0"
+            VALUE "ProductName", "Bbox" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

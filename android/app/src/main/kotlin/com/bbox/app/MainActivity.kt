@@ -1,4 +1,4 @@
-package com.bbox.bbox
+package com.bbox.app
 
 import io.flutter.embedding.android.FlutterActivity
 
