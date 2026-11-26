@@ -1,4 +1,5 @@
 import 'package:bbox/features/player/next_episode_overlay.dart';
+import 'package:bbox/features/player/player_key_scope.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,4 +52,47 @@ void main() {
     await tester.pump(const Duration(seconds: 12));
     expect(calls, ['play']);
   });
+
+  testWidgets(
+    'dentro do player (que já tem o foco): Enter toca e Esc cancela',
+    (tester) async {
+      final calls = <String>[];
+      final show = ValueNotifier(false);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PlayerKeyScope(
+              onKey: (_) => false,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: show,
+                builder: (_, v, _) => v
+                    ? NextEpisodeOverlay(
+                        title: 'E2',
+                        onPlay: () => calls.add('play'),
+                        onCancel: () => calls.add('cancel'),
+                      )
+                    : const SizedBox(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      show.value = true;
+      await tester.pump();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(calls, ['play']);
+
+      show.value = false;
+      await tester.pump();
+      show.value = true;
+      await tester.pump();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(calls, ['play', 'cancel']);
+    },
+  );
 }

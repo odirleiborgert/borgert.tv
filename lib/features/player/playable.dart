@@ -11,6 +11,7 @@ import '../../app/watch_providers.dart';
 import '../../core/vod/vod_catalog.dart';
 import 'next_episode_overlay.dart';
 import 'player_key_scope.dart';
+import 'vod_session.dart';
 import 'player_keys.dart';
 import 'tune_tracker.dart';
 import 'vod_controls.dart';
@@ -77,11 +78,9 @@ class VodPlayerScreen extends ConsumerStatefulWidget {
 const _saveEvery = Duration(seconds: 10);
 
 class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
-  late final WatchHistoryNotifier _history = ref.read(
-    watchHistoryProvider.notifier,
-  );
+  late final WatchHistoryNotifier _history;
+  late final VodSession _session;
   Timer? _saveTimer;
-  bool _ended = false;
   bool _showNext = false;
   bool _handingOver = false;
   late final Player _player = Player();
@@ -103,6 +102,9 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    // Lido já aqui: no dispose o ref não pode mais ser usado.
+    _history = ref.read(watchHistoryProvider.notifier);
+    _session = VodSession(item: widget.item, record: _history.record);
     _tracker.addListener(_onTracker);
     final s = _player.stream;
     _subs
@@ -139,7 +141,11 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       )
       ..add(
         s.completed.listen((done) {
-          if (done) _onEnded();
+          if (done) {
+            _onEnded();
+          } else {
+            _session.resumed();
+          }
         }),
       )
       ..add(s.error.listen((_) => _tracker.onError()));
@@ -168,35 +174,29 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
     });
   }
 
-  /// Grava onde parou (filmes e episódios com chave).
-  void _saveProgress({bool finished = false}) {
-    final key = widget.item.progressKey;
-    if (key == null || _duration <= Duration.zero) return;
-    _history.record(
-      key: key,
-      position: finished ? _duration : _position,
-      duration: _duration,
-      url: widget.item.source.url,
-      seriesKey: widget.item.seriesKey,
-    );
-  }
+  void _saveProgress() => _session.save(_position, _duration);
 
   void _onEnded() {
-    if (_ended || !mounted) return;
-    _ended = true;
-    _saveProgress(finished: true);
-    if (widget.item.next != null) {
-      setState(() => _showNext = true);
-    } else {
-      _back(force: true);
+    if (!mounted || _showNext) return;
+    switch (_session.completed(_position, _duration)) {
+      case EndAction.showNext:
+        setState(() => _showNext = true);
+      case EndAction.back:
+        _back(force: true);
+      case EndAction.none:
+        _show(stay: true); // acabou antes da hora: fica com os controles
     }
   }
 
-  /// Troca este player pelo do próximo episódio.
+  /// Troca este player pelo do próximo episódio (uma vez só).
   Future<void> _playNext() async {
-    final next = await widget.item.next?.call();
-    if (next == null || !mounted) return;
-    _saveProgress(finished: _ended);
+    final next = await _session.takeNext();
+    if (!mounted) return;
+    if (next == null) {
+      if (_showNext) _back(force: true);
+      return;
+    }
+    _session.finish(_position, _duration);
     _handingOver = true;
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
@@ -251,6 +251,8 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
 
   /// true = tecla tratada.
   bool _onKey(LogicalKeyboardKey key) {
+    // Com o aviso do próximo episódio na tela, as teclas são dele.
+    if (_showNext) return false;
     final action = actionForVod(key);
     if (action == null) {
       // Qualquer outra tecla (↑/↓, OK) só mostra os controles.
@@ -308,11 +310,17 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       s.cancel();
     }
     _saveTimer?.cancel();
-    if (!_ended) _saveProgress();
-    _history.flush();
+    // Primeiro solta o vídeo (nada pode impedir isso).
     if (_fullscreen && !_handingOver) defaultExitNativeFullscreen();
     _player.dispose();
     _keys.dispose();
+    // Gravar mexe no estado do app: fora do desmontar da tela.
+    final session = _session, history = _history;
+    final pos = _position, dur = _duration;
+    Future(() {
+      session.finish(pos, dur);
+      return history.flush();
+    });
     super.dispose();
   }
 
