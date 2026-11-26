@@ -22,8 +22,14 @@ final to = DateTime.utc(2026, 11, 28);
 
 void main() {
   test('parseXmltvTime converte fuso para UTC', () {
-    expect(parseXmltvTime('20261126200000 -0300'), DateTime.utc(2026, 11, 26, 23));
-    expect(parseXmltvTime('20261126200000 +0100'), DateTime.utc(2026, 11, 26, 19));
+    expect(
+      parseXmltvTime('20261126200000 -0300'),
+      DateTime.utc(2026, 11, 26, 23),
+    );
+    expect(
+      parseXmltvTime('20261126200000 +0100'),
+      DateTime.utc(2026, 11, 26, 19),
+    );
     expect(parseXmltvTime('20261126200000'), DateTime.utc(2026, 11, 26, 20));
   });
 
@@ -33,18 +39,24 @@ void main() {
     expect(d.channelNames['Globo.br'], ['Globo']);
   });
 
-  test('programas ordenados, entidades decodificadas, fora da janela descartados', () {
-    final d = parseXmltv(xml, from: from, to: to);
-    final band = d.programmes['Band.br']!;
-    expect(band.map((p) => p.title), ['Jornal da Band', 'Futebol']);
-    expect(band.first, Programme(
-      start: DateTime.utc(2026, 11, 26, 23),
-      stop: DateTime.utc(2026, 11, 27),
-      title: 'Jornal da Band',
-      description: 'Notícias & mais',
-    ));
-    expect(d.programmes['Globo.br'], isNull);
-  });
+  test(
+    'programas ordenados, entidades decodificadas, fora da janela descartados',
+    () {
+      final d = parseXmltv(xml, from: from, to: to);
+      final band = d.programmes['Band.br']!;
+      expect(band.map((p) => p.title), ['Jornal da Band', 'Futebol']);
+      expect(
+        band.first,
+        Programme(
+          start: DateTime.utc(2026, 11, 26, 23),
+          stop: DateTime.utc(2026, 11, 27),
+          title: 'Jornal da Band',
+          description: 'Notícias & mais',
+        ),
+      );
+      expect(d.programmes['Globo.br'], isNull);
+    },
+  );
 
   test('Programme toJson/fromJson', () {
     final p = parseXmltv(xml, from: from, to: to).programmes['Band.br']!.first;
@@ -54,13 +66,17 @@ void main() {
   test('desempenho: 30 000 programas em menos de 2 s', () {
     final b = StringBuffer('<tv>');
     for (var c = 0; c < 300; c++) {
-      b.write('<channel id="C$c.br"><display-name>Canal $c</display-name></channel>');
+      b.write(
+        '<channel id="C$c.br"><display-name>Canal $c</display-name></channel>',
+      );
     }
     for (var i = 0; i < 30000; i++) {
       final h = (i ~/ 300) % 24;
       final hh = h.toString().padLeft(2, '0');
-      b.write('<programme start="20261127${hh}0000 +0000" stop="20261127${hh}5900 +0000" '
-          'channel="C${i % 300}.br"><title>Programa $i</title><desc>Descrição $i</desc></programme>');
+      b.write(
+        '<programme start="20261127${hh}0000 +0000" stop="20261127${hh}5900 +0000" '
+        'channel="C${i % 300}.br"><title>Programa $i</title><desc>Descrição $i</desc></programme>',
+      );
     }
     b.write('</tv>');
     final sw = Stopwatch()..start();
@@ -71,7 +87,8 @@ void main() {
   });
 
   test('descarta títulos de preenchimento "No Data"', () {
-    const x = '<tv><programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="A">'
+    const x =
+        '<tv><programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="A">'
         '<title>No Data</title></programme></tv>';
     expect(parseXmltv(x, from: from, to: to).programmes['A'], isNull);
   });

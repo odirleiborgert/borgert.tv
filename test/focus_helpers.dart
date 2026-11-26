@@ -12,6 +12,7 @@ String focusedText() {
     if (w is Text && w.data != null) texts.add(w.data!);
     e.visitChildren(visit);
   }
+
   (ctx as Element).visitChildren(visit);
   return texts.join(' ');
 }

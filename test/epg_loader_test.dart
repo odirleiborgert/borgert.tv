@@ -12,55 +12,84 @@ const guideXml = '''<tv>
 <programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="Band.br"><title>Jornal</title></programme>
 </tv>''';
 
-const channels = [Channel(number: 1, name: 'Band', url: 'u-band', group: 'G', tvgId: 'Band.br@SD')];
+const channels = [
+  Channel(
+    number: 1,
+    name: 'Band',
+    url: 'u-band',
+    group: 'G',
+    tvgId: 'Band.br@SD',
+  ),
+];
 final now = DateTime.utc(2026, 11, 26, 20, 30);
 
 EpgLoader loader(int status, List<int> body) =>
     EpgLoader(MockClient((_) async => http.Response.bytes(body, status)));
 
-Matcher msg(String m) => throwsA(isA<EpgLoadException>().having((e) => e.message, 'message', m));
+Matcher msg(String m) =>
+    throwsA(isA<EpgLoadException>().having((e) => e.message, 'message', m));
 
 void main() {
   test('XML puro', () async {
-    final g = await loader(200, utf8.encode(guideXml)).load('http://g/e.xml', channels, now);
+    final g = await loader(
+      200,
+      utf8.encode(guideXml),
+    ).load('http://g/e.xml', channels, now);
     expect(g.sourceUrl, 'http://g/e.xml');
     expect(g.fetchedAt, now);
     expect(g.nowFor('u-band', now)!.title, 'Jornal');
   });
 
   test('.gz', () async {
-    final g = await loader(200, gzip.encode(utf8.encode(guideXml))).load('http://g/e.xml.gz', channels, now);
+    final g = await loader(
+      200,
+      gzip.encode(utf8.encode(guideXml)),
+    ).load('http://g/e.xml.gz', channels, now);
     expect(g.nowFor('u-band', now)!.title, 'Jornal');
   });
 
   test('404', () async {
-    expect(loader(404, utf8.encode('x')).load('http://g', channels, now), msg('Não consegui baixar o guia'));
+    expect(
+      loader(404, utf8.encode('x')).load('http://g', channels, now),
+      msg('Não consegui baixar o guia'),
+    );
   });
 
   test('HTML', () async {
-    expect(loader(200, utf8.encode('<html><body>oi</body></html>')).load('http://g', channels, now),
-        msg('Isso não parece um guia XMLTV'));
+    expect(
+      loader(
+        200,
+        utf8.encode('<html><body>oi</body></html>'),
+      ).load('http://g', channels, now),
+      msg('Isso não parece um guia XMLTV'),
+    );
   });
 
   test('gzip corrompido', () async {
-    expect(loader(200, [0x1f, 0x8b, 1, 2, 3]).load('http://g', channels, now),
-        msg('Isso não parece um guia XMLTV'));
+    expect(
+      loader(200, [0x1f, 0x8b, 1, 2, 3]).load('http://g', channels, now),
+      msg('Isso não parece um guia XMLTV'),
+    );
   });
 
   test('guia em ISO-8859-1 mantém acentos', () async {
-    final bytes = latin1.encode('<?xml version="1.0" encoding="ISO-8859-1"?><tv>'
-        '<channel id="Band.br"><display-name>Band</display-name></channel>'
-        '<programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="Band.br">'
-        '<title>Manhã</title></programme></tv>');
+    final bytes = latin1.encode(
+      '<?xml version="1.0" encoding="ISO-8859-1"?><tv>'
+      '<channel id="Band.br"><display-name>Band</display-name></channel>'
+      '<programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="Band.br">'
+      '<title>Manhã</title></programme></tv>',
+    );
     final g = await loader(200, bytes).load('http://g', channels, now);
     expect(g.nowFor('u-band', now)!.title, 'Manhã');
   });
 
   test('descrição longa é limitada a 300 caracteres', () async {
     final longDesc = 'x' * 1000;
-    final bytes = utf8.encode('<tv><channel id="Band.br"><display-name>Band</display-name></channel>'
-        '<programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="Band.br">'
-        '<title>T</title><desc>$longDesc</desc></programme></tv>');
+    final bytes = utf8.encode(
+      '<tv><channel id="Band.br"><display-name>Band</display-name></channel>'
+      '<programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="Band.br">'
+      '<title>T</title><desc>$longDesc</desc></programme></tv>',
+    );
     final g = await loader(200, bytes).load('http://g', channels, now);
     expect(g.nowFor('u-band', now)!.description!.length, 300);
   });

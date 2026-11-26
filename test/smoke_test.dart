@@ -6,7 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('app usa marca e tema escuro com destaque', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: BboxApp(home: Scaffold(body: BrandLogo()))));
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: BboxApp(home: Scaffold(body: BrandLogo())),
+      ),
+    );
     expect(find.text('bbox'), findsOneWidget);
     final ctx = tester.element(find.byType(BrandLogo));
     expect(Theme.of(ctx).colorScheme.primary, Brand.accent);

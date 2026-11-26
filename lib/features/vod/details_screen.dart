@@ -76,7 +76,7 @@ class MovieDetailsScreen extends ConsumerWidget {
       onPlay: () async {
         final src = await chooseSource(context, ref, movie.key, movie.sources);
         if (src == null || !context.mounted) return;
-        await openVodPlayer(
+        await ref.read(playVodProvider)(
           context,
           Playable(title: info?.title ?? movie.name, source: src),
         );
@@ -100,7 +100,7 @@ class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
   Future<void> _play(VodEpisode ep, String title) async {
     final src = await chooseSource(context, ref, widget.series.key, ep.sources);
     if (src == null || !mounted) return;
-    await openVodPlayer(
+    await ref.read(playVodProvider)(
       context,
       Playable(
         title: title,

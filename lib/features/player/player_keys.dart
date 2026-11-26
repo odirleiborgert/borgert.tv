@@ -9,6 +9,8 @@ enum PlayerAction {
   togglePause,
   mute,
   guide,
+  seekBack,
+  seekForward,
 }
 
 final _map = <LogicalKeyboardKey, PlayerAction>{
@@ -36,3 +38,21 @@ PlayerAction? actionFor(LogicalKeyboardKey key) => _map[key];
 
 /// Índice circular: -1 vira o último, length vira 0.
 int wrapIndex(int i, int length) => ((i % length) + length) % length;
+
+final _vodMap = <LogicalKeyboardKey, PlayerAction>{
+  LogicalKeyboardKey.arrowLeft: PlayerAction.seekBack,
+  LogicalKeyboardKey.mediaRewind: PlayerAction.seekBack,
+  LogicalKeyboardKey.arrowRight: PlayerAction.seekForward,
+  LogicalKeyboardKey.mediaFastForward: PlayerAction.seekForward,
+  LogicalKeyboardKey.space: PlayerAction.togglePause,
+  LogicalKeyboardKey.mediaPlayPause: PlayerAction.togglePause,
+  LogicalKeyboardKey.keyF: PlayerAction.toggleFullscreen,
+  LogicalKeyboardKey.f11: PlayerAction.toggleFullscreen,
+  LogicalKeyboardKey.escape: PlayerAction.back,
+  LogicalKeyboardKey.goBack: PlayerAction.back,
+  LogicalKeyboardKey.browserBack: PlayerAction.back,
+  LogicalKeyboardKey.keyM: PlayerAction.mute,
+};
+
+/// Teclas no player de filmes e séries (setas andam no tempo, não trocam canal).
+PlayerAction? actionForVod(LogicalKeyboardKey key) => _vodMap[key];

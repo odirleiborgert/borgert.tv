@@ -13,22 +13,37 @@ import 'fakes.dart';
 
 Future<MemoryStorage> pumpLists(WidgetTester tester, {int status = 200}) async {
   final storage = MemoryStorage()
-    ..playlist = SavedPlaylist(source: 'http://lista/canais.m3u', channels: sampleChannels, updatedAt: DateTime(2026, 11, 26, 9, 10))
-    ..vod = SavedPlaylist(source: r'C:\listas\filmes.m3u', channels: sampleChannels.take(2).toList(), updatedAt: DateTime(2026, 11, 26, 9, 30));
-  await tester.pumpWidget(ProviderScope(
-    overrides: [
-      storageProvider.overrideWith((ref) async => storage),
-      playlistLoaderProvider.overrideWithValue(PlaylistLoader(
-          MockClient((_) async => http.Response('erro', status)))),
-    ],
-    child: const BboxApp(home: Scaffold(body: ListsScreen())),
-  ));
+    ..playlist = SavedPlaylist(
+      source: 'http://lista/canais.m3u',
+      channels: sampleChannels,
+      updatedAt: DateTime(2026, 11, 26, 9, 10),
+    )
+    ..vod = SavedPlaylist(
+      source: r'C:\listas\filmes.m3u',
+      channels: sampleChannels.take(2).toList(),
+      updatedAt: DateTime(2026, 11, 26, 9, 30),
+    );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        playlistLoaderProvider.overrideWithValue(
+          PlaylistLoader(
+            MockClient((_) async => http.Response('erro', status)),
+          ),
+        ),
+      ],
+      child: const BboxApp(home: Scaffold(body: ListsScreen())),
+    ),
+  );
   await tester.pumpAndSettle();
   return storage;
 }
 
 void main() {
-  testWidgets('mostra as duas listas com contagem, origem e data', (tester) async {
+  testWidgets('mostra as duas listas com contagem, origem e data', (
+    tester,
+  ) async {
     await pumpLists(tester);
     expect(find.text('Canais'), findsOneWidget);
     expect(find.text('Filmes e séries'), findsOneWidget);
@@ -41,7 +56,9 @@ void main() {
     expect(find.text('Importar de novo'), findsOneWidget);
   });
 
-  testWidgets('remover filmes pede confirmação e mantém canais', (tester) async {
+  testWidgets('remover filmes pede confirmação e mantém canais', (
+    tester,
+  ) async {
     final storage = await pumpLists(tester);
     await tester.tap(find.text('Remover').last);
     await tester.pumpAndSettle();
@@ -58,7 +75,9 @@ void main() {
     expect(find.text('Nenhuma lista'), findsOneWidget);
   });
 
-  testWidgets('atualizar com erro mostra a mensagem e mantém a lista', (tester) async {
+  testWidgets('atualizar com erro mostra a mensagem e mantém a lista', (
+    tester,
+  ) async {
     final storage = await pumpLists(tester, status: 404);
     await tester.tap(find.text('Atualizar'));
     await tester.pumpAndSettle();

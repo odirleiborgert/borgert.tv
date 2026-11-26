@@ -40,7 +40,10 @@ void main() {
 
   test('chave ignora acentos e caixa', () {
     expect(parseTitle('Ação Total').key, parseTitle('acao total').key);
-    expect(parseTitle('Ação Total (1990)').key, isNot(parseTitle('Ação Total').key));
+    expect(
+      parseTitle('Ação Total (1990)').key,
+      isNot(parseTitle('Ação Total').key),
+    );
   });
 
   test('número no nome não vira ano por engano', () {

@@ -2,7 +2,8 @@ import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/m3u_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _basic = '#EXTM3U\n'
+const _basic =
+    '#EXTM3U\n'
     '#EXTINF:-1 tvg-id="a" tvg-logo="http://l/x.png" group-title="Esportes",Canal 1\n'
     'http://s/1.m3u8\n';
 
@@ -32,23 +33,27 @@ void main() {
   });
 
   test('vírgula dentro de atributo', () {
-    final c = parseM3u('#EXTINF:-1 group-title="Filmes, Séries",Nome\nhttp://x\n').single;
+    final c = parseM3u(
+      '#EXTINF:-1 group-title="Filmes, Séries",Nome\nhttp://x\n',
+    ).single;
     expect(c.group, 'Filmes, Séries');
     expect(c.name, 'Nome');
   });
 
   test('vírgula dentro do nome do canal', () {
-    final c = parseM3u('#EXTINF:-1 group-title="G",Globo, SP HD\nhttp://x\n').single;
+    final c = parseM3u('#EXTINF:-1 group-title="G",Globo, SP HD\nhttp://x\n')
+        .single;
     expect(c.name, 'Globo, SP HD');
     expect(c.group, 'G');
   });
 
   test('EXTVLCOPT user-agent e referrer', () {
-    final c = parseM3u('#EXTINF:-1,C\n'
-            '#EXTVLCOPT:http-user-agent=UA\n'
-            '#EXTVLCOPT:http-referrer=R\n'
-            'http://x\n')
-        .single;
+    final c = parseM3u(
+      '#EXTINF:-1,C\n'
+      '#EXTVLCOPT:http-user-agent=UA\n'
+      '#EXTVLCOPT:http-referrer=R\n'
+      'http://x\n',
+    ).single;
     expect(c.userAgent, 'UA');
     expect(c.referrer, 'R');
   });
@@ -66,8 +71,10 @@ void main() {
   });
 
   test('lança M3uFormatException para HTML', () {
-    expect(() => parseM3u('<html><body>404</body></html>'),
-        throwsA(isA<M3uFormatException>()));
+    expect(
+      () => parseM3u('<html><body>404</body></html>'),
+      throwsA(isA<M3uFormatException>()),
+    );
   });
 
   test('toJson/fromJson ida e volta', () {
@@ -78,8 +85,10 @@ void main() {
   test('desempenho: 10 000 canais em menos de 1 s', () {
     final b = StringBuffer('#EXTM3U\n');
     for (var i = 0; i < 10000; i++) {
-      b.write('#EXTINF:-1 tvg-id="id$i" tvg-logo="http://l/$i.png" '
-          'group-title="Grupo ${i % 50}",Canal $i\nhttp://s/$i.m3u8\n');
+      b.write(
+        '#EXTINF:-1 tvg-id="id$i" tvg-logo="http://l/$i.png" '
+        'group-title="Grupo ${i % 50}",Canal $i\nhttp://s/$i.m3u8\n',
+      );
     }
     final sw = Stopwatch()..start();
     final list = parseM3u(b.toString());
@@ -89,10 +98,20 @@ void main() {
   });
 
   test('endereço do guia no cabeçalho', () {
-    expect(epgUrlFromM3u('#EXTM3U url-tvg="http://g/a.xml,http://g/b.xml"\n#EXTINF:-1,A\nhttp://a\n'),
-        'http://g/a.xml');
-    expect(epgUrlFromM3u('\uFEFF#EXTM3U x-tvg-url="http://g/c.xml.gz"\r\n'), 'http://g/c.xml.gz');
+    expect(
+      epgUrlFromM3u(
+        '#EXTM3U url-tvg="http://g/a.xml,http://g/b.xml"\n#EXTINF:-1,A\nhttp://a\n',
+      ),
+      'http://g/a.xml',
+    );
+    expect(
+      epgUrlFromM3u('\uFEFF#EXTM3U x-tvg-url="http://g/c.xml.gz"\r\n'),
+      'http://g/c.xml.gz',
+    );
     expect(epgUrlFromM3u('#EXTM3U\n#EXTINF:-1,A\nhttp://a\n'), isNull);
-    expect(epgUrlFromM3u('#EXTINF:-1 url-tvg="http://x",A\nhttp://a\n'), isNull);
+    expect(
+      epgUrlFromM3u('#EXTINF:-1 url-tvg="http://x",A\nhttp://a\n'),
+      isNull,
+    );
   });
 }

@@ -13,11 +13,14 @@ const m3uB = '#EXTINF:-1,Canal B\nhttp://b\n#EXTINF:-1,Canal C\nhttp://c\n';
 
 class Env {
   Env() {
-    container = ProviderContainer(overrides: [
-      storageProvider.overrideWith((ref) async => storage),
-      playlistLoaderProvider.overrideWithValue(
-          PlaylistLoader(MockClient((_) async => http.Response(body, status)))),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        playlistLoaderProvider.overrideWithValue(
+          PlaylistLoader(MockClient((_) async => http.Response(body, status))),
+        ),
+      ],
+    );
   }
   final storage = MemoryStorage();
   late final ProviderContainer container;
@@ -28,9 +31,15 @@ class Env {
 void main() {
   test('adicionar vod não altera canais', () async {
     final e = Env()
-      ..storage.playlist = SavedPlaylist(source: 'c', channels: sampleChannels, updatedAt: DateTime(2026));
+      ..storage.playlist = SavedPlaylist(
+        source: 'c',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+      );
     addTearDown(e.container.dispose);
-    await e.container.read(vodPlaylistProvider.notifier).addFromUrl('http://lista/vod.m3u');
+    await e.container
+        .read(vodPlaylistProvider.notifier)
+        .addFromUrl('http://lista/vod.m3u');
     expect(e.storage.vod!.channels.single.name, 'Canal A');
     expect(e.storage.playlist!.channels, sampleChannels);
     expect((await e.container.read(playlistProvider.future))!.source, 'c');
@@ -59,7 +68,10 @@ void main() {
     e.status = 404;
     await expectLater(n.reload(), throwsA(isA<PlaylistLoadException>()));
     expect(e.storage.vod!.channels.single.name, 'Canal A');
-    expect(e.container.read(vodPlaylistProvider).value!.channels.single.name, 'Canal A');
+    expect(
+      e.container.read(vodPlaylistProvider).value!.channels.single.name,
+      'Canal A',
+    );
   });
 
   test('reload mantém o guia digitado se a lista não traz url-tvg', () async {
@@ -74,7 +86,11 @@ void main() {
 
   test('reload de lista de arquivo não faz nada', () async {
     final e = Env()
-      ..storage.vod = SavedPlaylist(source: r'C:\listas\f.m3u', channels: sampleChannels, updatedAt: DateTime(2026));
+      ..storage.vod = SavedPlaylist(
+        source: r'C:\listas\f.m3u',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+      );
     addTearDown(e.container.dispose);
     await e.container.read(vodPlaylistProvider.future);
     expect(e.storage.vod!.isFile, isTrue);
@@ -84,8 +100,16 @@ void main() {
 
   test('remover vod mantém canais', () async {
     final e = Env()
-      ..storage.playlist = SavedPlaylist(source: 'c', channels: sampleChannels, updatedAt: DateTime(2026))
-      ..storage.vod = SavedPlaylist(source: 'v', channels: sampleChannels, updatedAt: DateTime(2026));
+      ..storage.playlist = SavedPlaylist(
+        source: 'c',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+      )
+      ..storage.vod = SavedPlaylist(
+        source: 'v',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+      );
     addTearDown(e.container.dispose);
     await e.container.read(vodPlaylistProvider.future);
     await e.container.read(vodPlaylistProvider.notifier).remove();

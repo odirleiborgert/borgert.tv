@@ -3,7 +3,8 @@ import 'package:bbox/core/epg/programme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 DateTime t(int h, [int m = 0, int d = 26]) => DateTime.utc(2026, 11, d, h, m);
-Programme p(String title, DateTime s, DateTime e) => Programme(start: s, stop: e, title: title);
+Programme p(String title, DateTime s, DateTime e) =>
+    Programme(start: s, stop: e, title: title);
 
 final guide = EpgGuide(
   sourceUrl: 'http://g/epg.xml',
@@ -38,7 +39,10 @@ void main() {
   });
 
   test('dayFor pega o dia local, incluindo o que cruza a meia-noite', () {
-    final day = guide.dayFor('u1', t(20).toLocal()).map((e) => e.title).toList();
+    final day = guide
+        .dayFor('u1', t(20).toLocal())
+        .map((e) => e.title)
+        .toList();
     expect(day, isNot(contains('Amanhã')));
     expect(day, contains('Jornal'));
   });

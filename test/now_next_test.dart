@@ -12,15 +12,22 @@ import 'fakes.dart';
 
 Future<void> pump(WidgetTester tester, Widget child) async {
   final storage = MemoryStorage()
-    ..playlist = SavedPlaylist(source: 's', channels: sampleChannels, updatedAt: DateTime(2026), epgUrl: 'http://g/e.xml')
+    ..playlist = SavedPlaylist(
+      source: 's',
+      channels: sampleChannels,
+      updatedAt: DateTime(2026),
+      epgUrl: 'http://g/e.xml',
+    )
     ..epg = sampleGuide();
-  await tester.pumpWidget(ProviderScope(
-    overrides: [
-      storageProvider.overrideWith((ref) async => storage),
-      clockProvider.overrideWithValue(() => epgNow),
-    ],
-    child: MaterialApp(home: Scaffold(body: child)),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        clockProvider.overrideWithValue(() => epgNow),
+      ],
+      child: MaterialApp(home: Scaffold(body: child)),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -39,7 +46,10 @@ void main() {
   });
 
   testWidgets('programação do dia com AO VIVO no atual', (tester) async {
-    await pump(tester, SchedulePanel(channel: sampleChannels[0], onClose: () {}));
+    await pump(
+      tester,
+      SchedulePanel(channel: sampleChannels[0], onClose: () {}),
+    );
     expect(find.text('Pré-jogo'), findsOneWidget);
     expect(find.text('Futebol'), findsOneWidget);
     expect(find.text('AO VIVO'), findsOneWidget);

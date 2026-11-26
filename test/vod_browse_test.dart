@@ -13,24 +13,56 @@ import 'package:material_ui/material_ui.dart';
 import 'fakes.dart';
 
 const items = [
-  Channel(number: 1, name: 'Sintel (2010) [Dublado]', url: 'http://v/1', group: 'Animação'),
-  Channel(number: 2, name: 'Tears of Steel (2012)', url: 'http://v/2', group: 'Ficção'),
-  Channel(number: 3, name: 'Ação Total (1990)', url: 'http://v/3', group: 'Ficção'),
-  Channel(number: 4, name: 'Dark S01E01', url: 'http://v/4', group: 'Séries | Suspense'),
+  Channel(
+    number: 1,
+    name: 'Sintel (2010) [Dublado]',
+    url: 'http://v/1',
+    group: 'Animação',
+  ),
+  Channel(
+    number: 2,
+    name: 'Tears of Steel (2012)',
+    url: 'http://v/2',
+    group: 'Ficção',
+  ),
+  Channel(
+    number: 3,
+    name: 'Ação Total (1990)',
+    url: 'http://v/3',
+    group: 'Ficção',
+  ),
+  Channel(
+    number: 4,
+    name: 'Dark S01E01',
+    url: 'http://v/4',
+    group: 'Séries | Suspense',
+  ),
 ];
 
-Future<void> pump(WidgetTester tester, VodSection section, {bool withList = true}) async {
+Future<void> pump(
+  WidgetTester tester,
+  VodSection section, {
+  bool withList = true,
+}) async {
   final storage = MemoryStorage();
   if (withList) {
-    storage.vod = SavedPlaylist(source: 'v', channels: items, updatedAt: DateTime(2026));
+    storage.vod = SavedPlaylist(
+      source: 'v',
+      channels: items,
+      updatedAt: DateTime(2026),
+    );
   }
-  await tester.pumpWidget(ProviderScope(
-    overrides: [
-      storageProvider.overrideWith((ref) async => storage),
-      tmdbTokenProvider.overrideWithValue(''),
-    ],
-    child: BboxApp(home: Scaffold(body: VodBrowseScreen(section: section))),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        tmdbTokenProvider.overrideWithValue(''),
+      ],
+      child: BboxApp(
+        home: Scaffold(body: VodBrowseScreen(section: section)),
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -65,7 +97,9 @@ void main() {
     expect(find.byType(MovieDetailsScreen), findsOneWidget);
   });
 
-  testWidgets('teclado: ↓ sai da busca para as capas e Enter abre', (tester) async {
+  testWidgets('teclado: ↓ sai da busca para as capas e Enter abre', (
+    tester,
+  ) async {
     await pump(tester, VodSection.movies);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();

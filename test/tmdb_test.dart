@@ -10,12 +10,28 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 VodMovie movie(String name, int? year) => VodMovie(
-    key: '${name.toLowerCase()}|$year', name: name, year: year, group: 'G', logo: null, sources: const []);
+  key: '${name.toLowerCase()}|$year',
+  name: name,
+  year: year,
+  group: 'G',
+  logo: null,
+  sources: const [],
+);
 
 final searchMatrix = {
   'results': [
-    {'id': 10, 'title': 'Matrix Revisitado', 'release_date': '2021-12-22', 'popularity': 90.0},
-    {'id': 603, 'title': 'Matrix', 'release_date': '1999-03-31', 'popularity': 50.0},
+    {
+      'id': 10,
+      'title': 'Matrix Revisitado',
+      'release_date': '2021-12-22',
+      'popularity': 90.0,
+    },
+    {
+      'id': 603,
+      'title': 'Matrix',
+      'release_date': '1999-03-31',
+      'popularity': 50.0,
+    },
   ],
 };
 final detailsMatrix = {
@@ -27,9 +43,14 @@ final detailsMatrix = {
   'vote_average': 8.2,
   'release_date': '1999-03-31',
   'runtime': 136,
-  'genres': [{'name': 'Ação'}, {'name': 'Ficção científica'}],
+  'genres': [
+    {'name': 'Ação'},
+    {'name': 'Ficção científica'},
+  ],
   'credits': {
-    'cast': [for (var i = 0; i < 12; i++) {'name': 'Ator $i'}],
+    'cast': [
+      for (var i = 0; i < 12; i++) {'name': 'Ator $i'},
+    ],
     'crew': [
       {'name': 'Lana Wachowski', 'job': 'Director'},
       {'name': 'Fulano', 'job': 'Editor'},
@@ -50,15 +71,18 @@ class Api {
   };
 
   http.Client get client => MockClient((req) async {
-        requests++;
-        inFlight++;
-        if (inFlight > maxInFlight) maxInFlight = inFlight;
-        if (gate != null) await gate!.future;
-        inFlight--;
-        if (status != 200) return http.Response('erro', status);
-        return http.Response.bytes(utf8.encode(jsonEncode(route(req.url))), 200,
-            headers: {'content-type': 'application/json; charset=utf-8'});
-      });
+    requests++;
+    inFlight++;
+    if (inFlight > maxInFlight) maxInFlight = inFlight;
+    if (gate != null) await gate!.future;
+    inFlight--;
+    if (status != 200) return http.Response('erro', status);
+    return http.Response.bytes(
+      utf8.encode(jsonEncode(route(req.url))),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+  });
 }
 
 void main() {
@@ -66,7 +90,8 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('tmdb'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  TmdbRepository repo(Api api) => TmdbRepository(TmdbClient(api.client, 'tok'), Storage(dir));
+  TmdbRepository repo(Api api) =>
+      TmdbRepository(TmdbClient(api.client, 'tok'), Storage(dir));
 
   test('escolhe o resultado pelo ano e lê os detalhes', () async {
     final info = await repo(Api()).movie(movie('Matrix', 1999));
@@ -86,7 +111,9 @@ void main() {
     final api = Api()
       ..route = (u) {
         if (u.path.endsWith('/search/movie')) return searchMatrix;
-        if (u.path.endsWith('/movie/10')) return {...detailsMatrix, 'id': 10, 'title': 'Matrix Revisitado'};
+        if (u.path.endsWith('/movie/10')) {
+          return {...detailsMatrix, 'id': 10, 'title': 'Matrix Revisitado'};
+        }
         return {};
       };
     expect((await repo(api).movie(movie('Matrix', null)))!.id, 10);
@@ -109,9 +136,13 @@ void main() {
   });
 
   test('no máximo 4 requisições ao mesmo tempo', () async {
-    final api = Api()..gate = Completer<void>()..route = (u) => {'results': []};
+    final api = Api()
+      ..gate = Completer<void>()
+      ..route = (u) => {'results': []};
     final r = repo(api);
-    final all = Future.wait([for (var i = 0; i < 20; i++) r.movie(movie('Filme $i', 2000))]);
+    final all = Future.wait([
+      for (var i = 0; i < 20; i++) r.movie(movie('Filme $i', 2000)),
+    ]);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(api.maxInFlight, 4);
     api.gate!.complete();
@@ -141,22 +172,56 @@ void main() {
     final api = Api()
       ..route = (u) {
         if (u.path.endsWith('/search/tv')) {
-          return {'results': [{'id': 70523, 'name': 'Dark', 'first_air_date': '2017-12-01', 'popularity': 40.0}]};
+          return {
+            'results': [
+              {
+                'id': 70523,
+                'name': 'Dark',
+                'first_air_date': '2017-12-01',
+                'popularity': 40.0,
+              },
+            ],
+          };
         }
         if (u.path.endsWith('/tv/70523')) {
           return {
-            'id': 70523, 'name': 'Dark', 'overview': 'Crianças somem…', 'poster_path': '/d.jpg',
-            'first_air_date': '2017-12-01', 'vote_average': 8.4, 'episode_run_time': [60],
-            'genres': [{'name': 'Drama'}], 'created_by': [{'name': 'Baran bo Odar'}],
-            'credits': {'cast': [{'name': 'Louis Hofmann'}]},
+            'id': 70523,
+            'name': 'Dark',
+            'overview': 'Crianças somem…',
+            'poster_path': '/d.jpg',
+            'first_air_date': '2017-12-01',
+            'vote_average': 8.4,
+            'episode_run_time': [60],
+            'genres': [
+              {'name': 'Drama'},
+            ],
+            'created_by': [
+              {'name': 'Baran bo Odar'},
+            ],
+            'credits': {
+              'cast': [
+                {'name': 'Louis Hofmann'},
+              ],
+            },
           };
         }
         if (u.path.endsWith('/tv/70523/season/1')) {
-          return {'episodes': [{'episode_number': 1, 'name': 'Segredos', 'overview': 'Jonas…'}]};
+          return {
+            'episodes': [
+              {'episode_number': 1, 'name': 'Segredos', 'overview': 'Jonas…'},
+            ],
+          };
         }
         return {};
       };
-    final s = VodSeries(key: 'dark', name: 'Dark', year: null, group: 'S', logo: null, seasons: const {});
+    final s = VodSeries(
+      key: 'dark',
+      name: 'Dark',
+      year: null,
+      group: 'S',
+      logo: null,
+      seasons: const {},
+    );
     final r = repo(api);
     final info = await r.series(s);
     expect(info!.title, 'Dark');

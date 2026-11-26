@@ -7,6 +7,7 @@ import 'package:bbox/core/storage.dart';
 /// Storage em memória: testes de widget não podem fazer IO real.
 class MemoryStorage extends Storage {
   MemoryStorage() : super(Directory('unused'));
+
   /// Atalho para a lista de canais.
   SavedPlaylist? playlist;
   SavedPlaylist? vod;
@@ -14,16 +15,21 @@ class MemoryStorage extends Storage {
   EpgGuide? epg;
 
   @override
-  Future<SavedPlaylist?> loadPlaylist([PlaylistKind kind = PlaylistKind.channels]) async =>
-      kind == PlaylistKind.channels ? playlist : vod;
+  Future<SavedPlaylist?> loadPlaylist([
+    PlaylistKind kind = PlaylistKind.channels,
+  ]) async => kind == PlaylistKind.channels ? playlist : vod;
   @override
-  Future<void> savePlaylist(SavedPlaylist p, [PlaylistKind kind = PlaylistKind.channels]) async {
+  Future<void> savePlaylist(
+    SavedPlaylist p, [
+    PlaylistKind kind = PlaylistKind.channels,
+  ]) async {
     if (kind == PlaylistKind.channels) {
       playlist = p;
     } else {
       vod = p;
     }
   }
+
   @override
   Future<void> removePlaylist(PlaylistKind kind) async {
     if (kind == PlaylistKind.vod) {
@@ -34,6 +40,7 @@ class MemoryStorage extends Storage {
     lastChannelUrl = null;
     epg = null;
   }
+
   @override
   Future<String?> loadLastChannelUrl() async => lastChannelUrl;
   @override
@@ -42,12 +49,14 @@ class MemoryStorage extends Storage {
   @override
   Future<Map<String, String>> loadVodPrefs() async => {...vodPrefs};
   @override
-  Future<void> saveVodPrefs(Map<String, String> prefs) async => vodPrefs = {...prefs};
+  Future<void> saveVodPrefs(Map<String, String> prefs) async =>
+      vodPrefs = {...prefs};
   Map<String, dynamic> tmdbCache = {};
   @override
   Future<Map<String, dynamic>> loadTmdbCache() async => tmdbCache;
   @override
-  Future<void> saveTmdbCache(Map<String, dynamic> cache) async => tmdbCache = cache;
+  Future<void> saveTmdbCache(Map<String, dynamic> cache) async =>
+      tmdbCache = cache;
   @override
   Future<EpgGuide?> loadEpg() async => epg;
   @override
@@ -63,6 +72,12 @@ class MemoryStorage extends Storage {
 
 const sampleChannels = [
   Channel(number: 1, name: 'Esporte 1', url: 'http://e1', group: 'Esportes'),
-  Channel(number: 2, name: 'Jornal', url: 'http://n1', group: 'Notícias', logo: 'http://falha/logo.png'),
+  Channel(
+    number: 2,
+    name: 'Jornal',
+    url: 'http://n1',
+    group: 'Notícias',
+    logo: 'http://falha/logo.png',
+  ),
   Channel(number: 3, name: 'Esporte 2', url: 'http://e2', group: 'Esportes'),
 ];

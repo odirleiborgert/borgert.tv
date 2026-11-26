@@ -19,8 +19,20 @@ void main() {
   final playlist = SavedPlaylist(
     source: 'http://lista/x.m3u',
     channels: const [
-      Channel(number: 1, name: 'A', url: 'http://a', group: 'G', logo: 'http://l'),
-      Channel(number: 2, name: 'B', url: 'http://b', group: 'Outros', userAgent: 'UA'),
+      Channel(
+        number: 1,
+        name: 'A',
+        url: 'http://a',
+        group: 'G',
+        logo: 'http://l',
+      ),
+      Channel(
+        number: 2,
+        name: 'B',
+        url: 'http://b',
+        group: 'Outros',
+        userAgent: 'UA',
+      ),
     ],
     updatedAt: DateTime.utc(2026, 11, 26, 10),
   );
@@ -65,9 +77,19 @@ void main() {
 
   test('guia: ida e volta, ausente e corrompido', () async {
     expect(await storage.loadEpg(), isNull);
-    final g = EpgGuide(sourceUrl: 'http://g', fetchedAt: DateTime.utc(2026), byChannel: {
-      'u': [Programme(start: DateTime.utc(2026), stop: DateTime.utc(2026, 1, 1, 1), title: 'P')],
-    });
+    final g = EpgGuide(
+      sourceUrl: 'http://g',
+      fetchedAt: DateTime.utc(2026),
+      byChannel: {
+        'u': [
+          Programme(
+            start: DateTime.utc(2026),
+            stop: DateTime.utc(2026, 1, 1, 1),
+            title: 'P',
+          ),
+        ],
+      },
+    );
     await storage.saveEpg(g);
     expect((await storage.loadEpg())!.byChannel['u']!.single.title, 'P');
     File('${dir.path}/epg.json').writeAsStringSync('{x');
@@ -76,27 +98,43 @@ void main() {
 
   test('SavedPlaylist: epgUrl opcional e compatível com arquivo antigo', () {
     final old = SavedPlaylist.fromJson({
-      'source': 's', 'updatedAt': '2026-11-26T10:00:00.000Z', 'channels': [],
+      'source': 's',
+      'updatedAt': '2026-11-26T10:00:00.000Z',
+      'channels': [],
     });
     expect(old.epgUrl, isNull);
-    final p = SavedPlaylist(source: 's', channels: const [], updatedAt: DateTime.utc(2026), epgUrl: 'http://g');
+    final p = SavedPlaylist(
+      source: 's',
+      channels: const [],
+      updatedAt: DateTime.utc(2026),
+      epgUrl: 'http://g',
+    );
     expect(SavedPlaylist.fromJson(p.toJson()).epgUrl, 'http://g');
   });
 
   group('por tipo', () {
-    SavedPlaylist pl(String src) => SavedPlaylist(source: src, channels: const [], updatedAt: DateTime.utc(2026));
+    SavedPlaylist pl(String src) => SavedPlaylist(
+      source: src,
+      channels: const [],
+      updatedAt: DateTime.utc(2026),
+    );
 
     test('canais e vod são independentes', () async {
       await storage.savePlaylist(pl('c'), PlaylistKind.channels);
       await storage.savePlaylist(pl('v'), PlaylistKind.vod);
       expect((await storage.loadPlaylist(PlaylistKind.channels))!.source, 'c');
       expect((await storage.loadPlaylist(PlaylistKind.vod))!.source, 'v');
-      expect((await storage.loadPlaylist())!.source, 'c', reason: 'padrão = canais');
+      expect(
+        (await storage.loadPlaylist())!.source,
+        'c',
+        reason: 'padrão = canais',
+      );
     });
 
     test('playlist.json antigo migra para canais', () async {
       File('${dir.path}/playlist.json').writeAsStringSync(
-          '{"source":"velha","epgUrl":"http://g","updatedAt":"2026-11-26T10:00:00.000Z","channels":[]}');
+        '{"source":"velha","epgUrl":"http://g","updatedAt":"2026-11-26T10:00:00.000Z","channels":[]}',
+      );
       final p = await storage.loadPlaylist(PlaylistKind.channels);
       expect(p!.source, 'velha');
       expect(p.epgUrl, 'http://g');
@@ -110,7 +148,13 @@ void main() {
       await storage.savePlaylist(pl('c'), PlaylistKind.channels);
       await storage.savePlaylist(pl('v'), PlaylistKind.vod);
       await storage.saveLastChannelUrl('http://b');
-      await storage.saveEpg(EpgGuide(sourceUrl: 'g', fetchedAt: DateTime.utc(2026), byChannel: const {}));
+      await storage.saveEpg(
+        EpgGuide(
+          sourceUrl: 'g',
+          fetchedAt: DateTime.utc(2026),
+          byChannel: const {},
+        ),
+      );
       await storage.removePlaylist(PlaylistKind.vod);
       expect(await storage.loadPlaylist(PlaylistKind.vod), isNull);
       expect(await storage.loadPlaylist(PlaylistKind.channels), isNotNull);
@@ -122,7 +166,13 @@ void main() {
       await storage.savePlaylist(pl('c'), PlaylistKind.channels);
       await storage.savePlaylist(pl('v'), PlaylistKind.vod);
       await storage.saveLastChannelUrl('http://b');
-      await storage.saveEpg(EpgGuide(sourceUrl: 'g', fetchedAt: DateTime.utc(2026), byChannel: const {}));
+      await storage.saveEpg(
+        EpgGuide(
+          sourceUrl: 'g',
+          fetchedAt: DateTime.utc(2026),
+          byChannel: const {},
+        ),
+      );
       await storage.removePlaylist(PlaylistKind.channels);
       expect(await storage.loadPlaylist(PlaylistKind.channels), isNull);
       expect(await storage.loadLastChannelUrl(), isNull);
@@ -132,10 +182,19 @@ void main() {
   });
 
   test('lista grande: ida e volta', () async {
-    final big = SavedPlaylist(source: 'v', updatedAt: DateTime.utc(2026), channels: [
-      for (var i = 0; i < 20000; i++)
-        Channel(number: i + 1, name: 'Filme $i', url: 'http://v/$i.mp4', group: 'G'),
-    ]);
+    final big = SavedPlaylist(
+      source: 'v',
+      updatedAt: DateTime.utc(2026),
+      channels: [
+        for (var i = 0; i < 20000; i++)
+          Channel(
+            number: i + 1,
+            name: 'Filme $i',
+            url: 'http://v/$i.mp4',
+            group: 'G',
+          ),
+      ],
+    );
     await storage.savePlaylist(big, PlaylistKind.vod);
     final back = await storage.loadPlaylist(PlaylistKind.vod);
     expect(back!.channels.length, 20000);

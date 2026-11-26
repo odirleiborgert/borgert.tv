@@ -15,24 +15,46 @@ import 'package:http/testing.dart';
 import 'fakes.dart';
 
 final now = DateTime.utc(2026, 11, 26, 20, 30);
-const xml = '''<tv><channel id="E1.br"><display-name>Esporte 1</display-name></channel>
+const xml =
+    '''<tv><channel id="E1.br"><display-name>Esporte 1</display-name></channel>
 <programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="E1.br"><title>Novo</title></programme></tv>''';
 
 class Env {
-  Env({String? epgUrl = 'http://g/e.xml', EpgGuide? cached, int status = 200, this.gate}) {
+  Env({
+    String? epgUrl = 'http://g/e.xml',
+    EpgGuide? cached,
+    int status = 200,
+    this.gate,
+  }) {
     storage = MemoryStorage()
-      ..playlist = SavedPlaylist(source: 's', channels: sampleChannels, updatedAt: DateTime(2026), epgUrl: epgUrl)
+      ..playlist = SavedPlaylist(
+        source: 's',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+        epgUrl: epgUrl,
+      )
       ..epg = cached;
-    container = ProviderContainer(overrides: [
-      storageProvider.overrideWith((ref) async => storage),
-      clockProvider.overrideWithValue(() => clock),
-      epgLoaderProvider.overrideWithValue(EpgLoader(MockClient((req) async {
-        requests++;
-        urls.add(req.url.toString());
-        if (gate != null && req.url.toString() == 'http://g/e.xml') await gate!.future;
-        return http.Response.bytes(utf8.encode(status == 200 ? xml : 'erro'), status);
-      }))),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        clockProvider.overrideWithValue(() => clock),
+        epgLoaderProvider.overrideWithValue(
+          EpgLoader(
+            MockClient((req) async {
+              requests++;
+              urls.add(req.url.toString());
+              if (gate != null && req.url.toString() == 'http://g/e.xml') {
+                await gate!.future;
+              }
+              return http.Response.bytes(
+                utf8.encode(status == 200 ? xml : 'erro'),
+                status,
+              );
+            }),
+          ),
+        ),
+      ],
+    );
   }
   late final MemoryStorage storage;
   late final ProviderContainer container;
@@ -49,12 +71,18 @@ class Env {
 }
 
 EpgGuide cachedGuide(DateTime fetchedAt) => EpgGuide(
-      sourceUrl: 'http://g/e.xml',
-      fetchedAt: fetchedAt,
-      byChannel: {
-        'http://e1': [Programme(start: DateTime.utc(2026, 11, 26, 20), stop: DateTime.utc(2026, 11, 26, 21), title: 'Antigo')],
-      },
-    );
+  sourceUrl: 'http://g/e.xml',
+  fetchedAt: fetchedAt,
+  byChannel: {
+    'http://e1': [
+      Programme(
+        start: DateTime.utc(2026, 11, 26, 20),
+        stop: DateTime.utc(2026, 11, 26, 21),
+        title: 'Antigo',
+      ),
+    ],
+  },
+);
 
 void main() {
   test('sem cache: baixa e salva', () async {
@@ -83,11 +111,17 @@ void main() {
   });
 
   test('erro mantém o guia anterior e registra a mensagem', () async {
-    final e = Env(cached: cachedGuide(now.subtract(const Duration(hours: 13))), status: 500);
+    final e = Env(
+      cached: cachedGuide(now.subtract(const Duration(hours: 13))),
+      status: 500,
+    );
     addTearDown(e.container.dispose);
     final g = await e.settle();
     expect(g!.nowFor('http://e1', now)!.title, 'Antigo');
-    expect(e.container.read(epgProvider.notifier).lastError, 'Não consegui baixar o guia');
+    expect(
+      e.container.read(epgProvider.notifier).lastError,
+      'Não consegui baixar o guia',
+    );
   });
 
   test('lista sem guia: nada', () async {
@@ -111,27 +145,46 @@ void main() {
     expect(e.requests, 2, reason: 'guia recém-baixado não baixa de novo');
   });
 
-  test('troca de endereço durante o download baixa o novo e descarta o antigo', () async {
-    final gate = Completer<void>();
-    final e = Env(gate: gate);
-    addTearDown(e.container.dispose);
-    await e.container.read(epgProvider.future);
-    await Future<void>.delayed(const Duration(milliseconds: 50)); // download A em andamento
-    await e.container.read(playlistProvider.notifier).setEpgUrl('http://g/novo.xml');
-    gate.complete();
-    await e.settle();
-    await e.container.read(epgProvider.notifier).idle;
-    expect(e.urls, contains('http://g/novo.xml'));
-    expect(e.container.read(epgProvider).value?.sourceUrl, 'http://g/novo.xml');
-    expect(e.storage.epg?.sourceUrl, 'http://g/novo.xml');
-  });
+  test(
+    'troca de endereço durante o download baixa o novo e descarta o antigo',
+    () async {
+      final gate = Completer<void>();
+      final e = Env(gate: gate);
+      addTearDown(e.container.dispose);
+      await e.container.read(epgProvider.future);
+      await Future<void>.delayed(
+        const Duration(milliseconds: 50),
+      ); // download A em andamento
+      await e.container
+          .read(playlistProvider.notifier)
+          .setEpgUrl('http://g/novo.xml');
+      gate.complete();
+      await e.settle();
+      await e.container.read(epgProvider.notifier).idle;
+      expect(e.urls, contains('http://g/novo.xml'));
+      expect(
+        e.container.read(epgProvider).value?.sourceUrl,
+        'http://g/novo.xml',
+      );
+      expect(e.storage.epg?.sourceUrl, 'http://g/novo.xml');
+    },
+  );
 
-  test('lista de canais atualizada depois do guia: baixa o guia de novo', () async {
-    final e = Env(cached: cachedGuide(now.subtract(const Duration(hours: 1))));
-    addTearDown(e.container.dispose);
-    e.storage.playlist = SavedPlaylist(
-        source: 's', channels: sampleChannels, updatedAt: now, epgUrl: 'http://g/e.xml');
-    await e.settle();
-    expect(e.requests, 1);
-  });
+  test(
+    'lista de canais atualizada depois do guia: baixa o guia de novo',
+    () async {
+      final e = Env(
+        cached: cachedGuide(now.subtract(const Duration(hours: 1))),
+      );
+      addTearDown(e.container.dispose);
+      e.storage.playlist = SavedPlaylist(
+        source: 's',
+        channels: sampleChannels,
+        updatedAt: now,
+        epgUrl: 'http://g/e.xml',
+      );
+      await e.settle();
+      expect(e.requests, 1);
+    },
+  );
 }

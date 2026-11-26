@@ -3,13 +3,22 @@ import 'package:bbox/core/vod/vod_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 var _n = 0;
-Channel item(String name, String group, {String? logo}) =>
-    Channel(number: ++_n, name: name, url: 'http://v/$_n.mp4', group: group, logo: logo);
+Channel item(String name, String group, {String? logo}) => Channel(
+  number: ++_n,
+  name: name,
+  url: 'http://v/$_n.mp4',
+  group: group,
+  logo: logo,
+);
 
 void main() {
   test('versões viram um filme com várias fontes', () {
     final c = buildCatalog([
-      item('Sintel (2010) [Dublado]', 'Filmes | Animação', logo: 'http://l/s.jpg'),
+      item(
+        'Sintel (2010) [Dublado]',
+        'Filmes | Animação',
+        logo: 'http://l/s.jpg',
+      ),
       item('Sintel (2010) [Legendado]', 'Filmes | Animação'),
       item('Matrix (1999)', 'Filmes | Ação'),
     ]);
@@ -34,7 +43,10 @@ void main() {
     expect(d.group, 'Séries | Netflix', reason: 'grupo do primeiro item');
     expect(d.seasons.keys, [1, 2]);
     expect(d.seasons[1]!.map((e) => e.episode), [1, 2]);
-    expect(d.seasons[1]!.first.sources.map((s) => s.label), ['Original', 'Legendado']);
+    expect(d.seasons[1]!.first.sources.map((s) => s.label), [
+      'Original',
+      'Legendado',
+    ]);
     expect(d.seasons[1]!.first.key, '${d.key}|S01E01');
   });
 
@@ -51,7 +63,10 @@ void main() {
   });
 
   test('busca sem acento e por parte do nome', () {
-    final c = buildCatalog([item('Ação Total (1990)', 'G'), item('Dark S01E01', 'S')]);
+    final c = buildCatalog([
+      item('Ação Total (1990)', 'G'),
+      item('Dark S01E01', 'S'),
+    ]);
     expect(c.searchMovies('acao').single.name, 'Ação Total');
     expect(c.searchMovies('TOTAL').single.name, 'Ação Total');
     expect(c.searchSeries('dar').single.name, 'Dark');
@@ -60,8 +75,10 @@ void main() {
 
   test('desempenho: 20 000 itens em menos de 2 s', () {
     final items = [
-      for (var i = 0; i < 15000; i++) item('Filme $i (${1950 + i % 70}) [Dublado] 1080p', 'G${i % 30}'),
-      for (var i = 0; i < 5000; i++) item('Serie ${i % 200} S0${1 + i % 5}E${10 + i % 25}', 'S${i % 10}'),
+      for (var i = 0; i < 15000; i++)
+        item('Filme $i (${1950 + i % 70}) [Dublado] 1080p', 'G${i % 30}'),
+      for (var i = 0; i < 5000; i++)
+        item('Serie ${i % 200} S0${1 + i % 5}E${10 + i % 25}', 'S${i % 10}'),
     ];
     final sw = Stopwatch()..start();
     final c = buildCatalog(items);

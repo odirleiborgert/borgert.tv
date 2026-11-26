@@ -23,18 +23,25 @@ String focusedText() {
     if (w is Text && w.data != null) texts.add(w.data!);
     e.visitChildren(visit);
   }
+
   (ctx as Element).visitChildren(visit);
   return texts.join(' ');
 }
 
 Future<MemoryStorage> pumpLive(WidgetTester tester, {String? last}) async {
   final storage = MemoryStorage()
-    ..playlist = SavedPlaylist(source: 's', channels: sampleChannels, updatedAt: DateTime(2026))
+    ..playlist = SavedPlaylist(
+      source: 's',
+      channels: sampleChannels,
+      updatedAt: DateTime(2026),
+    )
     ..lastChannelUrl = last;
-  await tester.pumpWidget(ProviderScope(
-    overrides: [storageProvider.overrideWith((ref) async => storage)],
-    child: const BboxApp(home: LiveScreen()),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [storageProvider.overrideWith((ref) async => storage)],
+      child: const BboxApp(home: LiveScreen()),
+    ),
+  );
   await tester.pumpAndSettle();
   return storage;
 }
@@ -51,7 +58,14 @@ void main() {
 
   testWidgets('mostra categorias e canais', (tester) async {
     await pumpLive(tester);
-    for (final t in ['Todos', 'Esportes', 'Notícias', 'Esporte 1', 'Jornal', 'Esporte 2']) {
+    for (final t in [
+      'Todos',
+      'Esportes',
+      'Notícias',
+      'Esporte 1',
+      'Jornal',
+      'Esporte 2',
+    ]) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
   });
@@ -85,9 +99,12 @@ void main() {
   });
 
   testWidgets('logo que falha mostra a inicial', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-        home: ChannelLogo(channel: sampleChannels[1])));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpWidget(
+      MaterialApp(home: ChannelLogo(channel: sampleChannels[1])),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('J'), findsOneWidget);
   });
@@ -95,15 +112,21 @@ void main() {
   Future<void> pumpLiveWithGuide(WidgetTester tester) async {
     final storage = MemoryStorage()
       ..playlist = SavedPlaylist(
-          source: 's', channels: sampleChannels, updatedAt: DateTime(2026), epgUrl: 'http://g/e.xml')
+        source: 's',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+        epgUrl: 'http://g/e.xml',
+      )
       ..epg = sampleGuide();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        storageProvider.overrideWith((ref) async => storage),
-        clockProvider.overrideWithValue(() => epgNow),
-      ],
-      child: const BboxApp(home: LiveScreen()),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageProvider.overrideWith((ref) async => storage),
+          clockProvider.overrideWithValue(() => epgNow),
+        ],
+        child: const BboxApp(home: LiveScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -134,9 +157,15 @@ void main() {
     await pumpLiveWithGuide(tester);
     await tester.tap(find.text('Guia'));
     await tester.pumpAndSettle();
-    expect(FocusManager.instance.primaryFocus?.context?.widget is EditableText ||
-        focusedText().isEmpty, isTrue);
+    expect(
+      FocusManager.instance.primaryFocus?.context?.widget is EditableText ||
+          focusedText().isEmpty,
+      isTrue,
+    );
     await press(tester, LogicalKeyboardKey.arrowDown);
-    expect(focusedText(), anyOf('Cancelar', 'Atualizar agora', 'Salvar e atualizar'));
+    expect(
+      focusedText(),
+      anyOf('Cancelar', 'Atualizar agora', 'Salvar e atualizar'),
+    );
   });
 }

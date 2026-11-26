@@ -22,7 +22,9 @@ void main() {
       LogicalKeyboardKey.keyM: PlayerAction.mute,
       LogicalKeyboardKey.keyG: PlayerAction.guide,
     };
-    expected.forEach((key, action) => expect(actionFor(key), action, reason: '$key'));
+    expected.forEach(
+      (key, action) => expect(actionFor(key), action, reason: '$key'),
+    );
   });
 
   test('tecla sem ação → null', () {
@@ -33,5 +35,30 @@ void main() {
     expect(wrapIndex(-1, 5), 4);
     expect(wrapIndex(5, 5), 0);
     expect(wrapIndex(2, 5), 2);
+  });
+
+  test('modo filme: setas e mídia', () {
+    expect(actionForVod(LogicalKeyboardKey.arrowLeft), PlayerAction.seekBack);
+    expect(actionForVod(LogicalKeyboardKey.mediaRewind), PlayerAction.seekBack);
+    expect(
+      actionForVod(LogicalKeyboardKey.arrowRight),
+      PlayerAction.seekForward,
+    );
+    expect(
+      actionForVod(LogicalKeyboardKey.mediaFastForward),
+      PlayerAction.seekForward,
+    );
+    expect(actionForVod(LogicalKeyboardKey.space), PlayerAction.togglePause);
+    expect(actionForVod(LogicalKeyboardKey.escape), PlayerAction.back);
+    expect(
+      actionForVod(LogicalKeyboardKey.keyF),
+      PlayerAction.toggleFullscreen,
+    );
+    expect(
+      actionForVod(LogicalKeyboardKey.arrowUp),
+      isNull,
+      reason: 'não troca canal em filme',
+    );
+    expect(actionForVod(LogicalKeyboardKey.pageDown), isNull);
   });
 }

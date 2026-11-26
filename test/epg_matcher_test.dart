@@ -14,11 +14,14 @@ void main() {
     expect(normalizeChannelName('BR: SporTV 2'), 'sportv2');
   });
 
-  final data = XmltvData(channelNames: {
-    'Band.br': ['BR - Band'],
-    'AXN.br': ['BR - AXN'],
-    'Globo.br': ['Globo'],
-  }, programmes: {});
+  final data = XmltvData(
+    channelNames: {
+      'Band.br': ['BR - Band'],
+      'AXN.br': ['BR - AXN'],
+      'Globo.br': ['Globo'],
+    },
+    programmes: {},
+  );
 
   test('liga por id exato, id sem sufixo e nome', () {
     final m = matchChannels([
