@@ -38,6 +38,11 @@ class MemoryStorage extends Storage {
   Future<String?> loadLastChannelUrl() async => lastChannelUrl;
   @override
   Future<void> saveLastChannelUrl(String url) async => lastChannelUrl = url;
+  Map<String, dynamic> tmdbCache = {};
+  @override
+  Future<Map<String, dynamic>> loadTmdbCache() async => tmdbCache;
+  @override
+  Future<void> saveTmdbCache(Map<String, dynamic> cache) async => tmdbCache = cache;
   @override
   Future<EpgGuide?> loadEpg() async => epg;
   @override

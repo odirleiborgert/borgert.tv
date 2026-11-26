@@ -84,8 +84,8 @@ class VodSeries {
 
 class VodCatalog {
   VodCatalog({required this.movies, required this.series})
-      : movieGroups = _groups(movies.map((m) => m.group)),
-        seriesGroups = _groups(series.map((s) => s.group));
+    : movieGroups = _groups(movies.map((m) => m.group)),
+      seriesGroups = _groups(series.map((s) => s.group));
 
   final List<VodMovie> movies;
   final List<VodSeries> series;
@@ -94,25 +94,38 @@ class VodCatalog {
 
   static List<String> _groups(Iterable<String> all) {
     final seen = <String>{};
-    return [for (final g in all) if (seen.add(g)) g];
+    return [
+      for (final g in all)
+        if (seen.add(g)) g,
+    ];
   }
 
-  List<VodMovie> moviesIn(String group) =>
-      [for (final m in movies) if (m.group == group) m];
+  List<VodMovie> moviesIn(String group) => [
+    for (final m in movies)
+      if (m.group == group) m,
+  ];
 
-  List<VodSeries> seriesIn(String group) =>
-      [for (final s in series) if (s.group == group) s];
+  List<VodSeries> seriesIn(String group) => [
+    for (final s in series)
+      if (s.group == group) s,
+  ];
 
   List<VodMovie> searchMovies(String q) {
     final k = normalizeKey(q);
     if (k.isEmpty) return const [];
-    return [for (final m in movies) if (m.searchKey.contains(k)) m];
+    return [
+      for (final m in movies)
+        if (m.searchKey.contains(k)) m,
+    ];
   }
 
   List<VodSeries> searchSeries(String q) {
     final k = normalizeKey(q);
     if (k.isEmpty) return const [];
-    return [for (final s in series) if (s.searchKey.contains(k)) s];
+    return [
+      for (final s in series)
+        if (s.searchKey.contains(k)) s,
+    ];
   }
 
   VodMovie? movieByKey(String key) {
@@ -147,15 +160,21 @@ VodCatalog buildCatalog(List<Channel> items) {
     );
     if (t.isEpisode) {
       final key = normalizeKey(t.name);
-      final acc = series.putIfAbsent(key, () => _SeriesAcc(t.name, t.year, c.group));
+      final acc = series.putIfAbsent(
+        key,
+        () => _SeriesAcc(t.name, t.year, c.group),
+      );
       acc.logo ??= c.logo;
       acc.year ??= t.year;
-      (acc.episodes['${t.season}|${t.episode}'] ??=
-              _EpisodeAcc(t.season!, t.episode!))
-          .sources
-          .add(source);
+      (acc.episodes['${t.season}|${t.episode}'] ??= _EpisodeAcc(
+        t.season!,
+        t.episode!,
+      )).sources.add(source);
     } else {
-      final acc = movies.putIfAbsent(t.key, () => _MovieAcc(t.name, t.year, c.group));
+      final acc = movies.putIfAbsent(
+        t.key,
+        () => _MovieAcc(t.name, t.year, c.group),
+      );
       acc.logo ??= c.logo;
       acc.sources.add(source);
     }
@@ -173,21 +192,21 @@ VodCatalog buildCatalog(List<Channel> items) {
           sources: e.value.sources,
         ),
     ],
-    series: [
-      for (final e in series.entries) _buildSeries(e.key, e.value),
-    ],
+    series: [for (final e in series.entries) _buildSeries(e.key, e.value)],
   );
 }
 
 VodSeries _buildSeries(String key, _SeriesAcc acc) {
   final bySeason = <int, List<VodEpisode>>{};
   for (final ep in acc.episodes.values) {
-    (bySeason[ep.season] ??= []).add(VodEpisode(
-      seriesKey: key,
-      season: ep.season,
-      episode: ep.episode,
-      sources: ep.sources,
-    ));
+    (bySeason[ep.season] ??= []).add(
+      VodEpisode(
+        seriesKey: key,
+        season: ep.season,
+        episode: ep.episode,
+        sources: ep.sources,
+      ),
+    );
   }
   final seasons = <int, List<VodEpisode>>{};
   for (final s in bySeason.keys.toList()..sort()) {
@@ -204,8 +223,9 @@ VodSeries _buildSeries(String key, _SeriesAcc acc) {
 }
 
 /// Listas grandes: monta o catálogo fora da UI.
-Future<VodCatalog> buildCatalogAsync(List<Channel> items) =>
-    items.length > 3000 ? compute(buildCatalog, items) : Future.value(buildCatalog(items));
+Future<VodCatalog> buildCatalogAsync(List<Channel> items) => items.length > 3000
+    ? compute(buildCatalog, items)
+    : Future.value(buildCatalog(items));
 
 class _MovieAcc {
   _MovieAcc(this.name, this.year, this.group);

@@ -134,6 +134,24 @@ class Storage {
   Future<void> saveLastChannelUrl(String url) =>
       _writeAtomic(_lastChannel, url);
 
+  File get _tmdbCache => File('${dir.path}/tmdb_cache.json');
+
+  /// Cache do TMDB (chave → dados ou null = "não encontrado").
+  Future<Map<String, dynamic>> loadTmdbCache() async {
+    try {
+      if (!await _tmdbCache.exists()) return {};
+      final text = await _tmdbCache.readAsString();
+      return text.length > _bigText
+          ? await compute(_decodeMap, text)
+          : _decodeMap(text);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveTmdbCache(Map<String, dynamic> cache) =>
+      _writeAtomic(_tmdbCache, jsonEncode(cache));
+
   Future<EpgGuide?> loadEpg() async {
     try {
       if (!await _epg.exists()) return null;
@@ -193,3 +211,6 @@ Future<SavedPlaylist> _decodePlaylistMaybeAsync(String text) async =>
     text.length > _bigText
     ? compute(_decodePlaylist, text)
     : _decodePlaylist(text);
+
+Map<String, dynamic> _decodeMap(String text) =>
+    jsonDecode(text) as Map<String, dynamic>;

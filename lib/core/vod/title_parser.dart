@@ -21,16 +21,35 @@ class ParsedTitle {
   bool get isEpisode => season != null && episode != null;
 
   /// Chave estável: sem acentos/caixa, + ano quando houver.
-  String get key => year == null ? normalizeKey(name) : '${normalizeKey(name)}|$year';
+  String get key =>
+      year == null ? normalizeKey(name) : '${normalizeKey(name)}|$year';
 }
 
 const _accents = {
-  'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a',
-  'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
-  'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
-  'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
-  'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u',
-  'ç': 'c', 'ñ': 'n',
+  'á': 'a',
+  'à': 'a',
+  'â': 'a',
+  'ã': 'a',
+  'ä': 'a',
+  'é': 'e',
+  'è': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'í': 'i',
+  'ì': 'i',
+  'î': 'i',
+  'ï': 'i',
+  'ó': 'o',
+  'ò': 'o',
+  'ô': 'o',
+  'õ': 'o',
+  'ö': 'o',
+  'ú': 'u',
+  'ù': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ç': 'c',
+  'ñ': 'n',
 };
 
 /// "Ação Total!" → "acao total".
@@ -40,16 +59,28 @@ String normalizeKey(String s) {
 }
 
 /// Rótulo da versão: "Dublado · 4K"; sem marcadores, "Original".
-String versionLabel(List<String> tags) => tags.isEmpty ? 'Original' : tags.join(' · ');
+String versionLabel(List<String> tags) =>
+    tags.isEmpty ? 'Original' : tags.join(' · ');
 
 // Marcadores reconhecidos → como exibir.
 const _tagMap = {
-  'dublado': 'Dublado', 'dub': 'Dublado',
-  'legendado': 'Legendado', 'leg': 'Legendado',
-  'dual': 'Dual', 'nacional': 'Nacional',
-  '4k': '4K', 'uhd': 'UHD', 'fhd': 'FHD', 'hd': 'HD', 'sd': 'SD',
-  '2160p': '2160p', '1080p': '1080p', '720p': '720p', '480p': '480p',
-  'h265': 'H265', 'hevc': 'HEVC',
+  'dublado': 'Dublado',
+  'dub': 'Dublado',
+  'legendado': 'Legendado',
+  'leg': 'Legendado',
+  'dual': 'Dual',
+  'nacional': 'Nacional',
+  '4k': '4K',
+  'uhd': 'UHD',
+  'fhd': 'FHD',
+  'hd': 'HD',
+  'sd': 'SD',
+  '2160p': '2160p',
+  '1080p': '1080p',
+  '720p': '720p',
+  '480p': '480p',
+  'h265': 'H265',
+  'hevc': 'HEVC',
 };
 final _tagRe = RegExp(
   r'(?<![a-z0-9])(' + _tagMap.keys.join('|') + r')(?![a-z0-9])',
@@ -88,7 +119,9 @@ ParsedTitle parseTitle(String raw) {
     year = int.parse(py[1]!);
     s = s.replaceRange(py.start, py.end, ' ');
   } else {
-    final loose = _looseYearRe.allMatches(s).where((m) => s.substring(0, m.start).trim().isNotEmpty);
+    final loose = _looseYearRe
+        .allMatches(s)
+        .where((m) => s.substring(0, m.start).trim().isNotEmpty);
     if (loose.isNotEmpty) {
       final m = loose.last;
       year = int.parse(m[1]!);
