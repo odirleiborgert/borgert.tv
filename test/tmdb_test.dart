@@ -107,7 +107,7 @@ void main() {
     expect(info.backdropUrl, 'https://image.tmdb.org/t/p/w780/b.jpg');
   });
 
-  test('sem ano pega o mais popular', () async {
+  test('sem ano e sem nome exato: pega o mais popular', () async {
     final api = Api()
       ..route = (u) {
         if (u.path.endsWith('/search/movie')) return searchMatrix;
@@ -116,7 +116,7 @@ void main() {
         }
         return {};
       };
-    expect((await repo(api).movie(movie('Matrix', null)))!.id, 10);
+    expect((await repo(api).movie(movie('Matrix Re', null)))!.id, 10);
   });
 
   test('não encontrado fica guardado: não pergunta de novo', () async {
@@ -255,16 +255,17 @@ void main() {
     expect(api.requests, before, reason: 'nenhum resultado pode se perder');
   });
 
-  test('ano da lista diferente do TMDB: cai no mais popular', () async {
+  test('ano da lista diferente do TMDB: cai no nome exato', () async {
     final api = Api()
       ..route = (u) {
         if (u.path.endsWith('/search/movie')) return searchMatrix;
         if (u.path.endsWith('/movie/10')) {
           return {...detailsMatrix, 'id': 10, 'title': 'Matrix Revisitado'};
         }
+        if (u.path.endsWith('/movie/603')) return detailsMatrix;
         return {};
       };
-    expect((await repo(api).movie(movie('Matrix', 1985)))!.id, 10);
+    expect((await repo(api).movie(movie('Matrix', 1985)))!.id, 603);
   });
 
   test(
@@ -300,4 +301,72 @@ void main() {
       }, reason: 'descartados voltam logo');
     },
   );
+
+  test(
+    'aceita a chave curta (v3) como api_key e o token longo como Bearer',
+    () async {
+      final seen = <http.BaseRequest>[];
+      final client = MockClient((req) async {
+        seen.add(req);
+        return http.Response('{"results": []}', 200);
+      });
+      await TmdbClient(
+        client,
+        '0123456789abcdef0123456789abcdef',
+      ).movie('X', null);
+      expect(
+        seen.last.url.queryParameters['api_key'],
+        '0123456789abcdef0123456789abcdef',
+      );
+      expect(seen.last.headers.containsKey('Authorization'), isFalse);
+      await TmdbClient(client, 'eyJhbGciOi.longo.token').movie('X', null);
+      expect(seen.last.url.queryParameters.containsKey('api_key'), isFalse);
+      expect(
+        seen.last.headers['Authorization'],
+        'Bearer eyJhbGciOi.longo.token',
+      );
+    },
+  );
+
+  test('sem ano: nome exato vence o mais popular', () async {
+    final api = Api()
+      ..route = (u) {
+        if (u.path.endsWith('/search/tv')) {
+          return {
+            'results': [
+              {
+                'id': 1,
+                'name': 'Sombras da Noite',
+                'original_name': 'Dark Shadows',
+                'first_air_date': '1966-06-27',
+                'popularity': 90.0,
+              },
+              {
+                'id': 70523,
+                'name': 'Dark',
+                'original_name': 'Dark',
+                'first_air_date': '2017-12-01',
+                'popularity': 50.0,
+              },
+            ],
+          };
+        }
+        if (u.path.endsWith('/tv/70523')) {
+          return {'id': 70523, 'name': 'Dark'};
+        }
+        if (u.path.endsWith('/tv/1')) {
+          return {'id': 1, 'name': 'Sombras da Noite'};
+        }
+        return {};
+      };
+    final s = VodSeries(
+      key: 'dark',
+      name: 'Dark',
+      year: null,
+      group: 'S',
+      logo: null,
+      seasons: const {},
+    );
+    expect((await repo(api).series(s))!.id, 70523);
+  });
 }

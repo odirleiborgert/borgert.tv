@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../storage.dart';
+import 'title_parser.dart';
 import 'vod_catalog.dart';
 
 const _api = 'https://api.themoviedb.org/3';
@@ -108,15 +109,22 @@ class TmdbClient {
     String path,
     Map<String, String> query,
   ) async {
-    final uri = Uri.parse('$_api$path')
-        .replace(queryParameters: {'language': 'pt-BR', ...query});
+    // Chave curta (v3, 32 caracteres) vai na URL; o token longo vai no cabeçalho.
+    final shortKey = !_token.contains('.');
+    final uri = Uri.parse('$_api$path').replace(
+      queryParameters: {
+        'language': 'pt-BR',
+        if (shortKey) 'api_key': _token,
+        ...query,
+      },
+    );
     final http.Response res;
     try {
       res = await _client
           .get(
             uri,
             headers: {
-              'Authorization': 'Bearer $_token',
+              if (!shortKey) 'Authorization': 'Bearer $_token',
               'Accept': 'application/json',
             },
           )
@@ -129,7 +137,13 @@ class TmdbClient {
   }
 
   /// Resultado com ano igual (±1); sem ano, o mais popular.
-  Map<String, dynamic>? _pick(List results, int? year, String dateField) {
+  /// Ano igual (±1) primeiro; senão nome exato; senão o mais popular.
+  Map<String, dynamic>? _pick(
+    List results,
+    String name,
+    int? year,
+    String dateField,
+  ) {
     final list = results.cast<Map<String, dynamic>>();
     if (list.isEmpty) return null;
     if (year != null) {
@@ -139,7 +153,15 @@ class TmdbClient {
       }
       // Ano da lista costuma vir errado (lançamento no Brasil, dublagem).
     }
-    return list.reduce(
+    final key = normalizeKey(name);
+    bool exact(Map<String, dynamic> r) => [
+      r['title'],
+      r['name'],
+      r['original_title'],
+      r['original_name'],
+    ].any((t) => t is String && normalizeKey(t) == key);
+    final exacts = list.where(exact).toList();
+    return (exacts.isEmpty ? list : exacts).reduce(
       (a, b) =>
           ((a['popularity'] as num?) ?? 0) >= ((b['popularity'] as num?) ?? 0)
           ? a
@@ -154,6 +176,7 @@ class TmdbClient {
     });
     final hit = _pick(
       search['results'] as List? ?? const [],
+      name,
       year,
       'release_date',
     );
@@ -192,6 +215,7 @@ class TmdbClient {
     });
     final hit = _pick(
       search['results'] as List? ?? const [],
+      name,
       year,
       'first_air_date',
     );
