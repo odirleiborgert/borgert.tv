@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
+import '../../app/epg_provider.dart';
 import '../../app/providers.dart';
 import '../../core/channel.dart';
 import '../../widgets/focusable_tile.dart';
@@ -48,7 +49,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     _loadLast();
     // Atualiza "agora/a seguir" e as barras de progresso.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      // App aberto por dias (TV Box): baixa o guia de novo quando vencer.
+      ref.read(epgProvider.notifier).checkStale();
+      setState(() {});
     });
   }
 

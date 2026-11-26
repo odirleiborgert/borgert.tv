@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bbox/app/epg_provider.dart';
@@ -18,15 +19,17 @@ const xml = '''<tv><channel id="E1.br"><display-name>Esporte 1</display-name></c
 <programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="E1.br"><title>Novo</title></programme></tv>''';
 
 class Env {
-  Env({String? epgUrl = 'http://g/e.xml', EpgGuide? cached, int status = 200}) {
+  Env({String? epgUrl = 'http://g/e.xml', EpgGuide? cached, int status = 200, this.gate}) {
     storage = MemoryStorage()
       ..playlist = SavedPlaylist(source: 's', channels: sampleChannels, updatedAt: DateTime(2026), epgUrl: epgUrl)
       ..epg = cached;
     container = ProviderContainer(overrides: [
       storageProvider.overrideWith((ref) async => storage),
-      clockProvider.overrideWithValue(() => now),
-      epgLoaderProvider.overrideWithValue(EpgLoader(MockClient((_) async {
+      clockProvider.overrideWithValue(() => clock),
+      epgLoaderProvider.overrideWithValue(EpgLoader(MockClient((req) async {
         requests++;
+        urls.add(req.url.toString());
+        if (gate != null && req.url.toString() == 'http://g/e.xml') await gate!.future;
         return http.Response.bytes(utf8.encode(status == 200 ? xml : 'erro'), status);
       }))),
     ]);
@@ -34,6 +37,9 @@ class Env {
   late final MemoryStorage storage;
   late final ProviderContainer container;
   int requests = 0;
+  final urls = <String>[];
+  DateTime clock = now;
+  final Completer<void>? gate;
 
   Future<EpgGuide?> settle() async {
     await container.read(epgProvider.future);
@@ -89,5 +95,34 @@ void main() {
     addTearDown(e.container.dispose);
     expect(await e.settle(), isNull);
     expect(e.requests, 0);
+  });
+
+  test('app aberto: guia vencido é atualizado ao checar', () async {
+    final e = Env();
+    addTearDown(e.container.dispose);
+    await e.settle();
+    expect(e.requests, 1);
+    e.clock = now.add(const Duration(hours: 13));
+    e.container.read(epgProvider.notifier).checkStale();
+    await e.container.read(epgProvider.notifier).idle;
+    expect(e.requests, 2);
+    e.container.read(epgProvider.notifier).checkStale();
+    await e.container.read(epgProvider.notifier).idle;
+    expect(e.requests, 2, reason: 'guia recém-baixado não baixa de novo');
+  });
+
+  test('troca de endereço durante o download baixa o novo e descarta o antigo', () async {
+    final gate = Completer<void>();
+    final e = Env(gate: gate);
+    addTearDown(e.container.dispose);
+    await e.container.read(epgProvider.future);
+    await Future<void>.delayed(const Duration(milliseconds: 50)); // download A em andamento
+    await e.container.read(playlistProvider.notifier).setEpgUrl('http://g/novo.xml');
+    gate.complete();
+    await e.settle();
+    await e.container.read(epgProvider.notifier).idle;
+    expect(e.urls, contains('http://g/novo.xml'));
+    expect(e.container.read(epgProvider).value?.sourceUrl, 'http://g/novo.xml');
+    expect(e.storage.epg?.sourceUrl, 'http://g/novo.xml');
   });
 }

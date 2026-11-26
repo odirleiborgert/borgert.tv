@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,14 +74,23 @@ class _EpgSettingsDialogState extends ConsumerState<EpgSettingsDialog> {
               'Em branco, o guia fica desligado.',
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _url,
-              autofocus: true,
-              enabled: !_working,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'Endereço do guia',
-                border: OutlineInputBorder(),
+            // Setas saem do campo (controle remoto); Enter salva.
+            Shortcuts(
+              shortcuts: const {
+                SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
+                SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+              },
+              child: TextField(
+                controller: _url,
+                autofocus: true,
+                enabled: !_working,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _saveAndRefresh(),
+                decoration: const InputDecoration(
+                  labelText: 'Endereço do guia',
+                  border: OutlineInputBorder(),
+                ),
               ),
             ),
             const SizedBox(height: 12),

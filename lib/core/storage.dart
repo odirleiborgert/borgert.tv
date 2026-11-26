@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'channel.dart';
 import 'epg/epg_guide.dart';
 
@@ -82,14 +84,15 @@ class Storage {
   Future<EpgGuide?> loadEpg() async {
     try {
       if (!await _epg.exists()) return null;
-      final json = jsonDecode(await _epg.readAsString());
-      return EpgGuide.fromJson(json as Map<String, dynamic>);
+      // Guias grandes: decodifica fora da UI.
+      return await compute(_decodeEpg, await _epg.readAsString());
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> saveEpg(EpgGuide g) => _writeAtomic(_epg, jsonEncode(g.toJson()));
+  Future<void> saveEpg(EpgGuide g) async =>
+      _writeAtomic(_epg, await compute(_encodeEpg, g));
 
   Future<void> clear() async {
     for (final f in [_playlist, _lastChannel, _epg]) {
@@ -111,3 +114,8 @@ class Storage {
     return next;
   }
 }
+
+EpgGuide _decodeEpg(String text) =>
+    EpgGuide.fromJson(jsonDecode(text) as Map<String, dynamic>);
+
+String _encodeEpg(EpgGuide g) => jsonEncode(g.toJson());

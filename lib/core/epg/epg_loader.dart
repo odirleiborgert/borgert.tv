@@ -54,6 +54,20 @@ class _Job {
   final DateTime now;
 }
 
+final _declaredLatin1 =
+    RegExp(r'encoding="(iso-8859-1|latin-?1|windows-1252)"', caseSensitive: false);
+
+/// UTF-8, ou Latin-1 se o XML declarar ou se o UTF-8 for inválido.
+String _decode(List<int> bytes) {
+  final head = latin1.decode(bytes.take(200).toList());
+  if (_declaredLatin1.hasMatch(head)) return latin1.decode(bytes);
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    return latin1.decode(bytes);
+  }
+}
+
 /// Roda fora da UI. null = não é um XMLTV válido.
 Map<String, List<Programme>>? _parseAndMatch(_Job job) {
   try {
@@ -61,7 +75,7 @@ Map<String, List<Programme>>? _parseAndMatch(_Job job) {
     if (bytes.length > 1 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
       bytes = gzip.decode(bytes);
     }
-    final text = utf8.decode(bytes, allowMalformed: true);
+    final text = _decode(bytes);
     final data = parseXmltv(
       text,
       from: job.now.subtract(const Duration(hours: 2)),

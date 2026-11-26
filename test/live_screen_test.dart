@@ -145,4 +145,14 @@ void main() {
     expect(find.text('Guia de programação'), findsOneWidget);
     expect(find.text('http://g/e.xml'), findsOneWidget);
   });
+
+  testWidgets('diálogo do guia: seta para baixo sai do campo', (tester) async {
+    await pumpLiveWithGuide(tester);
+    await tester.tap(find.text('Guia'));
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus?.context?.widget is EditableText ||
+        focusedText().isEmpty, isTrue);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedText(), anyOf('Cancelar', 'Atualizar agora', 'Salvar e atualizar'));
+  });
 }

@@ -83,7 +83,8 @@ XmltvData parseXmltv(String xml, {required DateTime from, required DateTime to})
           } else if (field == 'title') {
             title ??= v;
           } else if (field == 'desc') {
-            desc ??= v;
+            // Limita o tamanho: o cache precisa caber bem em TV Box fraca.
+            desc ??= v.length > 300 ? v.substring(0, 300) : v;
           }
         }
         field = null;

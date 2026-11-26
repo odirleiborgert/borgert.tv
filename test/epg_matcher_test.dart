@@ -35,4 +35,11 @@ void main() {
       'u-axn': 'AXN.br',
     });
   });
+
+  test('não corta marcas de 3 letras como se fossem país', () {
+    expect(normalizeChannelName('HBO - Family'), 'hbofamily');
+    expect(normalizeChannelName('SBT - SP'), 'sbtsp');
+    expect(normalizeChannelName('BR - Band'), 'band');
+    expect(normalizeChannelName('PT: RTP 1'), 'rtp1');
+  });
 }

@@ -10,7 +10,9 @@ const _accents = {
   'ç': 'c', 'ñ': 'n',
 };
 final _parens = RegExp(r'\([^)]*\)|\[[^\]]*\]');
-final _prefix = RegExp(r'^[a-z]{2,3}\s*[-:|]\s*');
+// Só códigos de país/região: "HBO - Family" não pode virar "family".
+final _prefix = RegExp(
+    r'^(br|pt|us|uk|es|ar|mx|fr|it|de|ca|cl|co|pe|uy|py|latam|lat)\s*[-:|]\s*');
 final _quality = RegExp(r'\b(hd|sd|fhd|uhd|4k|h265)\b');
 final _nonAlnum = RegExp(r'[^a-z0-9]');
 
