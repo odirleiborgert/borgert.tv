@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 var _n = 0;
 Channel item(String name, String group, {String? logo}) =>
-    Channel(number: ++_n, name: name, url: 'http://v/${_n}.mp4', group: group, logo: logo);
+    Channel(number: ++_n, name: name, url: 'http://v/$_n.mp4', group: group, logo: logo);
 
 void main() {
   test('versões viram um filme com várias fontes', () {
