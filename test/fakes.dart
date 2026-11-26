@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/epg/epg_guide.dart';
+import 'package:bbox/core/vod/favorites.dart';
+import 'package:bbox/core/vod/watch_history.dart';
 import 'package:bbox/core/storage.dart';
 
 /// Storage em memória: testes de widget não podem fazer IO real.
@@ -45,6 +47,22 @@ class MemoryStorage extends Storage {
   Future<String?> loadLastChannelUrl() async => lastChannelUrl;
   @override
   Future<void> saveLastChannelUrl(String url) async => lastChannelUrl = url;
+  WatchHistory history = WatchHistory.empty;
+  int historySaves = 0;
+  @override
+  Future<WatchHistory> loadWatchHistory() async => history;
+  @override
+  Future<void> saveWatchHistory(WatchHistory h) async {
+    historySaves++;
+    history = h;
+  }
+
+  Favorites favorites = Favorites.empty;
+  @override
+  Future<Favorites> loadFavorites() async => favorites;
+  @override
+  Future<void> saveFavorites(Favorites f) async => favorites = f;
+
   Map<String, String> vodPrefs = {};
   @override
   Future<Map<String, String>> loadVodPrefs() async => {...vodPrefs};
