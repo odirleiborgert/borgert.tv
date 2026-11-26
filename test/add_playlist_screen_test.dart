@@ -103,4 +103,53 @@ void main() {
     expect(storage.playlist!.epgUrl, 'http://novo/guia.xml');
     expect(c.read(playlistProvider).value!.epgUrl, 'http://novo/guia.xml');
   });
+
+  testWidgets('lista de filmes e séries: sem campo de guia, salva como vod', (tester) async {
+    final storage = MemoryStorage();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        playlistLoaderProvider.overrideWithValue(PlaylistLoader(MockClient(
+            (_) async => http.Response('#EXTINF:-1,Sintel\nhttp://s.mkv\n', 200)))),
+      ],
+      child: const BboxApp(home: AddPlaylistScreen(kind: PlaylistKind.vod)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Lista de filmes e séries'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Guia de programação (XMLTV, opcional)'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Link da lista (M3U)'), 'http://lista/vod.m3u');
+    await tester.tap(find.text('Adicionar lista'));
+    await tester.pumpAndSettle();
+    expect(storage.vod!.channels.single.name, 'Sintel');
+    expect(storage.playlist, isNull);
+  });
+
+  testWidgets('popOnDone fecha a tela ao concluir', (tester) async {
+    final storage = MemoryStorage();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        playlistLoaderProvider.overrideWithValue(PlaylistLoader(MockClient(
+            (_) async => http.Response('#EXTINF:-1,A\nhttp://a\n', 200)))),
+      ],
+      child: BboxApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => const AddPlaylistScreen(kind: PlaylistKind.vod, popOnDone: true))),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Link da lista (M3U)'), 'http://lista/vod.m3u');
+    await tester.tap(find.text('Adicionar lista'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddPlaylistScreen), findsNothing);
+    expect(find.text('abrir'), findsOneWidget);
+  });
 }

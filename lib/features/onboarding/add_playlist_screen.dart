@@ -6,9 +6,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/brand.dart';
 import '../../app/providers.dart';
 import '../../core/playlist_loader.dart';
+import '../../core/storage.dart';
 
 class AddPlaylistScreen extends ConsumerStatefulWidget {
-  const AddPlaylistScreen({super.key});
+  const AddPlaylistScreen({
+    super.key,
+    this.kind = PlaylistKind.channels,
+    this.popOnDone = false,
+  });
+
+  final PlaylistKind kind;
+
+  /// Fecha a tela ao concluir (quando aberta a partir da tela Listas).
+  final bool popOnDone;
 
   @override
   ConsumerState<AddPlaylistScreen> createState() => _AddPlaylistScreenState();
@@ -27,6 +37,13 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
     super.dispose();
   }
 
+  bool get _isChannels => widget.kind == PlaylistKind.channels;
+
+  PlaylistNotifier get _notifier =>
+      ref.read(playlistsProvider(widget.kind).notifier);
+
+  String? get _typedEpg => _isChannels ? _epg.text : null;
+
   Future<void> _run(Future<void> Function() action) async {
     setState(() {
       _busy = true;
@@ -34,6 +51,7 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
     });
     try {
       await action();
+      if (widget.popOnDone && mounted) Navigator.of(context).pop();
     } on PlaylistLoadException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -43,9 +61,7 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
 
   void _addLink() {
     if (_busy) return;
-    _run(() => ref
-        .read(playlistProvider.notifier)
-        .addFromUrl(_link.text, epgUrl: _epg.text));
+    _run(() => _notifier.addFromUrl(_link.text, epgUrl: _typedEpg));
   }
 
   Future<void> _pickFile() async {
@@ -56,14 +72,15 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
     );
     final path = files.isEmpty ? null : files.first.path;
     if (path == null) return;
-    await _run(() => ref
-        .read(playlistProvider.notifier)
-        .addFromFile(path, epgUrl: _epg.text));
+    await _run(() => _notifier.addFromFile(path, epgUrl: _typedEpg));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: widget.popOnDone
+          ? AppBar(backgroundColor: Colors.transparent)
+          : null,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -74,7 +91,15 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Center(child: BrandLogo(size: 56)),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+                  Text(
+                    _isChannels
+                        ? 'Lista de canais'
+                        : 'Lista de filmes e séries',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
                   const Text(
                     'Cole o link da sua lista M3U ou escolha o arquivo. '
                     'Ela fica guardada só neste aparelho.',
@@ -84,8 +109,10 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
                   // Setas ↑/↓ saem do campo (essencial no controle remoto).
                   Shortcuts(
                     shortcuts: const {
-                      SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
-                      SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+                      SingleActivator(LogicalKeyboardKey.arrowDown):
+                          NextFocusIntent(),
+                      SingleActivator(LogicalKeyboardKey.arrowUp):
+                          PreviousFocusIntent(),
                     },
                     child: TextField(
                       controller: _link,
@@ -101,37 +128,46 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Shortcuts(
-                    shortcuts: const {
-                      SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
-                      SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
-                    },
-                    child: TextField(
-                      controller: _epg,
-                      enabled: !_busy,
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _addLink(),
-                      decoration: const InputDecoration(
-                        labelText: 'Guia de programação (XMLTV, opcional)',
-                        hintText: 'Deixe em branco para usar o da lista',
-                        border: OutlineInputBorder(),
+                  if (_isChannels) const SizedBox(height: 12),
+                  if (_isChannels)
+                    Shortcuts(
+                      shortcuts: const {
+                        SingleActivator(LogicalKeyboardKey.arrowDown):
+                            NextFocusIntent(),
+                        SingleActivator(LogicalKeyboardKey.arrowUp):
+                            PreviousFocusIntent(),
+                      },
+                      child: TextField(
+                        controller: _epg,
+                        enabled: !_busy,
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _addLink(),
+                        decoration: const InputDecoration(
+                          labelText: 'Guia de programação (XMLTV, opcional)',
+                          hintText: 'Deixe em branco para usar o da lista',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
-                    Text(_error!,
-                        style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 20),
                   if (_busy)
-                    const Column(children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 8),
-                      Text('Lendo a lista…'),
-                    ])
+                    const Column(
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 8),
+                        Text('Lendo a lista…'),
+                      ],
+                    )
                   else ...[
                     FilledButton(
                       onPressed: _addLink,
