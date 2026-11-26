@@ -1,0 +1,27 @@
+import 'package:flutter/services.dart';
+
+enum PlayerAction { next, previous, toggleList, toggleFullscreen, back, togglePause, mute }
+
+final _map = <LogicalKeyboardKey, PlayerAction>{
+  LogicalKeyboardKey.arrowUp: PlayerAction.previous,
+  LogicalKeyboardKey.pageUp: PlayerAction.previous,
+  LogicalKeyboardKey.channelUp: PlayerAction.previous,
+  LogicalKeyboardKey.arrowDown: PlayerAction.next,
+  LogicalKeyboardKey.pageDown: PlayerAction.next,
+  LogicalKeyboardKey.channelDown: PlayerAction.next,
+  LogicalKeyboardKey.keyL: PlayerAction.toggleList,
+  LogicalKeyboardKey.keyF: PlayerAction.toggleFullscreen,
+  LogicalKeyboardKey.f11: PlayerAction.toggleFullscreen,
+  LogicalKeyboardKey.escape: PlayerAction.back,
+  LogicalKeyboardKey.goBack: PlayerAction.back,
+  LogicalKeyboardKey.browserBack: PlayerAction.back,
+  LogicalKeyboardKey.space: PlayerAction.togglePause,
+  LogicalKeyboardKey.mediaPlayPause: PlayerAction.togglePause,
+  LogicalKeyboardKey.keyM: PlayerAction.mute,
+};
+
+/// Ação do player para uma tecla (teclado ou controle remoto), ou null.
+PlayerAction? actionFor(LogicalKeyboardKey key) => _map[key];
+
+/// Índice circular: -1 vira o último, length vira 0.
+int wrapIndex(int i, int length) => ((i % length) + length) % length;
