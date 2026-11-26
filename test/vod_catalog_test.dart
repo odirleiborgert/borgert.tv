@@ -1,0 +1,79 @@
+import 'package:bbox/core/channel.dart';
+import 'package:bbox/core/vod/vod_catalog.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+var _n = 0;
+Channel item(String name, String group, {String? logo}) =>
+    Channel(number: ++_n, name: name, url: 'http://v/${_n}.mp4', group: group, logo: logo);
+
+void main() {
+  test('versões viram um filme com várias fontes', () {
+    final c = buildCatalog([
+      item('Sintel (2010) [Dublado]', 'Filmes | Animação', logo: 'http://l/s.jpg'),
+      item('Sintel (2010) [Legendado]', 'Filmes | Animação'),
+      item('Matrix (1999)', 'Filmes | Ação'),
+    ]);
+    expect(c.movies.length, 2);
+    final s = c.movies.firstWhere((m) => m.name == 'Sintel');
+    expect(s.year, 2010);
+    expect(s.sources.map((x) => x.label), ['Dublado', 'Legendado']);
+    expect(s.logo, 'http://l/s.jpg');
+    expect(c.series, isEmpty);
+  });
+
+  test('episódios de grupos diferentes vão para a mesma série, ordenados', () {
+    final c = buildCatalog([
+      item('Dark S02E01', 'Séries | Netflix'),
+      item('Dark S01E02', 'Séries | Suspense'),
+      item('Dark S01E01', 'Séries | Suspense'),
+      item('Dark S01E01 Legendado', 'Séries | Suspense'),
+    ]);
+    expect(c.series.length, 1);
+    final d = c.series.single;
+    expect(d.name, 'Dark');
+    expect(d.group, 'Séries | Netflix', reason: 'grupo do primeiro item');
+    expect(d.seasons.keys, [1, 2]);
+    expect(d.seasons[1]!.map((e) => e.episode), [1, 2]);
+    expect(d.seasons[1]!.first.sources.map((s) => s.label), ['Original', 'Legendado']);
+    expect(d.seasons[1]!.first.key, '${d.key}|S01E01');
+  });
+
+  test('grupos na ordem em que aparecem', () {
+    final c = buildCatalog([
+      item('A (2000)', 'Ação'),
+      item('B (2001)', 'Comédia'),
+      item('C (2002)', 'Ação'),
+      item('Série X S01E01', 'Séries'),
+    ]);
+    expect(c.movieGroups, ['Ação', 'Comédia']);
+    expect(c.seriesGroups, ['Séries']);
+    expect(c.moviesIn('Ação').map((m) => m.name), ['A', 'C']);
+  });
+
+  test('busca sem acento e por parte do nome', () {
+    final c = buildCatalog([item('Ação Total (1990)', 'G'), item('Dark S01E01', 'S')]);
+    expect(c.searchMovies('acao').single.name, 'Ação Total');
+    expect(c.searchMovies('TOTAL').single.name, 'Ação Total');
+    expect(c.searchSeries('dar').single.name, 'Dark');
+    expect(c.searchMovies(''), isEmpty);
+  });
+
+  test('desempenho: 20 000 itens em menos de 2 s', () {
+    final items = [
+      for (var i = 0; i < 15000; i++) item('Filme $i (${1950 + i % 70}) [Dublado] 1080p', 'G${i % 30}'),
+      for (var i = 0; i < 5000; i++) item('Serie ${i % 200} S0${1 + i % 5}E${10 + i % 25}', 'S${i % 10}'),
+    ];
+    final sw = Stopwatch()..start();
+    final c = buildCatalog(items);
+    sw.stop();
+    expect(c.movies.length, 15000);
+    expect(c.series.length, 200);
+    expect(sw.elapsedMilliseconds, lessThan(2000));
+  });
+
+  test('buildCatalogAsync dá o mesmo resultado', () async {
+    final items = [for (var i = 0; i < 4000; i++) item('Filme $i (2000)', 'G')];
+    final c = await buildCatalogAsync(items);
+    expect(c.movies.length, 4000);
+  });
+}
