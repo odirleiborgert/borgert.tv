@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'app/brand.dart';
+import 'app/home_gate.dart';
 import 'app/theme.dart';
 
 void main() {
@@ -22,6 +23,6 @@ class BboxApp extends StatelessWidget {
         title: Brand.name,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: home ?? const Scaffold(body: Center(child: BrandLogo(size: 48))),
+        home: home ?? const HomeGate(),
       );
 }
