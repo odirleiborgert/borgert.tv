@@ -5,7 +5,7 @@ import '../core/storage.dart';
 import '../features/lists/lists_screen.dart';
 import '../features/live/live_screen.dart';
 import '../features/onboarding/welcome_screen.dart';
-import '../features/vod/vod_placeholder.dart';
+import '../features/vod/vod_browse_screen.dart';
 import '../widgets/focusable_tile.dart';
 import 'brand.dart';
 import 'providers.dart';
@@ -31,9 +31,9 @@ class _MainShellState extends ConsumerState<MainShell> {
         if (channels == null) return const _NoChannels();
         return LiveScreen(key: ValueKey(channels.updatedAt));
       case 1:
-        return const VodPlaceholder(section: VodSection.movies);
+        return const VodBrowseScreen(section: VodSection.movies);
       case 2:
-        return const VodPlaceholder(section: VodSection.series);
+        return const VodBrowseScreen(section: VodSection.series);
       default:
         return const ListsScreen();
     }

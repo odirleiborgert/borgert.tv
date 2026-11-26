@@ -19,6 +19,11 @@ class ListsScreen extends StatelessWidget {
       _ListCard(kind: PlaylistKind.channels),
       SizedBox(height: 16),
       _ListCard(kind: PlaylistKind.vod),
+      SizedBox(height: 24),
+      Text(
+        'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.',
+        style: TextStyle(color: Colors.white38, fontSize: 12),
+      ),
     ],
   );
 }

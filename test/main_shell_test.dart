@@ -1,5 +1,6 @@
 import 'package:bbox/app/home_gate.dart';
 import 'package:bbox/app/providers.dart';
+import 'package:bbox/app/vod_providers.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/features/lists/lists_screen.dart';
 import 'package:bbox/features/live/live_screen.dart';
@@ -14,7 +15,10 @@ import 'focus_helpers.dart';
 
 Future<void> pumpHome(WidgetTester tester, MemoryStorage storage) async {
   await tester.pumpWidget(ProviderScope(
-    overrides: [storageProvider.overrideWith((ref) async => storage)],
+    overrides: [
+      storageProvider.overrideWith((ref) async => storage),
+      tmdbTokenProvider.overrideWithValue(''),
+    ],
     child: const BboxApp(home: HomeGate()),
   ));
   await tester.pumpAndSettle();
@@ -40,7 +44,7 @@ void main() {
 
   testWidgets('só filmes → abre em Filmes; Ao vivo pede lista de canais', (tester) async {
     await pumpHome(tester, MemoryStorage()..vod = pl());
-    expect(find.text('3 títulos na lista — o acervo chega na próxima etapa'), findsOneWidget);
+    expect(find.text('Esportes'), findsOneWidget);
     await tester.tap(find.text('Ao vivo'));
     await tester.pumpAndSettle();
     expect(find.text('Adicione uma lista de canais'), findsOneWidget);
