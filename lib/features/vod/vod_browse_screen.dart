@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/vod_providers.dart';
 import '../../core/storage.dart';
 import '../../core/vod/vod_catalog.dart';
+import '../../widgets/back_on_esc.dart';
 import '../../widgets/focusable_tile.dart';
 import '../onboarding/welcome_screen.dart';
 import 'details_screen.dart';
@@ -218,9 +219,11 @@ class _GroupScreen extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title), backgroundColor: Colors.transparent),
-    body: _Grid(children: children),
+  Widget build(BuildContext context) => BackOnEsc(
+    child: Scaffold(
+      appBar: AppBar(title: Text(title), backgroundColor: Colors.transparent),
+      body: _Grid(children: children),
+    ),
   );
 }
 

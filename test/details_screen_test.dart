@@ -1,0 +1,123 @@
+import 'package:bbox/app/providers.dart';
+import 'package:bbox/app/vod_providers.dart';
+import 'package:bbox/core/channel.dart';
+import 'package:bbox/core/storage.dart';
+import 'package:bbox/core/vod/tmdb.dart';
+import 'package:bbox/core/vod/vod_catalog.dart';
+import 'package:bbox/features/player/playable.dart';
+import 'package:bbox/features/vod/details_screen.dart';
+import 'package:bbox/main.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fakes.dart';
+
+const items = [
+  Channel(number: 1, name: 'Sintel (2010) [Dublado]', url: 'http://v/dub', group: 'A'),
+  Channel(number: 2, name: 'Sintel (2010) [Legendado]', url: 'http://v/leg', group: 'A'),
+  Channel(number: 3, name: 'Matrix (1999)', url: 'http://v/matrix', group: 'A'),
+  Channel(number: 4, name: 'Dark S01E01', url: 'http://v/d11', group: 'S'),
+  Channel(number: 5, name: 'Dark S01E02', url: 'http://v/d12', group: 'S'),
+  Channel(number: 6, name: 'Dark S02E01', url: 'http://v/d21', group: 'S'),
+];
+
+const matrixInfo = TmdbInfo(
+  id: 603, title: 'Matrix', overview: 'Um hacker descobre a verdade.', year: 1999, runtime: 136,
+  rating: 8.2, genres: ['Ação', 'Ficção científica'], cast: ['Keanu Reeves', 'Laurence Fishburne'],
+  crew: ['Lana Wachowski'],
+);
+
+late MemoryStorage storage;
+
+Future<VodCatalog> pump(WidgetTester tester, Widget Function(VodCatalog c) screen) async {
+  storage = MemoryStorage()..vod = SavedPlaylist(source: 'v', channels: items, updatedAt: DateTime(2026));
+  final catalog = buildCatalog(items);
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      storageProvider.overrideWith((ref) async => storage),
+      tmdbTokenProvider.overrideWithValue(''),
+      movieInfoProvider.overrideWith((ref, key) async => key == 'matrix|1999' ? matrixInfo : null),
+      seasonInfoProvider.overrideWith((ref, arg) async =>
+          arg.$2 == 1 ? {2: const TmdbEpisodeInfo(name: 'Mentiras')} : const <int, TmdbEpisodeInfo>{}),
+    ],
+    child: BboxApp(home: screen(catalog)),
+  ));
+  await tester.pumpAndSettle();
+  return catalog;
+}
+
+VodMovie movie(VodCatalog c, String name) => c.movies.firstWhere((m) => m.name == name);
+
+void main() {
+  testWidgets('ficha com dados do TMDB', (tester) async {
+    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Matrix')));
+    expect(find.text('Matrix'), findsWidgets);
+    expect(find.text('Um hacker descobre a verdade.'), findsOneWidget);
+    expect(find.textContaining('1999'), findsWidgets);
+    expect(find.textContaining('Ação, Ficção científica'), findsOneWidget);
+    expect(find.textContaining('★ 8,2'), findsOneWidget);
+    expect(find.textContaining('2h16'), findsOneWidget);
+    expect(find.text('Elenco: Keanu Reeves, Laurence Fishburne'), findsOneWidget);
+    expect(find.text('Direção: Lana Wachowski'), findsOneWidget);
+  });
+
+  testWidgets('sem TMDB mostra nome e ano da lista', (tester) async {
+    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Sintel')));
+    expect(find.text('Sintel'), findsWidgets);
+    expect(find.textContaining('2010'), findsWidgets);
+  });
+
+  testWidgets('versão única: Assistir abre o player direto', (tester) async {
+    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Matrix')));
+    await tester.tap(find.text('Assistir'));
+    await tester.pumpAndSettle();
+    final player = tester.widget<VodPlayerScreen>(find.byType(VodPlayerScreen));
+    expect(player.item.source.url, 'http://v/matrix');
+  });
+
+  testWidgets('várias versões: escolhe e lembra a preferida', (tester) async {
+    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Sintel')));
+    await tester.tap(find.text('Assistir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escolha a versão'), findsOneWidget);
+    await tester.tap(find.text('Legendado'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<VodPlayerScreen>(find.byType(VodPlayerScreen)).item.source.url, 'http://v/leg');
+    expect(storage.vodPrefs['sintel|2010'], 'Legendado');
+  });
+
+  testWidgets('série: temporadas, episódios e títulos do TMDB', (tester) async {
+    await pump(tester, (c) => SeriesDetailsScreen(series: c.series.single));
+    expect(find.text('Temporada 1'), findsOneWidget);
+    expect(find.text('Temporada 2'), findsOneWidget);
+    expect(find.text('E01 · Episódio 1'), findsOneWidget);
+    expect(find.text('E02 · Mentiras'), findsOneWidget);
+    await tester.tap(find.text('Temporada 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('E01 · Episódio 1'), findsOneWidget);
+    expect(find.text('E02 · Mentiras'), findsNothing);
+    await tester.tap(find.text('E01 · Episódio 1'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<VodPlayerScreen>(find.byType(VodPlayerScreen)).item.source.url, 'http://v/d21');
+  });
+
+  testWidgets('Esc volta', (tester) async {
+    await pump(tester, (c) => Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute<void>(builder: (_) => MovieDetailsScreen(movie: movie(c, 'Matrix')))),
+              child: const Text('abrir'),
+            ),
+          ),
+        ));
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MovieDetailsScreen), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(MovieDetailsScreen), findsNothing);
+  });
+}
