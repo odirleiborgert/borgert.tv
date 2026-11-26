@@ -1,8 +1,173 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Provisório até a Task 5.
-class LiveScreen extends StatelessWidget {
+import '../../app/brand.dart';
+import '../../app/providers.dart';
+import '../../core/channel.dart';
+import '../../widgets/focusable_tile.dart';
+import '../player/player_screen.dart';
+import 'channel_logo.dart';
+
+const kAllGroups = 'Todos';
+const _rowExtent = 64.0;
+
+/// "Todos" + grupos na ordem em que aparecem na lista.
+List<String> groupsOf(List<Channel> channels) {
+  final seen = <String>{};
+  return [kAllGroups, for (final c in channels) if (seen.add(c.group)) c.group];
+}
+
+class LiveScreen extends ConsumerStatefulWidget {
   const LiveScreen({super.key});
+
   @override
-  Widget build(BuildContext context) => const Scaffold(body: Center(child: Text('Ao vivo')));
+  ConsumerState<LiveScreen> createState() => _LiveScreenState();
+}
+
+class _LiveScreenState extends ConsumerState<LiveScreen> {
+  String _group = kAllGroups;
+  String? _lastUrl;
+  bool _ready = false;
+  ScrollController? _scroll;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLast();
+  }
+
+  Future<void> _loadLast() async {
+    final storage = await ref.read(storageProvider.future);
+    final last = await storage.loadLastChannelUrl();
+    if (!mounted) return;
+    setState(() {
+      _lastUrl = last;
+      _ready = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll?.dispose();
+    super.dispose();
+  }
+
+  void _open(List<Channel> visible, int index) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PlayerScreen(channels: visible, initialIndex: index),
+    ));
+    // Ao voltar do player, o último canal pode ter mudado.
+    final storage = await ref.read(storageProvider.future);
+    final last = await storage.loadLastChannelUrl();
+    if (mounted) setState(() => _lastUrl = last);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playlist = ref.watch(playlistProvider).value;
+    final channels = playlist?.channels ?? const <Channel>[];
+    if (!_ready) return const Scaffold();
+
+    final groups = groupsOf(channels);
+    final visible = _group == kAllGroups
+        ? channels
+        : channels.where((c) => c.group == _group).toList();
+    var focusIndex = visible.indexWhere((c) => c.url == _lastUrl);
+    if (focusIndex < 0) focusIndex = 0;
+    _scroll ??= ScrollController(
+        initialScrollOffset: (focusIndex - 3).clamp(0, 1 << 30) * _rowExtent);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+              child: Row(
+                children: [
+                  const BrandLogo(),
+                  const SizedBox(width: 16),
+                  Text('Ao vivo', style: Theme.of(context).textTheme.titleLarge),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () => ref.read(playlistProvider.notifier).remove(),
+                    icon: const Icon(Icons.playlist_remove),
+                    label: const Text('Trocar lista'),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 240,
+                    child: FocusTraversalGroup(
+                      child: ListView(
+                        padding: const EdgeInsets.all(12),
+                        children: [
+                          for (final g in groups)
+                            FocusableTile(
+                              selected: g == _group,
+                              onSelect: () => setState(() => _group = g),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                                child: Text(g,
+                                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: FocusTraversalGroup(
+                      child: visible.isEmpty
+                          ? const Center(child: Text('Nenhum canal nesta categoria'))
+                          : ListView.builder(
+                              key: ValueKey(_group),
+                              controller: _group == kAllGroups ? _scroll : null,
+                              padding: const EdgeInsets.all(12),
+                              itemExtent: _rowExtent,
+                              itemCount: visible.length,
+                              itemBuilder: (context, i) {
+                                final c = visible[i];
+                                return FocusableTile(
+                                  autofocus: i == focusIndex,
+                                  onSelect: () => _open(visible, i),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    child: Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 48,
+                                          child: Text('${c.number}',
+                                              style: const TextStyle(
+                                                  color: Colors.white54)),
+                                        ),
+                                        ChannelLogo(channel: c),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Text(c.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
