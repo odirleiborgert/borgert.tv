@@ -22,6 +22,12 @@ class SavedPlaylist {
   /// Endereço do guia XMLTV (da lista ou digitado), se houver.
   final String? epgUrl;
 
+  /// Veio de um arquivo (não dá para baixar de novo).
+  bool get isFile {
+    final s = source.toLowerCase();
+    return !(s.startsWith('http://') || s.startsWith('https://'));
+  }
+
   SavedPlaylist copyWith({String? epgUrl, bool clearEpgUrl = false}) => SavedPlaylist(
         source: source,
         channels: channels,

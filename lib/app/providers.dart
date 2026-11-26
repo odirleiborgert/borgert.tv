@@ -13,13 +13,41 @@ final playlistLoaderProvider = Provider<PlaylistLoader>(
   (ref) => PlaylistLoader(http.Client()),
 );
 
-final playlistProvider =
-    AsyncNotifierProvider<PlaylistNotifier, SavedPlaylist?>(PlaylistNotifier.new);
+/// Uma lista por tipo: canais ou filmes e séries.
+final playlistsProvider =
+    AsyncNotifierProvider.family<PlaylistNotifier, SavedPlaylist?, PlaylistKind>(
+        PlaylistNotifier.new);
+
+/// Lista de canais (ao vivo + guia).
+final playlistProvider = playlistsProvider(PlaylistKind.channels);
+
+/// Lista de filmes e séries.
+final vodPlaylistProvider = playlistsProvider(PlaylistKind.vod);
 
 class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
+  PlaylistNotifier(this.kind);
+  final PlaylistKind kind;
+
   @override
   Future<SavedPlaylist?> build() async =>
-      (await ref.read(storageProvider.future)).loadPlaylist();
+      (await ref.read(storageProvider.future)).loadPlaylist(kind);
+
+  /// Baixa de novo uma lista de link. Lista de arquivo: nada a fazer.
+  /// Em erro lança [PlaylistLoadException] e mantém a lista anterior.
+  /// O guia atual é mantido; só usa o da lista nova se não havia nenhum.
+  Future<void> reload() async {
+    final current = state.value ?? await future;
+    if (current == null || current.isFile) return;
+    final loaded = await ref.read(playlistLoaderProvider).fromUrl(current.source);
+    final p = SavedPlaylist(
+      source: current.source,
+      channels: loaded.channels,
+      updatedAt: DateTime.now(),
+      epgUrl: current.epgUrl ?? loaded.epgUrl,
+    );
+    await (await ref.read(storageProvider.future)).savePlaylist(p, kind);
+    state = AsyncData(p);
+  }
 
   /// Lança [PlaylistLoadException] em caso de erro; o estado não muda.
   /// [epgUrl] digitado vence o endereço que vier na lista.
@@ -41,12 +69,12 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
     final p = (clean == null || clean.isEmpty)
         ? current.copyWith(clearEpgUrl: true)
         : current.copyWith(epgUrl: clean);
-    await (await ref.read(storageProvider.future)).savePlaylist(p);
+    await (await ref.read(storageProvider.future)).savePlaylist(p, kind);
     state = AsyncData(p);
   }
 
   Future<void> remove() async {
-    await (await ref.read(storageProvider.future)).clear();
+    await (await ref.read(storageProvider.future)).removePlaylist(kind);
     state = const AsyncData(null);
   }
 
@@ -56,9 +84,13 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
       source: source,
       channels: loaded.channels,
       updatedAt: DateTime.now(),
-      epgUrl: (typed != null && typed.isNotEmpty) ? typed : loaded.epgUrl,
+      epgUrl: kind != PlaylistKind.channels
+          ? null
+          : (typed != null && typed.isNotEmpty)
+              ? typed
+              : loaded.epgUrl,
     );
-    await (await ref.read(storageProvider.future)).savePlaylist(p);
+    await (await ref.read(storageProvider.future)).savePlaylist(p, kind);
     state = AsyncData(p);
   }
 }
