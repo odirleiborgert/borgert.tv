@@ -8,6 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app/brand.dart';
 import '../../core/vod/vod_catalog.dart';
+import 'player_key_scope.dart';
 import 'player_keys.dart';
 import 'tune_tracker.dart';
 import 'vod_controls.dart';
@@ -149,13 +150,13 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
     if (mounted) Navigator.of(context).maybePop();
   }
 
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final action = actionForVod(event.logicalKey);
+  /// true = tecla tratada.
+  bool _onKey(LogicalKeyboardKey key) {
+    final action = actionForVod(key);
     if (action == null) {
       // Qualquer outra tecla (↑/↓, OK) só mostra os controles.
       _show();
-      return KeyEventResult.ignored;
+      return false;
     }
     switch (action) {
       case PlayerAction.seekBack:
@@ -175,7 +176,7 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
       default:
         break;
     }
-    return KeyEventResult.handled;
+    return true;
   }
 
   String _label(String? title, String? lang, int i, String kind) =>
@@ -221,10 +222,9 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
       },
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: Focus(
+        body: PlayerKeyScope(
           focusNode: _keys,
-          autofocus: true,
-          onKeyEvent: _onKey,
+          onKey: _onKey,
           child: MouseRegion(
             onHover: (_) => _show(),
             child: GestureDetector(

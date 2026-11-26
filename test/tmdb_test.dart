@@ -230,4 +230,74 @@ void main() {
     final season = await r.season(s, 1);
     expect(season[1]!.name, 'Segredos');
   });
+
+  test('cache: buscas simultâneas na abertura ficam todas guardadas', () async {
+    final api = Api()
+      ..route = (u) {
+        final q = u.queryParameters['query'];
+        if (u.path.endsWith('/search/movie')) {
+          return q == 'Matrix' ? searchMatrix : {'results': []};
+        }
+        if (u.path.endsWith('/movie/603')) return detailsMatrix;
+        return {};
+      };
+    final r1 = repo(api);
+    await Future.wait([
+      r1.movie(movie('Matrix', 1999)),
+      r1.movie(movie('Outro', 2000)),
+      r1.movie(movie('Mais um', 2001)),
+    ]);
+    await r1.flush();
+    final before = api.requests;
+    final r2 = repo(api);
+    await r2.movie(movie('Outro', 2000));
+    await r2.movie(movie('Mais um', 2001));
+    expect(api.requests, before, reason: 'nenhum resultado pode se perder');
+  });
+
+  test('ano da lista diferente do TMDB: cai no mais popular', () async {
+    final api = Api()
+      ..route = (u) {
+        if (u.path.endsWith('/search/movie')) return searchMatrix;
+        if (u.path.endsWith('/movie/10')) {
+          return {...detailsMatrix, 'id': 10, 'title': 'Matrix Revisitado'};
+        }
+        return {};
+      };
+    expect((await repo(api).movie(movie('Matrix', 1985)))!.id, 10);
+  });
+
+  test(
+    'fila limitada: os pedidos mais novos vão primeiro e os velhos caem',
+    () async {
+      final api = Api()
+        ..gate = Completer<void>()
+        ..route = (u) => {'results': []};
+      final r = TmdbRepository(
+        TmdbClient(api.client, 'tok'),
+        Storage(dir),
+        maxWaiting: 5,
+      );
+      final order = <int>[];
+      final all = Future.wait([
+        for (var i = 0; i < 14; i++)
+          r.movie(movie('Filme $i', 2000)).then<void>((_) => order.add(i)),
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      api.gate!.complete();
+      await all;
+      expect(
+        api.requests,
+        4 + 5,
+        reason: '4 em voo + 5 na fila; os 5 mais velhos da fila caem',
+      );
+      expect(order.take(5).toSet(), {
+        4,
+        5,
+        6,
+        7,
+        8,
+      }, reason: 'descartados voltam logo');
+    },
+  );
 }

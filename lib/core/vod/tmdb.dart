@@ -137,7 +137,7 @@ class TmdbClient {
         final y = _yearOf(r[dateField]);
         if (y != null && (y - year).abs() <= 1) return r;
       }
-      return null;
+      // Ano da lista costuma vir errado (lançamento no Brasil, dublagem).
     }
     return list.reduce(
       (a, b) =>
@@ -237,7 +237,10 @@ class TmdbClient {
 /// TMDB com cache no aparelho (inclusive "não encontrado") e fila de no máximo
 /// 4 requisições. Sem cliente (sem token), sempre devolve null.
 class TmdbRepository {
-  TmdbRepository(this._client, this._storage);
+  TmdbRepository(this._client, this._storage, {this.maxWaiting = 100});
+
+  /// Pedidos esperando na fila; acima disso os mais velhos são descartados.
+  final int maxWaiting;
   final TmdbClient? _client;
   final Storage _storage;
 
@@ -249,8 +252,11 @@ class TmdbRepository {
   final _pending = <String, Future<Object?>>{};
   Timer? _saveTimer;
 
-  Future<Map<String, dynamic>> _loadCache() async =>
-      _cache ??= await _storage.loadTmdbCache();
+  Future<Map<String, dynamic>>? _cacheLoad;
+
+  /// Um único carregamento, mesmo com várias buscas ao mesmo tempo.
+  Future<Map<String, dynamic>> _loadCache() =>
+      _cacheLoad ??= _storage.loadTmdbCache().then((c) => _cache = c);
 
   Future<TmdbInfo?> movie(VodMovie m) =>
       _info('movie:${m.key}', () => _client!.movie(m.name, m.year));
@@ -319,15 +325,24 @@ class TmdbRepository {
   Future<T> _limited<T>(Future<T> Function() task) async {
     if (_inFlight >= _maxInFlight) {
       final c = Completer<void>();
-      _waiting.add(c);
-      await c.future;
+      _waiting.addLast(c);
+      // Rolando uma lista grande: os pedidos velhos (capas que já saíram da
+      // tela) caem; o provider é recriado se a capa voltar.
+      while (_waiting.length > maxWaiting) {
+        _waiting.removeFirst().completeError(const TmdbException('descartado'));
+      }
+      await c.future; // a vaga é passada direto por quem terminou
+    } else {
+      _inFlight++;
     }
-    _inFlight++;
     try {
       return await task();
     } finally {
-      _inFlight--;
-      if (_waiting.isNotEmpty) _waiting.removeFirst().complete();
+      if (_waiting.isNotEmpty) {
+        _waiting.removeLast().complete(); // o mais novo primeiro
+      } else {
+        _inFlight--;
+      }
     }
   }
 

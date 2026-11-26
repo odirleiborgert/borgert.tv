@@ -28,7 +28,7 @@ final vodCatalogProvider = FutureProvider<VodCatalog?>((ref) async {
   return buildCatalogAsync(playlist.channels);
 });
 
-final movieInfoProvider = FutureProvider.family<TmdbInfo?, String>((
+final movieInfoProvider = FutureProvider.autoDispose.family<TmdbInfo?, String>((
   ref,
   key,
 ) async {
@@ -37,21 +37,18 @@ final movieInfoProvider = FutureProvider.family<TmdbInfo?, String>((
   return (await ref.watch(tmdbRepositoryProvider.future)).movie(movie);
 });
 
-final seriesInfoProvider = FutureProvider.family<TmdbInfo?, String>((
-  ref,
-  key,
-) async {
-  final series = (await ref.watch(vodCatalogProvider.future))?.seriesByKey(key);
-  if (series == null) return null;
-  return (await ref.watch(tmdbRepositoryProvider.future)).series(series);
-});
+final seriesInfoProvider = FutureProvider.autoDispose.family<TmdbInfo?, String>(
+  (ref, key) async {
+    final series = (await ref.watch(vodCatalogProvider.future))
+        ?.seriesByKey(key);
+    if (series == null) return null;
+    return (await ref.watch(tmdbRepositoryProvider.future)).series(series);
+  },
+);
 
 /// (chave da série, temporada) → títulos e sinopses dos episódios.
-final seasonInfoProvider =
-    FutureProvider.family<Map<int, TmdbEpisodeInfo>, (String, int)>((
-      ref,
-      arg,
-    ) async {
+final seasonInfoProvider = FutureProvider.autoDispose
+    .family<Map<int, TmdbEpisodeInfo>, (String, int)>((ref, arg) async {
       final series = (await ref.watch(vodCatalogProvider.future))
           ?.seriesByKey(arg.$1);
       if (series == null) return const {};
