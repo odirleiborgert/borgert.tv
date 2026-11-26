@@ -22,48 +22,6 @@ String formatRuntime(int minutes) => minutes >= 60
 String formatRating(double r) =>
     '★ ${r.toStringAsFixed(1).replaceAll('.', ',')}';
 
-/// Uma versão: devolve direto. Várias: pergunta, com a preferida em primeiro,
-/// e lembra a escolha para o título.
-Future<VodSource?> chooseSource(
-  BuildContext context,
-  WidgetRef ref,
-  String titleKey,
-  List<VodSource> sources,
-) async {
-  if (sources.length == 1) return sources.single;
-  final prefs = await ref.read(preferredVersionProvider.future);
-  final ordered = orderSources(sources, prefs[titleKey]);
-  if (!context.mounted) return null;
-  final picked = await showDialog<VodSource>(
-    context: context,
-    builder: (ctx) => SimpleDialog(
-      title: const Text('Escolha a versão'),
-      children: [
-        for (var i = 0; i < ordered.length; i++)
-          SimpleDialogOption(
-            child: FocusableTile(
-              autofocus: i == 0,
-              onSelect: () => Navigator.pop(ctx, ordered[i]),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Text(ordered[i].label),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-  if (picked != null) {
-    await ref
-        .read(preferredVersionProvider.notifier)
-        .choose(titleKey, picked.label);
-  }
-  return picked;
-}
-
 class MovieDetailsScreen extends ConsumerWidget {
   const MovieDetailsScreen({super.key, required this.movie});
   final VodMovie movie;
@@ -95,31 +53,8 @@ class MovieDetailsScreen extends ConsumerWidget {
           : 'Continuar ${formatDuration(resume.position)}',
       onResume: resume == null
           ? null
-          : () async {
-              final src = await preferredSource(
-                ProviderScope.containerOf(context),
-                movie.key,
-                movie.sources,
-              );
-              if (!context.mounted) return;
-              await ref.read(playVodProvider)(
-                context,
-                moviePlayable(
-                  movie,
-                  src,
-                  title: title,
-                  startAt: resume.position,
-                ),
-              );
-            },
-      onPlay: () async {
-        final src = await chooseSource(context, ref, movie.key, movie.sources);
-        if (src == null || !context.mounted) return;
-        await ref.read(playVodProvider)(
-          context,
-          moviePlayable(movie, src, title: title),
-        );
-      },
+          : () => playMovie(context, ref, movie, title: title),
+      onPlay: () => playMovie(context, ref, movie, title: title, resume: false),
     );
   }
 }
@@ -171,7 +106,6 @@ class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
     final episodes = s.seasons[_season] ?? const <VodEpisode>[];
     final epInfo =
         ref.watch(seasonInfoProvider((s.key, _season))).value ?? const {};
-    final first = s.seasons.values.first.first;
     final title = info?.title ?? s.name;
     final target = seriesTarget(s, history);
     final resume = target?.resume;
@@ -195,13 +129,8 @@ class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
                 '${resumePos == null ? '' : ' · ${formatDuration(resumePos)}'}',
       onResume: target == null
           ? null
-          : () => _play(
-              target.episode,
-              title,
-              startAt: resumePos ?? Duration.zero,
-              ask: false,
-            ),
-      onPlay: () => _play(first, title, startAt: Duration.zero),
+          : () => playSeries(context, ref, s, title: title),
+      onPlay: () => playSeries(context, ref, s, title: title, resume: false),
       extra: [
         const SizedBox(height: 24),
         FocusTraversalGroup(

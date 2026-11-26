@@ -1,4 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/watch_providers.dart';
+import '../../widgets/focusable_tile.dart';
 
 import '../../app/vod_providers.dart';
 import '../../core/vod/vod_catalog.dart';
@@ -58,5 +62,122 @@ Playable episodePlayable(
             await preferredSource(c, s.key, next.sources),
             title: title,
           ),
+  );
+}
+
+/// Uma versão: devolve direto. Várias: pergunta, com a preferida em primeiro,
+/// e lembra a escolha para o título.
+Future<VodSource?> chooseSource(
+  BuildContext context,
+  WidgetRef ref,
+  String titleKey,
+  List<VodSource> sources,
+) async {
+  if (sources.length == 1) return sources.single;
+  final prefs = await ref.read(preferredVersionProvider.future);
+  final ordered = orderSources(sources, prefs[titleKey]);
+  if (!context.mounted) return null;
+  final picked = await showDialog<VodSource>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('Escolha a versão'),
+      children: [
+        for (var i = 0; i < ordered.length; i++)
+          SimpleDialogOption(
+            child: FocusableTile(
+              autofocus: i == 0,
+              onSelect: () => Navigator.pop(ctx, ordered[i]),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Text(ordered[i].label),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+  if (picked != null) {
+    await ref
+        .read(preferredVersionProvider.notifier)
+        .choose(titleKey, picked.label);
+  }
+  return picked;
+}
+
+/// Filme em andamento (para "Continuar"); null = começa do início.
+WatchEntry? movieResume(WidgetRef ref, VodMovie m) {
+  final e = ref.read(watchHistoryProvider).value?[m.key];
+  return e != null && !e.watched && e.position >= kMinProgress ? e : null;
+}
+
+/// Ação principal de um filme: continua de onde parou (versão preferida)
+/// ou toca do início (pergunta a versão se houver várias).
+Future<void> playMovie(
+  BuildContext context,
+  WidgetRef ref,
+  VodMovie m, {
+  String? title,
+  bool resume = true,
+}) async {
+  final entry = resume ? movieResume(ref, m) : null;
+  final VodSource? src = entry != null
+      ? await preferredSource(
+          ProviderScope.containerOf(context),
+          m.key,
+          m.sources,
+        )
+      : await chooseSource(context, ref, m.key, m.sources);
+  if (src == null || !context.mounted) return;
+  await ref.read(playVodProvider)(
+    context,
+    moviePlayable(
+      m,
+      src,
+      title: title,
+      startAt: entry?.position ?? Duration.zero,
+    ),
+  );
+}
+
+/// Ação principal de uma série: segue do Continuar (episódio certo, versão
+/// preferida) ou começa no primeiro episódio.
+Future<void> playSeries(
+  BuildContext context,
+  WidgetRef ref,
+  VodSeries s, {
+  String? title,
+  bool resume = true,
+}) async {
+  final c = ProviderScope.containerOf(context);
+  final history = ref.read(watchHistoryProvider).value ?? WatchHistory.empty;
+  final target = resume ? seriesTarget(s, history) : null;
+  if (target != null) {
+    final r = target.resume;
+    final src = await preferredSource(c, s.key, target.episode.sources);
+    if (!context.mounted) return;
+    await ref.read(playVodProvider)(
+      context,
+      episodePlayable(
+        c,
+        s,
+        target.episode,
+        src,
+        title: title,
+        startAt: r != null && r.position >= kMinProgress
+            ? r.position
+            : Duration.zero,
+      ),
+    );
+    return;
+  }
+  final first = s.seasons.values.first.first;
+  final src = await chooseSource(context, ref, s.key, first.sources);
+  if (src == null || !context.mounted) return;
+  await ref.read(playVodProvider)(
+    context,
+    episodePlayable(c, s, first, src, title: title),
   );
 }

@@ -6,7 +6,13 @@ import 'package:bbox/features/player/playable.dart';
 import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/features/vod/details_screen.dart';
+import 'package:bbox/features/vod/poster_card.dart';
 import 'package:bbox/features/vod/vod_browse_screen.dart';
+import 'package:bbox/features/vod/hero_banner.dart';
+import 'package:bbox/app/hero_provider.dart';
+
+import 'dart:math';
+
 import 'package:bbox/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,6 +58,11 @@ Future<void> pump(
   WatchHistory history = WatchHistory.empty,
   Favorites favorites = Favorites.empty,
 }) async {
+  await tester.pumpWidget(const SizedBox()); // novo ProviderScope a cada pump
+  // Tela alta: o destaque ocupa o topo e as fileiras precisam aparecer.
+  tester.view.physicalSize = const Size(1280, 2000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   played.clear();
   storage = MemoryStorage()
     ..history = history
@@ -68,6 +79,7 @@ Future<void> pump(
       overrides: [
         storageProvider.overrideWith((ref) async => storage),
         tmdbTokenProvider.overrideWithValue(''),
+        randomProvider.overrideWithValue(Random(3)),
         playVodProvider.overrideWithValue(
           (context, item) async => played.add(item),
         ),
@@ -98,7 +110,7 @@ void main() {
 
   testWidgets('Enter na capa abre a ficha', (tester) async {
     await pump(tester, VodSection.movies);
-    await tester.tap(find.text('Sintel').first);
+    await tester.tap(find.widgetWithText(PosterCard, 'Sintel').first);
     await tester.pumpAndSettle();
     expect(find.byType(MovieDetailsScreen), findsOneWidget);
   });
@@ -107,6 +119,12 @@ void main() {
     await pump(tester, VodSection.movies);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<PosterCard>(),
+      isNotNull,
+      reason: '↓ do destaque vai para uma capa',
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(MovieDetailsScreen), findsOneWidget);
@@ -147,7 +165,7 @@ void main() {
     expect(find.text('Favoritos'), findsOneWidget);
     final continueY = tester.getTopLeft(find.text('Continuar assistindo')).dy;
     expect(continueY, lessThan(tester.getTopLeft(find.text('Favoritos')).dy));
-    await tester.tap(find.text('Sintel').first);
+    await tester.tap(find.widgetWithText(PosterCard, 'Sintel').first);
     await tester.pumpAndSettle();
     expect(played.single.startAt, const Duration(minutes: 12));
     expect(played.single.progressKey, 'sintel|2010');
@@ -196,5 +214,60 @@ void main() {
     await tester.tap(find.text('Remover'));
     await tester.pumpAndSettle();
     expect(find.text('Continuar assistindo'), findsNothing);
+  });
+
+  testWidgets(
+    'destaque: título, foco em Assistir, Mais informações abre a ficha',
+    (tester) async {
+      await pump(tester, VodSection.movies);
+      expect(find.byType(HeroBanner), findsOneWidget);
+      final hero = find.byType(HeroBanner);
+      expect(
+        find.descendant(of: hero, matching: find.text('Assistir')),
+        findsOneWidget,
+      );
+      final focused = FocusManager.instance.primaryFocus?.context;
+      expect(
+        focused?.findAncestorWidgetOfExactType<HeroBanner>(),
+        isNotNull,
+        reason: 'foco inicial no destaque',
+      );
+      await tester.tap(find.text('Mais informações'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MovieDetailsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('destaque: Assistir toca; com progresso vira Continuar', (
+    tester,
+  ) async {
+    await pump(tester, VodSection.movies);
+    final pick = await ProviderScope.containerOf(
+      tester.element(find.byType(HeroBanner)),
+    ).read(heroProvider(VodSection.movies).future);
+    final key = pick!.movie!.key;
+    await tester.tap(
+      find.descendant(
+        of: find.byType(HeroBanner),
+        matching: find.text('Assistir'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(played.single.progressKey, key);
+    expect(played.single.startAt, Duration.zero);
+
+    await pump(
+      tester,
+      VodSection.movies,
+      history: WatchHistory.empty.record(entry(key, 12)),
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(HeroBanner),
+        matching: find.text('Continuar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(played.single.startAt, const Duration(minutes: 12));
   });
 }

@@ -44,6 +44,10 @@ class TmdbInfo {
   final List<String> crew;
 
   String? get posterUrl => posterPath == null ? null : '$_img/w342$posterPath';
+
+  /// Fundo grande (destaque/ficha na TV).
+  String? get backdropUrlLarge =>
+      backdropPath == null ? null : '$_img/w1280$backdropPath';
   String? get backdropUrl =>
       backdropPath == null ? null : '$_img/w780$backdropPath';
 
@@ -281,6 +285,18 @@ class TmdbRepository {
   /// Um único carregamento, mesmo com várias buscas ao mesmo tempo.
   Future<Map<String, dynamic>> _loadCache() =>
       _cacheLoad ??= _storage.loadTmdbCache().then((c) => _cache = c);
+
+  /// Espera o cache do aparelho carregar.
+  Future<void> ready() => _loadCache();
+
+  /// Dados já guardados (sem rede); null se não houver ou não carregou.
+  TmdbInfo? cachedMovie(VodMovie m) => _cachedInfo('movie:${m.key}');
+  TmdbInfo? cachedSeries(VodSeries s) => _cachedInfo('tv:${s.key}');
+
+  TmdbInfo? _cachedInfo(String key) {
+    final v = _cache?[key];
+    return v is Map ? TmdbInfo.fromJson(Map<String, dynamic>.from(v)) : null;
+  }
 
   Future<TmdbInfo?> movie(VodMovie m) =>
       _info('movie:${m.key}', () => _client!.movie(m.name, m.year));

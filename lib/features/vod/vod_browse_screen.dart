@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/hero_provider.dart';
 import '../../app/shell_providers.dart';
 import '../../app/ui_scale.dart';
 import '../../app/vod_providers.dart';
@@ -14,6 +15,7 @@ import '../../widgets/focus_first.dart';
 import '../../widgets/focusable_tile.dart';
 import '../onboarding/welcome_screen.dart';
 import 'details_screen.dart';
+import 'hero_banner.dart';
 import 'play.dart';
 import 'poster_card.dart';
 
@@ -204,16 +206,25 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
 
   Widget _rows(VodCatalog c) {
     final groups = _movies ? c.movieGroups : c.seriesGroups;
-    final top = _topRows();
+    final heroAsync = ref.watch(heroProvider(widget.section));
+    final pick = heroAsync.value;
+    final top = [
+      if (pick != null)
+        HeroBanner(key: ValueKey('hero:${pick.key}'), pick: pick)
+      else if (heroAsync.isLoading)
+        SizedBox(height: heroHeight(context)), // espaço do destaque
+      ..._topRows(),
+    ];
+    final hasHero = pick != null || heroAsync.isLoading;
     return ListView.builder(
       padding: EdgeInsets.only(
-        top: kTopBarHeight * UiScale.of(context).factor,
+        top: hasHero ? 0 : kTopBarHeight * UiScale.of(context).factor,
         bottom: 24,
       ),
       itemCount: top.length + groups.length,
       itemBuilder: (context, index) {
-        if (index == 0) {
-          // Foco inicial na primeira capa (o destaque assume depois).
+        if (index == 0 && !hasHero) {
+          // Sem destaque: foco inicial na primeira capa.
           return FocusFirst(
             child: index < top.length ? top[0] : _groupRow(c, groups, 0),
           );
