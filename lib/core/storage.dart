@@ -135,6 +135,22 @@ class Storage {
       _writeAtomic(_lastChannel, url);
 
   File get _tmdbCache => File('${dir.path}/tmdb_cache.json');
+  File get _vodPrefs => File('${dir.path}/vod_prefs.json');
+
+  /// Versão preferida por título (chave → rótulo).
+  Future<Map<String, String>> loadVodPrefs() async {
+    try {
+      if (!await _vodPrefs.exists()) return {};
+      return Map<String, String>.from(
+        jsonDecode(await _vodPrefs.readAsString()) as Map,
+      );
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveVodPrefs(Map<String, String> prefs) =>
+      _writeAtomic(_vodPrefs, jsonEncode(prefs));
 
   /// Cache do TMDB (chave → dados ou null = "não encontrado").
   Future<Map<String, dynamic>> loadTmdbCache() async {
