@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/brand.dart';
+import '../app/ui_scale.dart';
 
 /// Item selecionável por mouse, teclado e controle remoto, com foco visível.
 class FocusableTile extends StatefulWidget {
@@ -13,6 +14,9 @@ class FocusableTile extends StatefulWidget {
     this.onFocused,
     this.focusNode,
     this.selected = false,
+    this.focusScale = 1.03,
+    this.radius,
+    this.showBackground = true,
   });
 
   final Widget child;
@@ -23,6 +27,13 @@ class FocusableTile extends StatefulWidget {
 
   /// Marca o item como ativo (ex.: categoria escolhida), mesmo sem foco.
   final bool selected;
+
+  /// Quanto cresce com foco (capas ~1.08, linhas ~1.03).
+  final double focusScale;
+  final BorderRadius? radius;
+
+  /// Fundo verde-água suave com foco (capas não usam: só borda e sombra).
+  final bool showBackground;
 
   @override
   State<FocusableTile> createState() => _FocusableTileState();
@@ -66,21 +77,31 @@ class _FocusableTileState extends State<FocusableTile> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onSelect,
         child: AnimatedScale(
-          scale: _focused ? 1.03 : 1.0,
-          duration: const Duration(milliseconds: 120),
+          scale: _focused ? widget.focusScale : 1.0,
+          duration: Brand.fast,
+          curve: Curves.easeOutCubic,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: Brand.fast,
             decoration: BoxDecoration(
-              color: _focused
-                  ? Brand.accent.withValues(alpha: 0.18)
+              color: _focused && widget.showBackground
+                  ? Brand.accent.withValues(alpha: 0.14)
                   : widget.selected
                   ? Colors.white.withValues(alpha: 0.06)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: widget.radius ?? BorderRadius.circular(10),
               border: Border.all(
                 color: _focused ? Brand.accent : Colors.transparent,
-                width: 2,
+                width: UiScale.of(context).isTv ? 3 : 2,
               ),
+              boxShadow: _focused
+                  ? const [
+                      BoxShadow(
+                        color: Color(0x99000000),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ]
+                  : const [],
             ),
             child: widget.child,
           ),
