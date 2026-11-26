@@ -82,4 +82,52 @@ void main() {
     final p = SavedPlaylist(source: 's', channels: const [], updatedAt: DateTime.utc(2026), epgUrl: 'http://g');
     expect(SavedPlaylist.fromJson(p.toJson()).epgUrl, 'http://g');
   });
+
+  group('por tipo', () {
+    SavedPlaylist pl(String src) => SavedPlaylist(source: src, channels: const [], updatedAt: DateTime.utc(2026));
+
+    test('canais e vod são independentes', () async {
+      await storage.savePlaylist(pl('c'), PlaylistKind.channels);
+      await storage.savePlaylist(pl('v'), PlaylistKind.vod);
+      expect((await storage.loadPlaylist(PlaylistKind.channels))!.source, 'c');
+      expect((await storage.loadPlaylist(PlaylistKind.vod))!.source, 'v');
+      expect((await storage.loadPlaylist())!.source, 'c', reason: 'padrão = canais');
+    });
+
+    test('playlist.json antigo migra para canais', () async {
+      File('${dir.path}/playlist.json').writeAsStringSync(
+          '{"source":"velha","epgUrl":"http://g","updatedAt":"2026-11-26T10:00:00.000Z","channels":[]}');
+      final p = await storage.loadPlaylist(PlaylistKind.channels);
+      expect(p!.source, 'velha');
+      expect(p.epgUrl, 'http://g');
+      await storage.idle;
+      expect(File('${dir.path}/playlist.json').existsSync(), isFalse);
+      expect(File('${dir.path}/playlist_channels.json').existsSync(), isTrue);
+      expect(await storage.loadPlaylist(PlaylistKind.vod), isNull);
+    });
+
+    test('remover vod mantém canais, guia e último canal', () async {
+      await storage.savePlaylist(pl('c'), PlaylistKind.channels);
+      await storage.savePlaylist(pl('v'), PlaylistKind.vod);
+      await storage.saveLastChannelUrl('http://b');
+      await storage.saveEpg(EpgGuide(sourceUrl: 'g', fetchedAt: DateTime.utc(2026), byChannel: const {}));
+      await storage.removePlaylist(PlaylistKind.vod);
+      expect(await storage.loadPlaylist(PlaylistKind.vod), isNull);
+      expect(await storage.loadPlaylist(PlaylistKind.channels), isNotNull);
+      expect(await storage.loadLastChannelUrl(), 'http://b');
+      expect(await storage.loadEpg(), isNotNull);
+    });
+
+    test('remover canais apaga guia e último canal, mantém vod', () async {
+      await storage.savePlaylist(pl('c'), PlaylistKind.channels);
+      await storage.savePlaylist(pl('v'), PlaylistKind.vod);
+      await storage.saveLastChannelUrl('http://b');
+      await storage.saveEpg(EpgGuide(sourceUrl: 'g', fetchedAt: DateTime.utc(2026), byChannel: const {}));
+      await storage.removePlaylist(PlaylistKind.channels);
+      expect(await storage.loadPlaylist(PlaylistKind.channels), isNull);
+      expect(await storage.loadLastChannelUrl(), isNull);
+      expect(await storage.loadEpg(), isNull);
+      expect(await storage.loadPlaylist(PlaylistKind.vod), isNotNull);
+    });
+  });
 }

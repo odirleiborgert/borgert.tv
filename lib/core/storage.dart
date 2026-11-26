@@ -47,27 +47,58 @@ class SavedPlaylist {
       );
 }
 
-/// Guarda a lista e o último canal em arquivos dentro de [dir].
+enum PlaylistKind { channels, vod }
+
+/// Guarda as listas, o último canal e o guia em arquivos dentro de [dir].
 class Storage {
   Storage(this.dir);
   final Directory dir;
 
-  File get _playlist => File('${dir.path}/playlist.json');
+  File get _legacyPlaylist => File('${dir.path}/playlist.json');
+  File _playlistFile(PlaylistKind k) => File(
+      '${dir.path}/playlist_${k == PlaylistKind.channels ? 'channels' : 'vod'}.json');
+
+  /// Completa quando todas as gravações pendentes terminaram.
+  Future<void> get idle => _queue;
   File get _lastChannel => File('${dir.path}/last_channel.txt');
   File get _epg => File('${dir.path}/epg.json');
 
-  Future<SavedPlaylist?> loadPlaylist() async {
+  Future<SavedPlaylist?> loadPlaylist([PlaylistKind kind = PlaylistKind.channels]) async {
     try {
-      if (!await _playlist.exists()) return null;
-      final json = jsonDecode(await _playlist.readAsString());
-      return SavedPlaylist.fromJson(json as Map<String, dynamic>);
+      final f = _playlistFile(kind);
+      if (await f.exists()) {
+        return SavedPlaylist.fromJson(
+            jsonDecode(await f.readAsString()) as Map<String, dynamic>);
+      }
+      // Versão antiga tinha uma lista só (playlist.json) = canais.
+      if (kind == PlaylistKind.channels && await _legacyPlaylist.exists()) {
+        final p = SavedPlaylist.fromJson(
+            jsonDecode(await _legacyPlaylist.readAsString()) as Map<String, dynamic>);
+        await savePlaylist(p, kind);
+        await _legacyPlaylist.delete();
+        return p;
+      }
+      return null;
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> savePlaylist(SavedPlaylist p) =>
-      _writeAtomic(_playlist, jsonEncode(p.toJson()));
+  Future<void> savePlaylist(SavedPlaylist p,
+          [PlaylistKind kind = PlaylistKind.channels]) =>
+      _writeAtomic(_playlistFile(kind), jsonEncode(p.toJson()));
+
+  /// Remove uma lista. Canais leva junto o guia e o último canal.
+  Future<void> removePlaylist(PlaylistKind kind) async {
+    await idle;
+    final files = [
+      _playlistFile(kind),
+      if (kind == PlaylistKind.channels) ...[_legacyPlaylist, _epg, _lastChannel],
+    ];
+    for (final f in files) {
+      if (await f.exists()) await f.delete();
+    }
+  }
 
   Future<String?> loadLastChannelUrl() async {
     try {
@@ -95,7 +126,14 @@ class Storage {
       _writeAtomic(_epg, await compute(_encodeEpg, g));
 
   Future<void> clear() async {
-    for (final f in [_playlist, _lastChannel, _epg]) {
+    await idle;
+    for (final f in [
+      _legacyPlaylist,
+      _playlistFile(PlaylistKind.channels),
+      _playlistFile(PlaylistKind.vod),
+      _lastChannel,
+      _epg,
+    ]) {
       if (await f.exists()) await f.delete();
     }
   }

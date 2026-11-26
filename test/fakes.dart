@@ -7,14 +7,33 @@ import 'package:bbox/core/storage.dart';
 /// Storage em memória: testes de widget não podem fazer IO real.
 class MemoryStorage extends Storage {
   MemoryStorage() : super(Directory('unused'));
+  /// Atalho para a lista de canais.
   SavedPlaylist? playlist;
+  SavedPlaylist? vod;
   String? lastChannelUrl;
   EpgGuide? epg;
 
   @override
-  Future<SavedPlaylist?> loadPlaylist() async => playlist;
+  Future<SavedPlaylist?> loadPlaylist([PlaylistKind kind = PlaylistKind.channels]) async =>
+      kind == PlaylistKind.channels ? playlist : vod;
   @override
-  Future<void> savePlaylist(SavedPlaylist p) async => playlist = p;
+  Future<void> savePlaylist(SavedPlaylist p, [PlaylistKind kind = PlaylistKind.channels]) async {
+    if (kind == PlaylistKind.channels) {
+      playlist = p;
+    } else {
+      vod = p;
+    }
+  }
+  @override
+  Future<void> removePlaylist(PlaylistKind kind) async {
+    if (kind == PlaylistKind.vod) {
+      vod = null;
+      return;
+    }
+    playlist = null;
+    lastChannelUrl = null;
+    epg = null;
+  }
   @override
   Future<String?> loadLastChannelUrl() async => lastChannelUrl;
   @override
@@ -26,6 +45,7 @@ class MemoryStorage extends Storage {
   @override
   Future<void> clear() async {
     playlist = null;
+    vod = null;
     lastChannelUrl = null;
     epg = null;
   }
