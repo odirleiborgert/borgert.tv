@@ -23,6 +23,11 @@ class HeroPick {
 
 const _maxLookups = 10;
 
+/// Tempo máximo procurando um título com fundo (TMDB lento ou fora).
+final heroBudgetProvider = Provider<Duration>(
+  (ref) => const Duration(milliseconds: 3500),
+);
+
 /// Sorteado uma vez por abertura do app: prefere quem já tem fundo no cache;
 /// senão consulta até 10 títulos; senão o primeiro sorteado sem imagem.
 final heroProvider = FutureProvider.family<HeroPick?, VodSection>((
@@ -42,10 +47,12 @@ final heroProvider = FutureProvider.family<HeroPick?, VodSection>((
       final i = repo.cachedMovie(m);
       if (i?.backdropPath != null) return HeroPick(movie: m, info: i);
     }
-    for (final m in order.take(_maxLookups)) {
-      final i = await repo.movie(m);
-      if (i?.backdropPath != null) return HeroPick(movie: m, info: i);
-    }
+    final found = await _firstWithBackdrop(
+      order.take(_maxLookups),
+      repo.movie,
+      ref.read(heroBudgetProvider),
+    );
+    if (found != null) return HeroPick(movie: found.$1, info: found.$2);
     return HeroPick(movie: order.first, info: repo.cachedMovie(order.first));
   }
 
@@ -55,9 +62,31 @@ final heroProvider = FutureProvider.family<HeroPick?, VodSection>((
     final i = repo.cachedSeries(s);
     if (i?.backdropPath != null) return HeroPick(series: s, info: i);
   }
-  for (final s in order.take(_maxLookups)) {
-    final i = await repo.series(s);
-    if (i?.backdropPath != null) return HeroPick(series: s, info: i);
-  }
+  final found = await _firstWithBackdrop(
+    order.take(_maxLookups),
+    repo.series,
+    ref.read(heroBudgetProvider),
+  );
+  if (found != null) return HeroPick(series: found.$1, info: found.$2);
   return HeroPick(series: order.first, info: repo.cachedSeries(order.first));
 });
+
+/// Primeiro (na ordem do sorteio) com fundo; consultas em paralelo e com
+/// prazo total — quem não respondeu a tempo fica de fora.
+Future<(T, TmdbInfo)?> _firstWithBackdrop<T>(
+  Iterable<T> items,
+  Future<TmdbInfo?> Function(T) lookup,
+  Duration budget,
+) async {
+  final list = items.toList();
+  final results = List<TmdbInfo?>.filled(list.length, null);
+  await Future.wait<void>([
+    for (var k = 0; k < list.length; k++)
+      lookup(list[k]).then<void>((i) => results[k] = i, onError: (_) {}),
+  ]).timeout(budget, onTimeout: () => const []);
+  for (var k = 0; k < list.length; k++) {
+    final i = results[k];
+    if (i != null && i.backdropPath != null) return (list[k], i);
+  }
+  return null;
+}

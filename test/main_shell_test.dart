@@ -113,6 +113,29 @@ void main() {
     await pressKey(tester, LogicalKeyboardKey.enter);
     expect(find.byType(SearchScreen), findsOneWidget);
   });
+  testWidgets('celular 400x800: barra cabe e a lupa aparece', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpHome(tester, MemoryStorage()..vod = pl());
+    expect(tester.takeException(), isNull, reason: 'sem estouro');
+    final lupa = find.byTooltip('Buscar');
+    expect(lupa, findsOneWidget);
+    final r = tester.getRect(lupa);
+    expect(r.right, lessThanOrEqualTo(400));
+  });
+
+  testWidgets('Ao vivo no celular: sem espaço dobrado da barra de status', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.reset);
+    await pumpHome(tester, MemoryStorage()..playlist = pl());
+    final ctx = tester.element(find.byType(LiveScreen));
+    expect(MediaQuery.paddingOf(ctx).top, 0);
+  });
 }
 
 /// Tooltip do item focado (ícones).

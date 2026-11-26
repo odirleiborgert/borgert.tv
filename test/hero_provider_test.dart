@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -97,15 +98,15 @@ void main() {
     expect(calls, isEmpty);
   });
 
-  test(
-    'sem cache: consulta até 10 títulos e para no primeiro com fundo',
-    () async {
-      final (c, calls) = make(movies(50), apiBackdrop: true);
-      final pick = await c.read(heroProvider(VodSection.movies).future);
-      expect(pick!.info!.backdropPath, '/api.jpg');
-      expect(calls.where((u) => u.path.contains('/search/')).length, 1);
-    },
-  );
+  test('sem cache: consulta até 10 títulos (em paralelo) e usa o primeiro com fundo', () async {
+    final (c, calls) = make(movies(50), apiBackdrop: true);
+    final pick = await c.read(heroProvider(VodSection.movies).future);
+    expect(pick!.info!.backdropPath, '/api.jpg');
+    expect(
+      calls.where((u) => u.path.contains('/search/')).length,
+      lessThanOrEqualTo(10),
+    );
+  });
 
   test(
     'ninguém com fundo: no máximo 10 títulos consultados, destaque sem info',
@@ -133,5 +134,34 @@ void main() {
       (await c.read(heroProvider(VodSection.series).future))!.series!.name,
       'Dark',
     );
+  });
+
+  test('TMDB travado: desiste no prazo e usa o primeiro sorteado', () async {
+    final storage = MemoryStorage()
+      ..vod = SavedPlaylist(
+        source: 'v',
+        channels: movies(5),
+        updatedAt: DateTime(2026),
+      );
+    final hang = MockClient((req) => Completer<http.Response>().future);
+    final c = ProviderContainer(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        tmdbRepositoryProvider.overrideWith(
+          (ref) async => TmdbRepository(
+            TmdbClient(hang, 'tok.en'),
+            await ref.watch(storageProvider.future),
+          ),
+        ),
+        randomProvider.overrideWithValue(Random(1)),
+        heroBudgetProvider.overrideWithValue(const Duration(milliseconds: 200)),
+      ],
+    );
+    addTearDown(c.dispose);
+    final sw = Stopwatch()..start();
+    final pick = await c.read(heroProvider(VodSection.movies).future);
+    expect(pick, isNotNull);
+    expect(pick!.info, isNull);
+    expect(sw.elapsedMilliseconds, lessThan(2000));
   });
 }

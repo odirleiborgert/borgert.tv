@@ -228,10 +228,14 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
       ),
       itemCount: top.length + groups.length,
       itemBuilder: (context, index) {
-        if (index == 0 && !hasHero) {
+        if (pick == null && index == (hasHero ? 1 : 0)) {
           // Sem destaque: foco inicial na primeira capa.
           return FocusFirst(
-            child: index < top.length ? top[0] : _groupRow(c, groups, 0),
+            // Destaque carregando: espera um pouco para ele pegar o foco.
+            delay: hasHero ? const Duration(milliseconds: 1500) : null,
+            child: index < top.length
+                ? top[index]
+                : _groupRow(c, groups, index - top.length),
           );
         }
         if (index < top.length) return top[index];

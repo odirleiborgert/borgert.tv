@@ -17,7 +17,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
-  )..repeat();
+  )..repeat(count: 4); // ~5 s; depois fica parado (TV Box fraco)
 
   @override
   void dispose() {

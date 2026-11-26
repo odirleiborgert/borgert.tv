@@ -70,7 +70,13 @@ class _MainShellState extends ConsumerState<MainShell> {
           Positioned.fill(
             top: _vodTab ? 0 : barHeight + MediaQuery.paddingOf(context).top,
             child: FocusTraversalGroup(
-              child: KeyedSubtree(key: ValueKey(_tab), child: _content()),
+              // A barra já ocupou o topo: o conteúdo não soma de novo a
+              // barra de status (o destaque de Filmes/Séries vai por baixo).
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: !_vodTab,
+                child: KeyedSubtree(key: ValueKey(_tab), child: _content()),
+              ),
             ),
           ),
           Positioned(
@@ -97,17 +103,31 @@ class _MainShellState extends ConsumerState<MainShell> {
                   height: barHeight,
                   child: FocusTraversalGroup(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: scale(32)),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: scale.isPhone ? 8 : scale(32),
+                      ),
                       child: Row(
                         children: [
-                          BrandLogo(size: scale(28)),
-                          SizedBox(width: scale(28)),
-                          for (var i = 0; i < kTabs.length; i++)
-                            _TabLabel(
-                              text: kTabs[i],
-                              active: i == _tab,
-                              onSelect: () => _select(i),
+                          if (!scale.isPhone) ...[
+                            BrandLogo(size: scale(28)),
+                            SizedBox(width: scale(28)),
+                          ],
+                          // No celular as abas rolam de lado se não couberem.
+                          Flexible(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  for (var i = 0; i < kTabs.length; i++)
+                                    _TabLabel(
+                                      text: kTabs[i],
+                                      active: i == _tab,
+                                      onSelect: () => _select(i),
+                                    ),
+                                ],
+                              ),
                             ),
+                          ),
                           const Spacer(),
                           if (_vodTab)
                             FocusableTile(
@@ -154,7 +174,7 @@ class _TabLabel extends StatelessWidget {
         onSelect: onSelect,
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: scale(12),
+            horizontal: scale.isPhone ? 8 : scale(12),
             vertical: scale(6),
           ),
           child: Column(

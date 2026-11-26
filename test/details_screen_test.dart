@@ -245,9 +245,12 @@ void main() {
     },
   );
 
-  testWidgets('sem fundo do TMDB: capa com nome acima do título; com fundo: tela cheia', (tester) async {
-    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Sintel')));
-    expect(find.byType(NamePoster), findsOneWidget);
-    expect(find.byType(BackdropImage), findsOneWidget);
-  });
+  testWidgets(
+    'sem fundo do TMDB: capa com nome acima do título; com fundo: tela cheia',
+    (tester) async {
+      await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Sintel')));
+      expect(find.byType(NamePoster), findsOneWidget);
+      expect(find.byType(BackdropImage), findsOneWidget);
+    },
+  );
 }

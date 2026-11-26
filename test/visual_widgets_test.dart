@@ -53,4 +53,15 @@ void main() {
     expect(find.byType(Shimmer), findsOneWidget);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
   });
+
+  testWidgets('brilho para sozinho depois de alguns segundos (TV Box)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Shimmer(width: 100, height: 60)),
+    );
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
 }

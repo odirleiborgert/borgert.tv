@@ -11,11 +11,13 @@ import 'package:bbox/features/vod/vod_browse_screen.dart';
 import 'package:bbox/features/vod/hero_banner.dart';
 import 'package:bbox/app/hero_provider.dart';
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:bbox/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,10 +59,12 @@ Future<void> pump(
   bool withList = true,
   WatchHistory history = WatchHistory.empty,
   Favorites favorites = Favorites.empty,
+  Override? heroOverride,
+  Size size = const Size(1280, 2000),
 }) async {
   await tester.pumpWidget(const SizedBox()); // novo ProviderScope a cada pump
   // Tela alta: o destaque ocupa o topo e as fileiras precisam aparecer.
-  tester.view.physicalSize = const Size(1280, 2000);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   played.clear();
@@ -80,6 +84,7 @@ Future<void> pump(
         storageProvider.overrideWith((ref) async => storage),
         tmdbTokenProvider.overrideWithValue(''),
         randomProvider.overrideWithValue(Random(3)),
+        ?heroOverride,
         playVodProvider.overrideWithValue(
           (context, item) async => played.add(item),
         ),
@@ -274,5 +279,52 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(played.single.startAt, const Duration(minutes: 12));
+  });
+
+  testWidgets('destaque carregando: foco já vai para a primeira capa', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      VodSection.movies,
+      heroOverride: heroProvider.overrideWith(
+        (ref, section) => Completer<HeroPick?>().future,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<PosterCard>(),
+      isNotNull,
+    );
+  });
+
+  testWidgets('TV comum 960x540: título do destaque abaixo da barra', (
+    tester,
+  ) async {
+    await pump(tester, VodSection.movies, size: const Size(960, 540));
+    final hero = find.byType(HeroBanner);
+    final pick = await ProviderScope.containerOf(tester.element(hero))
+        .read(heroProvider(VodSection.movies).future);
+    final title = find.descendant(of: hero, matching: find.text(pick!.name));
+    expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(64));
+  });
+
+  testWidgets('voltar ao destaque pelo controle rola até o topo', (
+    tester,
+  ) async {
+    await pump(tester, VodSection.movies, size: const Size(960, 540));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+    }
+    final focused = FocusManager.instance.primaryFocus?.context;
+    expect(focused?.findAncestorWidgetOfExactType<HeroBanner>(), isNotNull);
+    final list = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    expect(list.position.pixels, 0);
   });
 }

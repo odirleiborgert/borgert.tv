@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
 import '../../app/hero_provider.dart';
+import '../../app/shell_providers.dart';
 import '../../app/ui_scale.dart';
 import '../../app/watch_providers.dart';
 import '../../core/vod/watch_history.dart';
@@ -15,7 +18,10 @@ import 'vod_browse_screen.dart';
 double heroHeight(BuildContext context) {
   final size = MediaQuery.sizeOf(context);
   final phone = UiScale.of(context).isPhone;
-  return (size.height * (phone ? 0.52 : 0.62)).clamp(320.0, 900.0);
+  final scale = UiScale.of(context);
+  // Mínimo: barra de abas + título, dados, sinopse e botões cabem.
+  final minimum = kTopBarHeight * scale.factor + scale(phone ? 330 : 360);
+  return max(size.height * (phone ? 0.52 : 0.62), minimum);
 }
 
 /// Destaque grande no topo de Filmes e Séries (estilo cinema).
@@ -119,24 +125,41 @@ class HeroBanner extends ConsumerWidget {
                       ),
                     ],
                     SizedBox(height: scale(18)),
-                    Wrap(
-                      spacing: scale(12),
-                      runSpacing: scale(8),
-                      children: [
-                        FilledButton.icon(
-                          autofocus: true,
-                          onPressed: () => m != null
-                              ? playMovie(context, ref, m, title: title)
-                              : playSeries(context, ref, s!, title: title),
-                          icon: const Icon(Icons.play_arrow),
-                          label: Text(resuming ? 'Continuar' : 'Assistir'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: openDetails,
-                          icon: const Icon(Icons.info_outline),
-                          label: const Text('Mais informações'),
-                        ),
-                      ],
+                    Focus(
+                      // Voltando ao destaque pelo controle: rola até o topo
+                      // (os botões não ficam escondidos sob a barra).
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      onFocusChange: (f) {
+                        if (!f) return;
+                        final pos = Scrollable.maybeOf(context)?.position;
+                        if (pos != null && pos.pixels > 0) {
+                          pos.animateTo(
+                            0,
+                            duration: Brand.normal,
+                            curve: Curves.easeOutCubic,
+                          );
+                        }
+                      },
+                      child: Wrap(
+                        spacing: scale(12),
+                        runSpacing: scale(8),
+                        children: [
+                          FilledButton.icon(
+                            autofocus: true,
+                            onPressed: () => m != null
+                                ? playMovie(context, ref, m, title: title)
+                                : playSeries(context, ref, s!, title: title),
+                            icon: const Icon(Icons.play_arrow),
+                            label: Text(resuming ? 'Continuar' : 'Assistir'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: openDetails,
+                            icon: const Icon(Icons.info_outline),
+                            label: const Text('Mais informações'),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
