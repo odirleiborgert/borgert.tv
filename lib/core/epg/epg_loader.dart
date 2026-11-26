@@ -25,7 +25,11 @@ class EpgLoader {
   EpgLoader(this._client);
   final http.Client _client;
 
-  Future<EpgGuide> load(String url, List<Channel> channels, DateTime now) async {
+  Future<EpgGuide> load(
+    String url,
+    List<Channel> channels,
+    DateTime now,
+  ) async {
     final uri = Uri.tryParse(url.trim());
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
       throw const EpgLoadException(_downloadFailed);
@@ -43,7 +47,11 @@ class EpgLoader {
       _Job(res.bodyBytes, channels, now),
     );
     if (byChannel == null) throw const EpgLoadException(_notXmltv);
-    return EpgGuide(sourceUrl: url.trim(), fetchedAt: now, byChannel: byChannel);
+    return EpgGuide(
+      sourceUrl: url.trim(),
+      fetchedAt: now,
+      byChannel: byChannel,
+    );
   }
 }
 
@@ -54,8 +62,10 @@ class _Job {
   final DateTime now;
 }
 
-final _declaredLatin1 =
-    RegExp(r'encoding="(iso-8859-1|latin-?1|windows-1252)"', caseSensitive: false);
+final _declaredLatin1 = RegExp(
+  r'encoding="(iso-8859-1|latin-?1|windows-1252)"',
+  caseSensitive: false,
+);
 
 /// UTF-8, ou Latin-1 se o XML declarar ou se o UTF-8 for inválido.
 String _decode(List<int> bytes) {

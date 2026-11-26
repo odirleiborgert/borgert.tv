@@ -56,23 +56,23 @@ class EpgGuide {
   int get channelCount => byChannel.length;
 
   Map<String, dynamic> toJson() => {
-        'sourceUrl': sourceUrl,
-        'fetchedAt': fetchedAt.toUtc().toIso8601String(),
-        'byChannel': {
-          for (final e in byChannel.entries)
-            e.key: [for (final p in e.value) p.toJson()],
-        },
-      };
+    'sourceUrl': sourceUrl,
+    'fetchedAt': fetchedAt.toUtc().toIso8601String(),
+    'byChannel': {
+      for (final e in byChannel.entries)
+        e.key: [for (final p in e.value) p.toJson()],
+    },
+  };
 
   factory EpgGuide.fromJson(Map<String, dynamic> j) => EpgGuide(
-        sourceUrl: j['sourceUrl'] as String,
-        fetchedAt: DateTime.parse(j['fetchedAt'] as String),
-        byChannel: {
-          for (final e in (j['byChannel'] as Map<String, dynamic>).entries)
-            e.key: [
-              for (final p in e.value as List)
-                Programme.fromJson(p as Map<String, dynamic>),
-            ],
-        },
-      );
+    sourceUrl: j['sourceUrl'] as String,
+    fetchedAt: DateTime.parse(j['fetchedAt'] as String),
+    byChannel: {
+      for (final e in (j['byChannel'] as Map<String, dynamic>).entries)
+        e.key: [
+          for (final p in e.value as List)
+            Programme.fromJson(p as Map<String, dynamic>),
+        ],
+    },
+  );
 }

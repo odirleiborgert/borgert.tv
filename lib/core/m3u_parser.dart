@@ -17,7 +17,9 @@ String? epgUrlFromM3u(String content) {
   final nl = content.indexOf('\n');
   final first = (nl < 0 ? content : content.substring(0, nl)).trim();
   if (!first.startsWith('#EXTM3U')) return null;
-  final attrs = {for (final m in _attr.allMatches(first)) m[1]!.toLowerCase(): m[2]!};
+  final attrs = {
+    for (final m in _attr.allMatches(first)) m[1]!.toLowerCase(): m[2]!,
+  };
   final raw = attrs['url-tvg'] ?? attrs['x-tvg-url'];
   if (raw == null) return null;
   final url = raw.split(',').first.trim();
@@ -58,16 +60,20 @@ List<Channel> parseM3u(String content) {
     } else if (name != null) {
       final group = attrs['group-title'];
       final logo = attrs['tvg-logo'];
-      channels.add(Channel(
-        number: channels.length + 1,
-        name: name.isEmpty ? (attrs['tvg-name'] ?? line) : name,
-        url: line,
-        group: (group == null || group.trim().isEmpty) ? kDefaultGroup : group.trim(),
-        logo: (logo == null || logo.isEmpty) ? null : logo,
-        tvgId: attrs['tvg-id']?.isEmpty ?? true ? null : attrs['tvg-id'],
-        userAgent: userAgent,
-        referrer: referrer,
-      ));
+      channels.add(
+        Channel(
+          number: channels.length + 1,
+          name: name.isEmpty ? (attrs['tvg-name'] ?? line) : name,
+          url: line,
+          group: (group == null || group.trim().isEmpty)
+              ? kDefaultGroup
+              : group.trim(),
+          logo: (logo == null || logo.isEmpty) ? null : logo,
+          tvgId: attrs['tvg-id']?.isEmpty ?? true ? null : attrs['tvg-id'],
+          userAgent: userAgent,
+          referrer: referrer,
+        ),
+      );
       name = null;
     }
   }

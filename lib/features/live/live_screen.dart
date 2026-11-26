@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/brand.dart';
 import '../../app/epg_provider.dart';
 import '../../app/providers.dart';
 import '../../core/channel.dart';
@@ -85,30 +84,6 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     if (mounted) setState(() => _lastUrl = last);
   }
 
-  Future<void> _confirmRemove() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Trocar de lista?'),
-        content: const Text(
-          'A lista atual sai deste aparelho e você vai adicionar outra.',
-        ),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Trocar'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await ref.read(playlistProvider.notifier).remove();
-  }
-
   @override
   Widget build(BuildContext context) {
     final playlist = ref.watch(playlistProvider).value;
@@ -140,26 +115,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
                 child: Row(
                   children: [
-                    const BrandLogo(),
-                    const SizedBox(width: 16),
-                    Text(
-                      'Ao vivo',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
                     const Spacer(),
                     TextButton.icon(
                       onPressed: () => showEpgSettingsDialog(context),
                       icon: const Icon(Icons.event_note),
                       label: const Text('Guia'),
-                    ),
-                    const SizedBox(width: 8),
-                    TextButton.icon(
-                      onPressed: _confirmRemove,
-                      icon: const Icon(Icons.playlist_remove),
-                      label: const Text('Trocar lista'),
                     ),
                   ],
                 ),

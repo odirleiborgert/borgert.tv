@@ -22,7 +22,11 @@ const _openTimeout = Duration(seconds: 15);
 const _bannerDuration = Duration(seconds: 3);
 
 class PlayerScreen extends ConsumerStatefulWidget {
-  const PlayerScreen({super.key, required this.channels, required this.initialIndex});
+  const PlayerScreen({
+    super.key,
+    required this.channels,
+    required this.initialIndex,
+  });
   final List<Channel> channels;
   final int initialIndex;
 
@@ -59,13 +63,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // Pega o Storage uma vez: usar ref depois de await pode cair num widget
     // já desmontado (Esc durante a abertura do canal).
     _storage = ref.read(storageProvider.future);
-    _subs.add(_player.stream.width.listen((w) {
-      if ((w ?? 0) > 0) _tracker.onVideoFrame();
-    }));
+    _subs.add(
+      _player.stream.width.listen((w) {
+        if ((w ?? 0) > 0) _tracker.onVideoFrame();
+      }),
+    );
     // Canais só de áudio (rádios) não têm largura: o tempo andando basta.
-    _subs.add(_player.stream.position.listen((p) {
-      if (p > Duration.zero) _tracker.onAudioProgress();
-    }));
+    _subs.add(
+      _player.stream.position.listen((p) {
+        if (p > Duration.zero) _tracker.onAudioProgress();
+      }),
+    );
     _subs.add(_player.stream.error.listen((_) => _tracker.onError()));
     _tune(_index);
   }
@@ -93,11 +101,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       if (c.userAgent != null) 'User-Agent': c.userAgent!,
       if (c.referrer != null) 'Referer': c.referrer!,
     };
-    _storage
-        .then((s) => s.saveLastChannelUrl(c.url))
-        .catchError((Object _) {});
+    _storage.then((s) => s.saveLastChannelUrl(c.url)).catchError((Object _) {});
     try {
-      await _player.open(Media(c.url, httpHeaders: headers.isEmpty ? null : headers));
+      await _player.open(
+        Media(c.url, httpHeaders: headers.isEmpty ? null : headers),
+      );
     } catch (_) {
       _tracker.onError();
     }
@@ -136,7 +144,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final action = actionFor(event.logicalKey);
     if (action == null) return KeyEventResult.ignored;
     // Com a lista aberta, as setas e o Enter navegam na lista.
-    if (_showList && action != PlayerAction.toggleList && action != PlayerAction.back) {
+    if (_showList &&
+        action != PlayerAction.toggleList &&
+        action != PlayerAction.back) {
       return KeyEventResult.ignored;
     }
     switch (action) {
@@ -254,43 +264,60 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Brand.background.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(14),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Brand.background.withValues(alpha: 0.85),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      children: [
+        Text(
+          '${channel.number}',
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            color: Brand.accent,
+          ),
         ),
-        child: Row(children: [
-          Text('${channel.number}',
-              style: const TextStyle(
-                  fontSize: 28, fontWeight: FontWeight.w700, color: Brand.accent)),
-          const SizedBox(width: 16),
-          ChannelLogo(channel: channel, size: 48),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(channel.name,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-                Text(channel.group, style: const TextStyle(color: Colors.white60)),
-                const SizedBox(height: 6),
-                NowNext(channel: channel),
-              ],
-            ),
-          ),
-          if (muted) const Icon(Icons.volume_off),
-          const SizedBox(width: 12),
-          const Flexible(
-            child: Text('↑↓ canais · G guia · L lista · F tela cheia · Esc volta',
-                style: TextStyle(color: Colors.white54),
+        const SizedBox(width: 16),
+        ChannelLogo(channel: channel, size: 48),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                channel.name,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                ),
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis),
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                channel.group,
+                style: const TextStyle(color: Colors.white60),
+              ),
+              const SizedBox(height: 6),
+              NowNext(channel: channel),
+            ],
           ),
-        ]),
-      );
+        ),
+        if (muted) const Icon(Icons.volume_off),
+        const SizedBox(width: 12),
+        const Flexible(
+          child: Text(
+            '↑↓ canais · G guia · L lista · F tela cheia · Esc volta',
+            style: TextStyle(color: Colors.white54),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ErrorBox extends StatelessWidget {
@@ -299,19 +326,28 @@ class _ErrorBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.signal_wifi_bad, size: 48, color: Colors.white54),
-          const SizedBox(height: 12),
-          Text(message, style: const TextStyle(fontSize: 20)),
-          const SizedBox(height: 4),
-          const Text('Use ↑ ↓ para trocar de canal',
-              style: TextStyle(color: Colors.white54)),
-        ]),
-      );
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.signal_wifi_bad, size: 48, color: Colors.white54),
+        const SizedBox(height: 12),
+        Text(message, style: const TextStyle(fontSize: 20)),
+        const SizedBox(height: 4),
+        const Text(
+          'Use ↑ ↓ para trocar de canal',
+          style: TextStyle(color: Colors.white54),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ChannelList extends StatefulWidget {
-  const _ChannelList({required this.channels, required this.current, required this.onSelect});
+  const _ChannelList({
+    required this.channels,
+    required this.current,
+    required this.onSelect,
+  });
   final List<Channel> channels;
   final int current;
   final ValueChanged<int> onSelect;
@@ -322,7 +358,8 @@ class _ChannelList extends StatefulWidget {
 
 class _ChannelListState extends State<_ChannelList> {
   late final _scroll = ScrollController(
-      initialScrollOffset: ((widget.current - 3).clamp(0, 1 << 30)) * 60.0);
+    initialScrollOffset: ((widget.current - 3).clamp(0, 1 << 30)) * 60.0,
+  );
   final _currentNode = FocusNode(debugLabel: 'canal-atual');
 
   @override
@@ -343,36 +380,45 @@ class _ChannelListState extends State<_ChannelList> {
 
   @override
   Widget build(BuildContext context) => Container(
-        color: Brand.background.withValues(alpha: 0.92),
-        child: FocusTraversalGroup(
-          child: ListView.builder(
-            controller: _scroll,
-            padding: const EdgeInsets.all(12),
-            itemExtent: 60,
-            itemCount: widget.channels.length,
-            itemBuilder: (_, i) {
-              final c = widget.channels[i];
-              return FocusableTile(
-                focusNode: i == widget.current ? _currentNode : null,
-                selected: i == widget.current,
-                onSelect: () => widget.onSelect(i),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(children: [
-                    SizedBox(
-                        width: 40,
-                        child: Text('${c.number}',
-                            style: const TextStyle(color: Colors.white54))),
-                    ChannelLogo(channel: c, size: 36),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: Text(c.name,
-                            maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  ]),
-                ),
-              );
-            },
-          ),
-        ),
-      );
+    color: Brand.background.withValues(alpha: 0.92),
+    child: FocusTraversalGroup(
+      child: ListView.builder(
+        controller: _scroll,
+        padding: const EdgeInsets.all(12),
+        itemExtent: 60,
+        itemCount: widget.channels.length,
+        itemBuilder: (_, i) {
+          final c = widget.channels[i];
+          return FocusableTile(
+            focusNode: i == widget.current ? _currentNode : null,
+            selected: i == widget.current,
+            onSelect: () => widget.onSelect(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 40,
+                    child: Text(
+                      '${c.number}',
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+                  ),
+                  ChannelLogo(channel: c, size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
 }

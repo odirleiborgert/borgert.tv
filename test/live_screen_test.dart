@@ -92,22 +92,6 @@ void main() {
     expect(find.text('J'), findsOneWidget);
   });
 
-  testWidgets('Trocar lista pede confirmação', (tester) async {
-    final storage = await pumpLive(tester);
-    await tester.tap(find.text('Trocar lista'));
-    await tester.pumpAndSettle();
-    expect(find.text('Trocar de lista?'), findsOneWidget);
-    await tester.tap(find.text('Cancelar'));
-    await tester.pumpAndSettle();
-    expect(storage.playlist, isNotNull);
-
-    await tester.tap(find.text('Trocar lista'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Trocar'));
-    await tester.pumpAndSettle();
-    expect(storage.playlist, isNull);
-  });
-
   Future<void> pumpLiveWithGuide(WidgetTester tester) async {
     final storage = MemoryStorage()
       ..playlist = SavedPlaylist(

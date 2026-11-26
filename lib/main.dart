@@ -20,9 +20,9 @@ class BboxApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: Brand.name,
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        home: home ?? const HomeGate(),
-      );
+    title: Brand.name,
+    debugShowCheckedModeBanner: false,
+    theme: buildTheme(),
+    home: home ?? const HomeGate(),
+  );
 }

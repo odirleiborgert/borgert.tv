@@ -20,7 +20,9 @@ class ChannelLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        channel.name.isEmpty ? '?' : channel.name.characters.first.toUpperCase(),
+        channel.name.isEmpty
+            ? '?'
+            : channel.name.characters.first.toUpperCase(),
         style: TextStyle(fontSize: size * 0.45, fontWeight: FontWeight.w700),
       ),
     );

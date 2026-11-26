@@ -13,6 +13,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
 
+Future<void> openAdd(WidgetTester tester) async {
+  await tester.tap(find.text('Adicionar lista de canais'));
+  await tester.pumpAndSettle();
+}
+
 Widget app(MemoryStorage storage, http.Client client) => ProviderScope(
       overrides: [
         storageProvider.overrideWith((ref) async => storage),
@@ -22,9 +27,10 @@ Widget app(MemoryStorage storage, http.Client client) => ProviderScope(
     );
 
 void main() {
-  testWidgets('sem lista salva → tela de adicionar', (tester) async {
+  testWidgets('boas-vindas → tela de adicionar canais', (tester) async {
     await tester.pumpWidget(app(MemoryStorage(), MockClient((_) async => http.Response('', 404))));
     await tester.pumpAndSettle();
+    await openAdd(tester);
     expect(find.byType(AddPlaylistScreen), findsOneWidget);
   });
 
@@ -32,6 +38,7 @@ void main() {
     final storage = MemoryStorage();
     await tester.pumpWidget(app(storage, MockClient((_) async => http.Response('x', 404))));
     await tester.pumpAndSettle();
+    await openAdd(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Link da lista (M3U)'), 'http://lista/x.m3u');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -47,6 +54,7 @@ void main() {
         MockClient((_) async =>
             http.Response('#EXTINF:-1 group-title="G",Canal\nhttp://s/1\n', 200))));
     await tester.pumpAndSettle();
+    await openAdd(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Link da lista (M3U)'), 'http://lista/x.m3u');
     await tester.tap(find.text('Adicionar lista'));
     await tester.pumpAndSettle();
@@ -72,6 +80,7 @@ void main() {
         MockClient((_) async => http.Response(
             '#EXTM3U url-tvg="http://da-lista/g.xml"\n#EXTINF:-1,Canal\nhttp://s/1\n', 200))));
     await tester.pumpAndSettle();
+    await openAdd(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Link da lista (M3U)'), 'http://lista/x.m3u');
     await tester.enterText(
         find.widgetWithText(TextField, 'Guia de programação (XMLTV, opcional)'), 'http://meu/guia.xml');
@@ -87,6 +96,7 @@ void main() {
         MockClient((_) async => http.Response(
             '#EXTM3U url-tvg="http://da-lista/g.xml"\n#EXTINF:-1,Canal\nhttp://s/1\n', 200))));
     await tester.pumpAndSettle();
+    await openAdd(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Link da lista (M3U)'), 'http://lista/x.m3u');
     await tester.tap(find.text('Adicionar lista'));
     await tester.pumpAndSettle();

@@ -77,8 +77,10 @@ class _EpgSettingsDialogState extends ConsumerState<EpgSettingsDialog> {
             // Setas saem do campo (controle remoto); Enter salva.
             Shortcuts(
               shortcuts: const {
-                SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
-                SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+                SingleActivator(LogicalKeyboardKey.arrowDown):
+                    NextFocusIntent(),
+                SingleActivator(LogicalKeyboardKey.arrowUp):
+                    PreviousFocusIntent(),
               },
               child: TextField(
                 controller: _url,

@@ -13,18 +13,18 @@ class Programme {
   final String? description;
 
   Map<String, dynamic> toJson() => {
-        's': start.millisecondsSinceEpoch,
-        'e': stop.millisecondsSinceEpoch,
-        't': title,
-        if (description != null) 'd': description,
-      };
+    's': start.millisecondsSinceEpoch,
+    'e': stop.millisecondsSinceEpoch,
+    't': title,
+    if (description != null) 'd': description,
+  };
 
   factory Programme.fromJson(Map<String, dynamic> j) => Programme(
-        start: DateTime.fromMillisecondsSinceEpoch(j['s'] as int, isUtc: true),
-        stop: DateTime.fromMillisecondsSinceEpoch(j['e'] as int, isUtc: true),
-        title: j['t'] as String,
-        description: j['d'] as String?,
-      );
+    start: DateTime.fromMillisecondsSinceEpoch(j['s'] as int, isUtc: true),
+    stop: DateTime.fromMillisecondsSinceEpoch(j['e'] as int, isUtc: true),
+    title: j['t'] as String,
+    description: j['d'] as String?,
+  );
 
   @override
   bool operator ==(Object other) =>

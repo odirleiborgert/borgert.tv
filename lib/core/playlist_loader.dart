@@ -66,7 +66,10 @@ class PlaylistLoader {
       text = latin1.decode(bytes);
     }
     try {
-      return LoadedPlaylist(channels: parseM3u(text), epgUrl: epgUrlFromM3u(text));
+      return LoadedPlaylist(
+        channels: parseM3u(text),
+        epgUrl: epgUrlFromM3u(text),
+      );
     } on M3uFormatException {
       throw const PlaylistLoadException(_notM3u);
     }

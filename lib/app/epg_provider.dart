@@ -8,9 +8,13 @@ import 'providers.dart';
 /// Relógio injetável (testes usam horário fixo).
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-final epgLoaderProvider = Provider<EpgLoader>((ref) => EpgLoader(http.Client()));
+final epgLoaderProvider = Provider<EpgLoader>(
+  (ref) => EpgLoader(http.Client()),
+);
 
-final epgProvider = AsyncNotifierProvider<EpgNotifier, EpgGuide?>(EpgNotifier.new);
+final epgProvider = AsyncNotifierProvider<EpgNotifier, EpgGuide?>(
+  EpgNotifier.new,
+);
 
 class EpgNotifier extends AsyncNotifier<EpgGuide?> {
   /// Mensagem do último erro de atualização (o guia anterior continua valendo).
@@ -71,15 +75,16 @@ class EpgNotifier extends AsyncNotifier<EpgGuide?> {
     final previous = _pending;
     _pendingUrl = url;
     late final Future<void> job;
-    job = Future(() async {
-      if (previous != null) await previous;
-      await _refresh(url);
-    }).whenComplete(() {
-      if (identical(_pending, job)) {
-        _pending = null;
-        _pendingUrl = null;
-      }
-    });
+    job =
+        Future(() async {
+          if (previous != null) await previous;
+          await _refresh(url);
+        }).whenComplete(() {
+          if (identical(_pending, job)) {
+            _pending = null;
+            _pendingUrl = null;
+          }
+        });
     _pending = job;
   }
 
@@ -89,7 +94,11 @@ class EpgNotifier extends AsyncNotifier<EpgGuide?> {
       if (playlist == null || playlist.epgUrl != url || !ref.mounted) return;
       final loader = ref.read(epgLoaderProvider);
       final storage = await ref.read(storageProvider.future);
-      final guide = await loader.load(url, playlist.channels, ref.read(clockProvider)());
+      final guide = await loader.load(
+        url,
+        playlist.channels,
+        ref.read(clockProvider)(),
+      );
       // O endereço pode ter mudado durante o download: descarta o antigo.
       if (!ref.mounted) return;
       final current = (await ref.read(playlistProvider.future))?.epgUrl;

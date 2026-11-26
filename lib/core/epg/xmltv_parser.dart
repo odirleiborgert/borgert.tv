@@ -13,25 +13,42 @@ class XmltvData {
 }
 
 /// Títulos que alguns guias usam quando não têm dados.
-const _placeholderTitles = {'no data', 'sem dados', 'no information', 'sem informação'};
+const _placeholderTitles = {
+  'no data',
+  'sem dados',
+  'no information',
+  'sem informação',
+};
 
 /// "YYYYMMDDhhmmss ±hhmm" → UTC. Sem fuso, assume UTC.
 DateTime parseXmltvTime(String s) {
   final t = s.trim();
   int n(int a, int b) => int.parse(t.substring(a, b));
-  var dt = DateTime.utc(n(0, 4), n(4, 6), n(6, 8), n(8, 10), n(10, 12),
-      t.length >= 14 ? n(12, 14) : 0);
+  var dt = DateTime.utc(
+    n(0, 4),
+    n(4, 6),
+    n(6, 8),
+    n(8, 10),
+    n(10, 12),
+    t.length >= 14 ? n(12, 14) : 0,
+  );
   final tz = RegExp(r'([+-])(\d{2})(\d{2})$').firstMatch(t);
   if (tz != null && t.length > 14) {
     final offset = Duration(
-        hours: int.parse(tz[2]!), minutes: int.parse(tz[3]!));
+      hours: int.parse(tz[2]!),
+      minutes: int.parse(tz[3]!),
+    );
     dt = tz[1] == '+' ? dt.subtract(offset) : dt.add(offset);
   }
   return dt;
 }
 
 /// Lê um XMLTV mantendo só programas que cruzam a janela [from, to).
-XmltvData parseXmltv(String xml, {required DateTime from, required DateTime to}) {
+XmltvData parseXmltv(
+  String xml, {
+  required DateTime from,
+  required DateTime to,
+}) {
   final names = <String, List<String>>{};
   final progs = <String, List<Programme>>{};
 
@@ -92,10 +109,16 @@ XmltvData parseXmltv(String xml, {required DateTime from, required DateTime to})
         channelId = null;
       } else if (ev.name == 'programme') {
         final s = start, e = stop, t = title, c = progChannel;
-        if (c != null && s != null && e != null && t != null &&
+        if (c != null &&
+            s != null &&
+            e != null &&
+            t != null &&
             !_placeholderTitles.contains(t.toLowerCase()) &&
-            e.isAfter(from) && s.isBefore(to)) {
-          (progs[c] ??= []).add(Programme(start: s, stop: e, title: t, description: desc));
+            e.isAfter(from) &&
+            s.isBefore(to)) {
+          (progs[c] ??= []).add(
+            Programme(start: s, stop: e, title: t, description: desc),
+          );
         }
         progChannel = null;
       }

@@ -24,11 +24,31 @@ class PlayerControls extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(tooltip: 'Voltar', onPressed: onBack, icon: const Icon(Icons.arrow_back)),
-          IconButton(tooltip: 'Canal anterior', onPressed: onPrevious, icon: const Icon(Icons.keyboard_arrow_up)),
-          IconButton(tooltip: 'Próximo canal', onPressed: onNext, icon: const Icon(Icons.keyboard_arrow_down)),
-          IconButton(tooltip: 'Lista de canais', onPressed: onList, icon: const Icon(Icons.list)),
-          IconButton(tooltip: 'Tela cheia', onPressed: onFullscreen, icon: const Icon(Icons.fullscreen)),
+          IconButton(
+            tooltip: 'Voltar',
+            onPressed: onBack,
+            icon: const Icon(Icons.arrow_back),
+          ),
+          IconButton(
+            tooltip: 'Canal anterior',
+            onPressed: onPrevious,
+            icon: const Icon(Icons.keyboard_arrow_up),
+          ),
+          IconButton(
+            tooltip: 'Próximo canal',
+            onPressed: onNext,
+            icon: const Icon(Icons.keyboard_arrow_down),
+          ),
+          IconButton(
+            tooltip: 'Lista de canais',
+            onPressed: onList,
+            icon: const Icon(Icons.list),
+          ),
+          IconButton(
+            tooltip: 'Tela cheia',
+            onPressed: onFullscreen,
+            icon: const Icon(Icons.fullscreen),
+          ),
         ],
       ),
     );

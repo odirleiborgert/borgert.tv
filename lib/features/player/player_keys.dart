@@ -1,6 +1,15 @@
 import 'package:flutter/services.dart';
 
-enum PlayerAction { next, previous, toggleList, toggleFullscreen, back, togglePause, mute, guide }
+enum PlayerAction {
+  next,
+  previous,
+  toggleList,
+  toggleFullscreen,
+  back,
+  togglePause,
+  mute,
+  guide,
+}
 
 final _map = <LogicalKeyboardKey, PlayerAction>{
   LogicalKeyboardKey.arrowUp: PlayerAction.previous,

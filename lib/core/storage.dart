@@ -28,7 +28,8 @@ class SavedPlaylist {
     return !(s.startsWith('http://') || s.startsWith('https://'));
   }
 
-  SavedPlaylist copyWith({String? epgUrl, bool clearEpgUrl = false}) => SavedPlaylist(
+  SavedPlaylist copyWith({String? epgUrl, bool clearEpgUrl = false}) =>
+      SavedPlaylist(
         source: source,
         channels: channels,
         updatedAt: updatedAt,
@@ -36,21 +37,21 @@ class SavedPlaylist {
       );
 
   Map<String, dynamic> toJson() => {
-        'source': source,
-        if (epgUrl != null) 'epgUrl': epgUrl,
-        'updatedAt': updatedAt.toUtc().toIso8601String(),
-        'channels': [for (final c in channels) c.toJson()],
-      };
+    'source': source,
+    if (epgUrl != null) 'epgUrl': epgUrl,
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
+    'channels': [for (final c in channels) c.toJson()],
+  };
 
   factory SavedPlaylist.fromJson(Map<String, dynamic> j) => SavedPlaylist(
-        source: j['source'] as String,
-        updatedAt: DateTime.parse(j['updatedAt'] as String),
-        epgUrl: j['epgUrl'] as String?,
-        channels: [
-          for (final c in j['channels'] as List)
-            Channel.fromJson(c as Map<String, dynamic>),
-        ],
-      );
+    source: j['source'] as String,
+    updatedAt: DateTime.parse(j['updatedAt'] as String),
+    epgUrl: j['epgUrl'] as String?,
+    channels: [
+      for (final c in j['channels'] as List)
+        Channel.fromJson(c as Map<String, dynamic>),
+    ],
+  );
 }
 
 enum PlaylistKind { channels, vod }
@@ -62,24 +63,30 @@ class Storage {
 
   File get _legacyPlaylist => File('${dir.path}/playlist.json');
   File _playlistFile(PlaylistKind k) => File(
-      '${dir.path}/playlist_${k == PlaylistKind.channels ? 'channels' : 'vod'}.json');
+    '${dir.path}/playlist_${k == PlaylistKind.channels ? 'channels' : 'vod'}.json',
+  );
 
   /// Completa quando todas as gravações pendentes terminaram.
   Future<void> get idle => _queue;
   File get _lastChannel => File('${dir.path}/last_channel.txt');
   File get _epg => File('${dir.path}/epg.json');
 
-  Future<SavedPlaylist?> loadPlaylist([PlaylistKind kind = PlaylistKind.channels]) async {
+  Future<SavedPlaylist?> loadPlaylist([
+    PlaylistKind kind = PlaylistKind.channels,
+  ]) async {
     try {
       final f = _playlistFile(kind);
       if (await f.exists()) {
         return SavedPlaylist.fromJson(
-            jsonDecode(await f.readAsString()) as Map<String, dynamic>);
+          jsonDecode(await f.readAsString()) as Map<String, dynamic>,
+        );
       }
       // Versão antiga tinha uma lista só (playlist.json) = canais.
       if (kind == PlaylistKind.channels && await _legacyPlaylist.exists()) {
         final p = SavedPlaylist.fromJson(
-            jsonDecode(await _legacyPlaylist.readAsString()) as Map<String, dynamic>);
+          jsonDecode(await _legacyPlaylist.readAsString())
+              as Map<String, dynamic>,
+        );
         await savePlaylist(p, kind);
         await _legacyPlaylist.delete();
         return p;
@@ -90,16 +97,21 @@ class Storage {
     }
   }
 
-  Future<void> savePlaylist(SavedPlaylist p,
-          [PlaylistKind kind = PlaylistKind.channels]) =>
-      _writeAtomic(_playlistFile(kind), jsonEncode(p.toJson()));
+  Future<void> savePlaylist(
+    SavedPlaylist p, [
+    PlaylistKind kind = PlaylistKind.channels,
+  ]) => _writeAtomic(_playlistFile(kind), jsonEncode(p.toJson()));
 
   /// Remove uma lista. Canais leva junto o guia e o último canal.
   Future<void> removePlaylist(PlaylistKind kind) async {
     await idle;
     final files = [
       _playlistFile(kind),
-      if (kind == PlaylistKind.channels) ...[_legacyPlaylist, _epg, _lastChannel],
+      if (kind == PlaylistKind.channels) ...[
+        _legacyPlaylist,
+        _epg,
+        _lastChannel,
+      ],
     ];
     for (final f in files) {
       if (await f.exists()) await f.delete();
@@ -116,7 +128,8 @@ class Storage {
     }
   }
 
-  Future<void> saveLastChannelUrl(String url) => _writeAtomic(_lastChannel, url);
+  Future<void> saveLastChannelUrl(String url) =>
+      _writeAtomic(_lastChannel, url);
 
   Future<EpgGuide?> loadEpg() async {
     try {

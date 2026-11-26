@@ -21,26 +21,26 @@ class Channel {
   final String? referrer;
 
   Map<String, dynamic> toJson() => {
-        'number': number,
-        'name': name,
-        'url': url,
-        'group': group,
-        if (logo != null) 'logo': logo,
-        if (tvgId != null) 'tvgId': tvgId,
-        if (userAgent != null) 'userAgent': userAgent,
-        if (referrer != null) 'referrer': referrer,
-      };
+    'number': number,
+    'name': name,
+    'url': url,
+    'group': group,
+    if (logo != null) 'logo': logo,
+    if (tvgId != null) 'tvgId': tvgId,
+    if (userAgent != null) 'userAgent': userAgent,
+    if (referrer != null) 'referrer': referrer,
+  };
 
   factory Channel.fromJson(Map<String, dynamic> j) => Channel(
-        number: j['number'] as int,
-        name: j['name'] as String,
-        url: j['url'] as String,
-        group: j['group'] as String,
-        logo: j['logo'] as String?,
-        tvgId: j['tvgId'] as String?,
-        userAgent: j['userAgent'] as String?,
-        referrer: j['referrer'] as String?,
-      );
+    number: j['number'] as int,
+    name: j['name'] as String,
+    url: j['url'] as String,
+    group: j['group'] as String,
+    logo: j['logo'] as String?,
+    tvgId: j['tvgId'] as String?,
+    userAgent: j['userAgent'] as String?,
+    referrer: j['referrer'] as String?,
+  );
 
   @override
   bool operator ==(Object other) =>

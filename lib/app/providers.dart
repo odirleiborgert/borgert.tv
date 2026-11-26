@@ -15,8 +15,11 @@ final playlistLoaderProvider = Provider<PlaylistLoader>(
 
 /// Uma lista por tipo: canais ou filmes e séries.
 final playlistsProvider =
-    AsyncNotifierProvider.family<PlaylistNotifier, SavedPlaylist?, PlaylistKind>(
-        PlaylistNotifier.new);
+    AsyncNotifierProvider.family<
+      PlaylistNotifier,
+      SavedPlaylist?,
+      PlaylistKind
+    >(PlaylistNotifier.new);
 
 /// Lista de canais (ao vivo + guia).
 final playlistProvider = playlistsProvider(PlaylistKind.channels);
@@ -38,7 +41,9 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
   Future<void> reload() async {
     final current = state.value ?? await future;
     if (current == null || current.isFile) return;
-    final loaded = await ref.read(playlistLoaderProvider).fromUrl(current.source);
+    final loaded = await ref
+        .read(playlistLoaderProvider)
+        .fromUrl(current.source);
     final p = SavedPlaylist(
       source: current.source,
       channels: loaded.channels,
@@ -78,7 +83,11 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
     state = const AsyncData(null);
   }
 
-  Future<void> _save(String source, LoadedPlaylist loaded, String? typedEpg) async {
+  Future<void> _save(
+    String source,
+    LoadedPlaylist loaded,
+    String? typedEpg,
+  ) async {
     final typed = typedEpg?.trim();
     final p = SavedPlaylist(
       source: source,
@@ -87,8 +96,8 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
       epgUrl: kind != PlaylistKind.channels
           ? null
           : (typed != null && typed.isNotEmpty)
-              ? typed
-              : loaded.epgUrl,
+          ? typed
+          : loaded.epgUrl,
     );
     await (await ref.read(storageProvider.future)).savePlaylist(p, kind);
     state = AsyncData(p);

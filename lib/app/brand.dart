@@ -15,12 +15,12 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        Brand.logoText,
-        style: TextStyle(
-          fontSize: size,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-          color: Brand.accent,
-        ),
-      );
+    Brand.logoText,
+    style: TextStyle(
+      fontSize: size,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.5,
+      color: Brand.accent,
+    ),
+  );
 }

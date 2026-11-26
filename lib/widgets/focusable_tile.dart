@@ -48,8 +48,11 @@ class _FocusableTileState extends State<FocusableTile> {
         setState(() => _focused = f);
         if (f) {
           widget.onFocused?.call();
-          Scrollable.ensureVisible(context,
-              alignment: 0.5, duration: const Duration(milliseconds: 120));
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.5,
+            duration: const Duration(milliseconds: 120),
+          );
         }
       },
       onKeyEvent: (node, event) {
@@ -71,8 +74,8 @@ class _FocusableTileState extends State<FocusableTile> {
               color: _focused
                   ? Brand.accent.withValues(alpha: 0.18)
                   : widget.selected
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : Colors.transparent,
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: _focused ? Brand.accent : Colors.transparent,
