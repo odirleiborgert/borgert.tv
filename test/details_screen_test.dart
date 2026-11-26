@@ -4,6 +4,7 @@ import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/core/vod/tmdb.dart';
 import 'package:bbox/core/vod/vod_catalog.dart';
+import 'package:bbox/core/vod/watch_history.dart';
 import 'package:bbox/features/player/playable.dart';
 import 'package:bbox/features/vod/details_screen.dart';
 import 'package:bbox/main.dart';
@@ -50,10 +51,12 @@ final played = <Playable>[];
 
 Future<VodCatalog> pump(
   WidgetTester tester,
-  Widget Function(VodCatalog c) screen,
-) async {
+  Widget Function(VodCatalog c) screen, {
+  WatchHistory history = WatchHistory.empty,
+}) async {
   played.clear();
   storage = MemoryStorage()
+    ..history = history
     ..vod = SavedPlaylist(
       source: 'v',
       channels: items,
@@ -165,5 +168,61 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(MovieDetailsScreen), findsNothing);
+  });
+
+  WatchEntry entry(String key, Duration pos, {String? series, int at = 0}) => WatchEntry(
+        key: key,
+        position: pos,
+        duration: const Duration(minutes: 50),
+        updatedAt: DateTime(2026, 1, 1, 10, at),
+        url: 'u',
+        seriesKey: series,
+      );
+
+  testWidgets('filme com progresso: Continuar 05:12 e Assistir do início', (tester) async {
+    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Matrix')),
+        history: WatchHistory.empty.record(entry('matrix|1999', const Duration(minutes: 5, seconds: 12))));
+    expect(find.text('Continuar 5:12'), findsOneWidget);
+    await tester.tap(find.text('Continuar 5:12'));
+    await tester.pumpAndSettle();
+    expect(played.single.startAt, const Duration(minutes: 5, seconds: 12));
+    expect(played.single.progressKey, 'matrix|1999');
+    played.clear();
+    await tester.tap(find.text('Assistir do início'));
+    await tester.pumpAndSettle();
+    expect(played.single.startAt, Duration.zero);
+  });
+
+  testWidgets('sem progresso: só Assistir, com progressKey', (tester) async {
+    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Matrix')));
+    expect(find.textContaining('Continuar'), findsNothing);
+    await tester.tap(find.text('Assistir'));
+    await tester.pumpAndSettle();
+    expect(played.single.progressKey, 'matrix|1999');
+  });
+
+  testWidgets('favoritar pelo botão e pela tecla S', (tester) async {
+    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Matrix')));
+    await tester.tap(find.text('Favoritar'));
+    await tester.pumpAndSettle();
+    expect(storage.favorites.keys, ['matrix|1999']);
+    expect(find.text('Favorito'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.pumpAndSettle();
+    expect(storage.favorites.keys, isEmpty);
+  });
+
+  testWidgets('série: episódio visto ✓, Continuar aponta para o próximo e encadeia', (tester) async {
+    await pump(tester, (c) => SeriesDetailsScreen(series: c.series.single),
+        history: WatchHistory.empty.record(entry('dark|S01E01', const Duration(minutes: 49), series: 'dark')));
+    expect(find.text('✓'), findsOneWidget);
+    expect(find.text('Continuar T1 · E02'), findsOneWidget);
+    await tester.tap(find.text('Continuar T1 · E02'));
+    await tester.pumpAndSettle();
+    final p = played.single;
+    expect(p.source.url, 'http://v/d12');
+    expect(p.seriesKey, 'dark');
+    final next = await p.next!();
+    expect(next!.source.url, 'http://v/d21', reason: 'vira de temporada');
   });
 }
