@@ -27,12 +27,12 @@ class Programme {
       );
 
   @override
-  bool operator ==(Object o) =>
-      o is Programme &&
-      o.start == start &&
-      o.stop == stop &&
-      o.title == title &&
-      o.description == description;
+  bool operator ==(Object other) =>
+      other is Programme &&
+      other.start == start &&
+      other.stop == stop &&
+      other.title == title &&
+      other.description == description;
 
   @override
   int get hashCode => Object.hash(start, stop, title, description);
