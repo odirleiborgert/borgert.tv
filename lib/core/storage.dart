@@ -70,10 +70,17 @@ class Storage {
     }
   }
 
-  Future<void> _writeAtomic(File target, String content) async {
-    await dir.create(recursive: true);
-    final tmp = File('${target.path}.tmp');
-    await tmp.writeAsString(content, flush: true);
-    await tmp.rename(target.path);
+  /// Gravações em fila: duas ao mesmo tempo no mesmo arquivo corrompiam o .tmp.
+  Future<void> _queue = Future.value();
+
+  Future<void> _writeAtomic(File target, String content) {
+    final next = _queue.then((_) async {
+      await dir.create(recursive: true);
+      final tmp = File('${target.path}.tmp');
+      await tmp.writeAsString(content, flush: true);
+      await tmp.rename(target.path);
+    });
+    _queue = next.catchError((_) {});
+    return next;
   }
 }

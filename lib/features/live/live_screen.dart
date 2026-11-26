@@ -62,6 +62,29 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     if (mounted) setState(() => _lastUrl = last);
   }
 
+  Future<void> _confirmRemove() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Trocar de lista?'),
+        content: const Text(
+            'A lista atual sai deste aparelho e você vai adicionar outra.'),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Trocar'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await ref.read(playlistProvider.notifier).remove();
+  }
+
   @override
   Widget build(BuildContext context) {
     final playlist = ref.watch(playlistProvider).value;
@@ -90,7 +113,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                   Text('Ao vivo', style: Theme.of(context).textTheme.titleLarge),
                   const Spacer(),
                   TextButton.icon(
-                    onPressed: () => ref.read(playlistProvider.notifier).remove(),
+                    onPressed: _confirmRemove,
                     icon: const Icon(Icons.playlist_remove),
                     label: const Text('Trocar lista'),
                   ),

@@ -9,9 +9,12 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../app/brand.dart';
 import '../../app/providers.dart';
 import '../../core/channel.dart';
+import '../../core/storage.dart';
 import '../../widgets/focusable_tile.dart';
 import '../live/channel_logo.dart';
+import 'player_controls.dart';
 import 'player_keys.dart';
+import 'tune_tracker.dart';
 
 const _openTimeout = Duration(seconds: 15);
 const _bannerDuration = Duration(seconds: 3);
@@ -36,61 +39,66 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   bool _showBanner = true;
   bool _fullscreen = false;
   bool _muted = false;
-  bool _opened = false;
-  String? _error;
+  final _tracker = TuneTracker();
+  late final Future<Storage> _storage;
   Timer? _bannerTimer;
   Timer? _openTimer;
+
+  bool get _opened => _tracker.status == TuneStatus.playing;
+  String? get _error =>
+      _tracker.status == TuneStatus.failed ? 'Este canal não abriu' : null;
 
   Channel get _channel => widget.channels[_index];
 
   @override
   void initState() {
     super.initState();
+    _tracker.addListener(_onTrackerChange);
+    // Pega o Storage uma vez: usar ref depois de await pode cair num widget
+    // já desmontado (Esc durante a abertura do canal).
+    _storage = ref.read(storageProvider.future);
     _subs.add(_player.stream.width.listen((w) {
-      if ((w ?? 0) > 0 && !_opened && mounted) {
-        _openTimer?.cancel();
-        setState(() => _opened = true);
-      }
+      if ((w ?? 0) > 0) _tracker.onVideoFrame();
     }));
-    _subs.add(_player.stream.error.listen((_) {
-      if (!_opened) _fail();
+    // Canais só de áudio (rádios) não têm largura: o tempo andando basta.
+    _subs.add(_player.stream.position.listen((p) {
+      if (p > Duration.zero) _tracker.onAudioProgress();
     }));
+    _subs.add(_player.stream.error.listen((_) => _tracker.onError()));
     _tune(_index);
   }
 
-  void _fail() {
-    _openTimer?.cancel();
-    if (mounted) setState(() => _error = 'Este canal não abriu');
+  void _onTrackerChange() {
+    if (_tracker.status != TuneStatus.opening) _openTimer?.cancel();
+    if (mounted) setState(() {});
   }
 
   Future<void> _tune(int index) async {
     setState(() {
       _index = index;
-      _opened = false;
-      _error = null;
       _showBanner = true;
     });
+    final gen = _tracker.start();
     _bannerTimer?.cancel();
     _bannerTimer = Timer(_bannerDuration, () {
       if (mounted) setState(() => _showBanner = false);
     });
     _openTimer?.cancel();
-    _openTimer = Timer(_openTimeout, () {
-      if (!_opened) _fail();
-    });
+    _openTimer = Timer(_openTimeout, () => _tracker.onTimeout(gen));
 
     final c = _channel;
     final headers = <String, String>{
       if (c.userAgent != null) 'User-Agent': c.userAgent!,
       if (c.referrer != null) 'Referer': c.referrer!,
     };
+    _storage
+        .then((s) => s.saveLastChannelUrl(c.url))
+        .catchError((Object _) {});
     try {
       await _player.open(Media(c.url, httpHeaders: headers.isEmpty ? null : headers));
     } catch (_) {
-      _fail();
+      _tracker.onError();
     }
-    final storage = await ref.read(storageProvider.future);
-    await storage.saveLastChannelUrl(c.url);
   }
 
   Future<void> _setFullscreen(bool value) async {
@@ -153,6 +161,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   void dispose() {
     _bannerTimer?.cancel();
     _openTimer?.cancel();
+    _tracker.removeListener(_onTrackerChange);
+    _tracker.dispose();
     for (final s in _subs) {
       s.cancel();
     }
@@ -191,6 +201,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     right: 24,
                     bottom: 24,
                     child: _Banner(channel: _channel, muted: _muted),
+                  ),
+                if (_showBanner && !_showList)
+                  Positioned(
+                    top: 16,
+                    right: 16,
+                    child: PlayerControls(
+                      onBack: _back,
+                      onPrevious: () =>
+                          _tune(wrapIndex(_index - 1, widget.channels.length)),
+                      onNext: () =>
+                          _tune(wrapIndex(_index + 1, widget.channels.length)),
+                      onList: _toggleList,
+                      onFullscreen: () => _setFullscreen(!_fullscreen),
+                    ),
                   ),
                 if (_showList)
                   Positioned(

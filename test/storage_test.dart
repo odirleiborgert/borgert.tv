@@ -53,4 +53,11 @@ void main() {
     expect(await storage.loadPlaylist(), isNull);
     expect(await storage.loadLastChannelUrl(), isNull);
   });
+
+  test('gravações simultâneas não falham e a última vence', () async {
+    await Future.wait([
+      for (var i = 0; i < 20; i++) storage.saveLastChannelUrl('http://c$i'),
+    ]);
+    expect(await storage.loadLastChannelUrl(), 'http://c19');
+  });
 }

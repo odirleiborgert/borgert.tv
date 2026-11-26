@@ -7,10 +7,10 @@ void main() {
     final expected = {
       LogicalKeyboardKey.arrowUp: PlayerAction.previous,
       LogicalKeyboardKey.pageUp: PlayerAction.previous,
-      LogicalKeyboardKey.channelUp: PlayerAction.previous,
       LogicalKeyboardKey.arrowDown: PlayerAction.next,
       LogicalKeyboardKey.pageDown: PlayerAction.next,
-      LogicalKeyboardKey.channelDown: PlayerAction.next,
+      LogicalKeyboardKey.channelUp: PlayerAction.next,
+      LogicalKeyboardKey.channelDown: PlayerAction.previous,
       LogicalKeyboardKey.keyL: PlayerAction.toggleList,
       LogicalKeyboardKey.keyF: PlayerAction.toggleFullscreen,
       LogicalKeyboardKey.f11: PlayerAction.toggleFullscreen,
