@@ -1,0 +1,107 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/epg_provider.dart';
+import '../../app/providers.dart';
+import 'epg_format.dart';
+
+Future<void> showEpgSettingsDialog(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (_) => const EpgSettingsDialog(),
+);
+
+class EpgSettingsDialog extends ConsumerStatefulWidget {
+  const EpgSettingsDialog({super.key});
+
+  @override
+  ConsumerState<EpgSettingsDialog> createState() => _EpgSettingsDialogState();
+}
+
+class _EpgSettingsDialogState extends ConsumerState<EpgSettingsDialog> {
+  late final _url = TextEditingController(
+    text: ref.read(playlistProvider).value?.epgUrl ?? '',
+  );
+  bool _working = false;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveAndRefresh() async {
+    setState(() => _working = true);
+    final playlist = ref.read(playlistProvider.notifier);
+    final epg = ref.read(epgProvider.notifier);
+    await playlist.setEpgUrl(_url.text);
+    if (_url.text.trim().isNotEmpty) await epg.refresh();
+    if (mounted) setState(() => _working = false);
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _working = true);
+    await ref.read(epgProvider.notifier).refresh();
+    if (mounted) setState(() => _working = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guide = ref.watch(epgProvider).value;
+    final notifier = ref.watch(epgProvider.notifier);
+    final String status;
+    if (_working || notifier.refreshing) {
+      status = 'Atualizando o guia…';
+    } else if (notifier.lastError != null) {
+      status = notifier.lastError!;
+    } else if (guide != null) {
+      status =
+          '${guide.channelCount} canais com guia · atualizado ${hhmm(guide.fetchedAt)}';
+    } else {
+      status = 'Nenhum guia carregado';
+    }
+
+    return AlertDialog(
+      title: const Text('Guia de programação'),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Endereço de um guia no formato XMLTV (.xml ou .xml.gz). '
+              'Em branco, o guia fica desligado.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _url,
+              autofocus: true,
+              enabled: !_working,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Endereço do guia',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(status, style: const TextStyle(color: Colors.white70)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          onPressed: _working ? null : _refresh,
+          child: const Text('Atualizar agora'),
+        ),
+        FilledButton(
+          onPressed: _working ? null : _saveAndRefresh,
+          child: const Text('Salvar e atualizar'),
+        ),
+      ],
+    );
+  }
+}

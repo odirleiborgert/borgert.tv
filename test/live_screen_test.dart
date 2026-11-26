@@ -1,4 +1,6 @@
+import 'package:bbox/app/epg_provider.dart';
 import 'package:bbox/app/providers.dart';
+import 'package:bbox/features/epg/schedule_panel.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/features/live/channel_logo.dart';
 import 'package:bbox/features/live/live_screen.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'epg_ui_helpers.dart';
 import 'fakes.dart';
 
 /// Texto(s) dentro do widget que está com o foco agora.
@@ -103,5 +106,43 @@ void main() {
     await tester.tap(find.text('Trocar'));
     await tester.pumpAndSettle();
     expect(storage.playlist, isNull);
+  });
+
+  Future<void> pumpLiveWithGuide(WidgetTester tester) async {
+    final storage = MemoryStorage()
+      ..playlist = SavedPlaylist(
+          source: 's', channels: sampleChannels, updatedAt: DateTime(2026), epgUrl: 'http://g/e.xml')
+      ..epg = sampleGuide();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        clockProvider.overrideWithValue(() => epgNow),
+      ],
+      child: const BboxApp(home: LiveScreen()),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('linha do canal mostra o programa atual', (tester) async {
+    await pumpLiveWithGuide(tester);
+    expect(find.text('Jornal da Band'), findsOneWidget);
+    expect(find.text('Sem programação'), findsNWidgets(2));
+  });
+
+  testWidgets('G abre a programação do canal focado', (tester) async {
+    await pumpLiveWithGuide(tester);
+    await press(tester, LogicalKeyboardKey.keyG);
+    expect(find.byType(SchedulePanel), findsOneWidget);
+    expect(find.text('AO VIVO'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(find.byType(SchedulePanel), findsNothing);
+  });
+
+  testWidgets('botão Guia abre as configurações do guia', (tester) async {
+    await pumpLiveWithGuide(tester);
+    await tester.tap(find.text('Guia'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guia de programação'), findsOneWidget);
+    expect(find.text('http://g/e.xml'), findsOneWidget);
   });
 }

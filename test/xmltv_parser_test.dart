@@ -69,4 +69,10 @@ void main() {
     expect(d.programmes.length, 300);
     expect(sw.elapsedMilliseconds, lessThan(2000));
   });
+
+  test('descarta títulos de preenchimento "No Data"', () {
+    const x = '<tv><programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="A">'
+        '<title>No Data</title></programme></tv>';
+    expect(parseXmltv(x, from: from, to: to).programmes['A'], isNull);
+  });
 }

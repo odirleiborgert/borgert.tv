@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-enum PlayerAction { next, previous, toggleList, toggleFullscreen, back, togglePause, mute }
+enum PlayerAction { next, previous, toggleList, toggleFullscreen, back, togglePause, mute, guide }
 
 final _map = <LogicalKeyboardKey, PlayerAction>{
   LogicalKeyboardKey.arrowUp: PlayerAction.previous,
@@ -19,6 +19,7 @@ final _map = <LogicalKeyboardKey, PlayerAction>{
   LogicalKeyboardKey.space: PlayerAction.togglePause,
   LogicalKeyboardKey.mediaPlayPause: PlayerAction.togglePause,
   LogicalKeyboardKey.keyM: PlayerAction.mute,
+  LogicalKeyboardKey.keyG: PlayerAction.guide,
 };
 
 /// Ação do player para uma tecla (teclado ou controle remoto), ou null.

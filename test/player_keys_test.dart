@@ -20,6 +20,7 @@ void main() {
       LogicalKeyboardKey.space: PlayerAction.togglePause,
       LogicalKeyboardKey.mediaPlayPause: PlayerAction.togglePause,
       LogicalKeyboardKey.keyM: PlayerAction.mute,
+      LogicalKeyboardKey.keyG: PlayerAction.guide,
     };
     expected.forEach((key, action) => expect(actionFor(key), action, reason: '$key'));
   });

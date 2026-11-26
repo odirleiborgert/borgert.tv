@@ -11,6 +11,8 @@ import '../../app/providers.dart';
 import '../../core/channel.dart';
 import '../../core/storage.dart';
 import '../../widgets/focusable_tile.dart';
+import '../epg/now_next.dart';
+import '../epg/schedule_panel.dart';
 import '../live/channel_logo.dart';
 import 'player_controls.dart';
 import 'player_keys.dart';
@@ -150,6 +152,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         _back();
       case PlayerAction.togglePause:
         _player.playOrPause();
+      case PlayerAction.guide:
+        showSchedule(context, _channel).then((_) {
+          if (mounted) _keysFocus.requestFocus();
+        });
       case PlayerAction.mute:
         setState(() => _muted = !_muted);
         _player.setVolume(_muted ? 0 : 100);
@@ -270,13 +276,15 @@ class _Banner extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
                 Text(channel.group, style: const TextStyle(color: Colors.white60)),
+                const SizedBox(height: 6),
+                NowNext(channel: channel),
               ],
             ),
           ),
           if (muted) const Icon(Icons.volume_off),
           const SizedBox(width: 12),
           const Flexible(
-            child: Text('↑↓ canais · L lista · F tela cheia · Esc volta',
+            child: Text('↑↓ canais · G guia · L lista · F tela cheia · Esc volta',
                 style: TextStyle(color: Colors.white54),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),

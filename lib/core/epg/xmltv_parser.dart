@@ -12,6 +12,9 @@ class XmltvData {
   final Map<String, List<Programme>> programmes;
 }
 
+/// Títulos que alguns guias usam quando não têm dados.
+const _placeholderTitles = {'no data', 'sem dados', 'no information', 'sem informação'};
+
 /// "YYYYMMDDhhmmss ±hhmm" → UTC. Sem fuso, assume UTC.
 DateTime parseXmltvTime(String s) {
   final t = s.trim();
@@ -89,6 +92,7 @@ XmltvData parseXmltv(String xml, {required DateTime from, required DateTime to})
       } else if (ev.name == 'programme') {
         final s = start, e = stop, t = title, c = progChannel;
         if (c != null && s != null && e != null && t != null &&
+            !_placeholderTitles.contains(t.toLowerCase()) &&
             e.isAfter(from) && s.isBefore(to)) {
           (progs[c] ??= []).add(Programme(start: s, stop: e, title: t, description: desc));
         }
