@@ -50,7 +50,15 @@ class WatchHistoryNotifier extends AsyncNotifier<WatchHistory> {
 
   /// Tira do Continuar assistindo (volta se assistir de novo).
   void dismiss(String key) {
-    state = AsyncData(_current.dismiss(key, DateTime.now()));
+    // Vale até o último registro, mesmo com relógio adiantado/atrasado.
+    final h = _current;
+    var at = DateTime.now();
+    for (final e in h.entries.values) {
+      if ((e.key == key || e.seriesKey == key) && e.updatedAt.isAfter(at)) {
+        at = e.updatedAt;
+      }
+    }
+    state = AsyncData(h.dismiss(key, at));
     _saveTimer ??= Timer(const Duration(seconds: 2), flush);
   }
 

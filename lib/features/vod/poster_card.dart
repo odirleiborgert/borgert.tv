@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,18 +18,33 @@ class PosterCard extends ConsumerWidget {
     required VodMovie this.movie,
     required this.onSelect,
     this.autofocus = false,
+    this.progress,
+    this.caption,
+    this.onRemove,
   }) : series = null;
   const PosterCard.series({
     super.key,
     required VodSeries this.series,
     required this.onSelect,
     this.autofocus = false,
+    this.progress,
+    this.caption,
+    this.onRemove,
   }) : movie = null;
 
   final VodMovie? movie;
   final VodSeries? series;
   final VoidCallback onSelect;
   final bool autofocus;
+
+  /// Barra de progresso (Continuar assistindo), 0–1.
+  final double? progress;
+
+  /// Texto embaixo do nome no lugar do ano (ex.: "T1 · E03").
+  final String? caption;
+
+  /// Delete/Backspace/menu ou clique longo.
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,7 +58,7 @@ class PosterCard extends ConsumerWidget {
     final image = info?.posterUrl ?? logo;
     final shownYear = year ?? info?.year;
 
-    return SizedBox(
+    Widget card = SizedBox(
       width: kPosterWidth,
       child: FocusableTile(
         autofocus: autofocus,
@@ -52,25 +68,41 @@ class PosterCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: kPosterWidth - 8,
-                  height: kPosterHeight - 12,
-                  child: image == null
-                      ? NamePoster(name: name)
-                      : Image.network(
-                          image,
-                          fit: BoxFit.cover,
-                          cacheWidth: 300,
-                          errorBuilder: (_, _, _) => NamePoster(name: name),
-                        ),
-                ),
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: kPosterWidth - 8,
+                      height: kPosterHeight - 12,
+                      child: image == null
+                          ? NamePoster(name: name)
+                          : Image.network(
+                              image,
+                              fit: BoxFit.cover,
+                              cacheWidth: 300,
+                              errorBuilder: (_, _, _) => NamePoster(name: name),
+                            ),
+                    ),
+                  ),
+                  if (progress != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 4,
+                        color: Brand.accent,
+                        backgroundColor: Colors.black54,
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 6),
               Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
               Text(
-                shownYear?.toString() ?? '',
+                caption ?? shownYear?.toString() ?? '',
                 style: const TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ],
@@ -78,6 +110,22 @@ class PosterCard extends ConsumerWidget {
         ),
       ),
     );
+    final remove = onRemove;
+    if (remove != null) {
+      void run() => remove();
+      card = GestureDetector(
+        onLongPress: run,
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.delete): run,
+            const SingleActivator(LogicalKeyboardKey.backspace): run,
+            const SingleActivator(LogicalKeyboardKey.contextMenu): run,
+          },
+          child: card,
+        ),
+      );
+    }
+    return card;
   }
 }
 

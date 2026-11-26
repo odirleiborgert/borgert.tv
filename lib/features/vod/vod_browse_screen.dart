@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/vod_providers.dart';
+import '../../app/watch_providers.dart';
+import '../../core/vod/watch_history.dart';
+import '../player/playable.dart';
 import '../../core/storage.dart';
 import '../../core/vod/vod_catalog.dart';
 import '../../widgets/back_on_esc.dart';
 import '../../widgets/focusable_tile.dart';
 import '../onboarding/welcome_screen.dart';
 import 'details_screen.dart';
+import 'play.dart';
 import 'poster_card.dart';
 
 enum VodSection { movies, series }
@@ -100,12 +104,142 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
     );
   }
 
+  /// Remover do Continuar: confirma e dispensa.
+  Future<void> _confirmRemove(String key) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remover de Continuar assistindo?'),
+        content: const Text('O progresso fica guardado.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) ref.read(watchHistoryProvider.notifier).dismiss(key);
+  }
+
+  Future<void> _resumeMovie(ContinueMovie item) async {
+    final c = ProviderScope.containerOf(context);
+    final src = await preferredSource(c, item.movie.key, item.movie.sources);
+    if (!mounted) return;
+    await ref.read(playVodProvider)(
+      context,
+      moviePlayable(item.movie, src, startAt: item.entry.position),
+    );
+  }
+
+  Future<void> _resumeSeries(ContinueSeries item) async {
+    final c = ProviderScope.containerOf(context);
+    final src = await preferredSource(c, item.series.key, item.episode.sources);
+    if (!mounted) return;
+    await ref.read(playVodProvider)(
+      context,
+      episodePlayable(
+        c,
+        item.series,
+        item.episode,
+        src,
+        startAt: item.resume?.position ?? Duration.zero,
+      ),
+    );
+  }
+
+  /// Continuar assistindo + Favoritos (só aparecem se houver itens).
+  List<Widget> _topRows() {
+    final rows = <Widget>[];
+    if (_movies) {
+      final cont = ref.watch(continueMoviesProvider).value ?? const [];
+      final favs = ref.watch(favoriteMoviesProvider).value ?? const [];
+      if (cont.isNotEmpty) {
+        rows.add(
+          _Row(
+            title: 'Continuar assistindo',
+            children: [
+              for (final item in cont)
+                PosterCard.movie(
+                  key: ValueKey('c:${item.movie.key}'),
+                  movie: item.movie,
+                  progress: item.entry.fraction,
+                  onSelect: () => _resumeMovie(item),
+                  onRemove: () => _confirmRemove(item.movie.key),
+                ),
+            ],
+          ),
+        );
+      }
+      if (favs.isNotEmpty) {
+        rows.add(
+          _Row(
+            title: 'Favoritos',
+            children: [
+              for (final m in favs)
+                PosterCard.movie(
+                  key: ValueKey('f:${m.key}'),
+                  movie: m,
+                  onSelect: () => openMovie(context, m),
+                ),
+            ],
+          ),
+        );
+      }
+    } else {
+      final cont = ref.watch(continueSeriesProvider).value ?? const [];
+      final favs = ref.watch(favoriteSeriesProvider).value ?? const [];
+      if (cont.isNotEmpty) {
+        rows.add(
+          _Row(
+            title: 'Continuar assistindo',
+            children: [
+              for (final item in cont)
+                PosterCard.series(
+                  key: ValueKey('c:${item.series.key}'),
+                  series: item.series,
+                  progress: item.resume?.fraction,
+                  caption: episodeLabel(item.episode),
+                  onSelect: () => _resumeSeries(item),
+                  onRemove: () => _confirmRemove(item.series.key),
+                ),
+            ],
+          ),
+        );
+      }
+      if (favs.isNotEmpty) {
+        rows.add(
+          _Row(
+            title: 'Favoritos',
+            children: [
+              for (final s in favs)
+                PosterCard.series(
+                  key: ValueKey('f:${s.key}'),
+                  series: s,
+                  onSelect: () => openSeries(context, s),
+                ),
+            ],
+          ),
+        );
+      }
+    }
+    return rows;
+  }
+
   Widget _rows(VodCatalog c) {
     final groups = _movies ? c.movieGroups : c.seriesGroups;
+    final top = _topRows();
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 24),
-      itemCount: groups.length,
-      itemBuilder: (context, i) {
+      itemCount: top.length + groups.length,
+      itemBuilder: (context, index) {
+        if (index < top.length) return top[index];
+        final i = index - top.length;
         final g = groups[i];
         final cards = _movies
             ? [for (final m in c.moviesIn(g)) _movieCard(m)]

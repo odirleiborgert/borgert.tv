@@ -18,11 +18,17 @@ const m = Duration(minutes: 1);
 
 (ProviderContainer, MemoryStorage) make() {
   final storage = MemoryStorage()
-    ..vod = SavedPlaylist(source: 'v', channels: items, updatedAt: DateTime(2026));
-  final c = ProviderContainer(overrides: [
-    storageProvider.overrideWith((ref) async => storage),
-    tmdbTokenProvider.overrideWithValue(''),
-  ]);
+    ..vod = SavedPlaylist(
+      source: 'v',
+      channels: items,
+      updatedAt: DateTime(2026),
+    );
+  final c = ProviderContainer(
+    overrides: [
+      storageProvider.overrideWith((ref) async => storage),
+      tmdbTokenProvider.overrideWithValue(''),
+    ],
+  );
   addTearDown(c.dispose);
   return (c, storage);
 }
@@ -33,28 +39,56 @@ void main() {
     await c.read(watchHistoryProvider.future);
     final n = c.read(watchHistoryProvider.notifier);
     for (var i = 1; i <= 50; i++) {
-      n.record(key: 'matrix|1999', position: m * i, duration: m * 136, url: 'http://v/1');
+      n.record(
+        key: 'matrix|1999',
+        position: m * i,
+        duration: m * 136,
+        url: 'http://v/1',
+      );
     }
-    expect(c.read(watchHistoryProvider).value!['matrix|1999']!.position, m * 50);
+    expect(
+      c.read(watchHistoryProvider).value!['matrix|1999']!.position,
+      m * 50,
+    );
     await n.flush();
     expect(storage.historySaves, lessThanOrEqualTo(2));
     expect(storage.history['matrix|1999']!.position, m * 50);
   });
 
-  test('continuar filmes e séries cruzam com o catálogo; dismiss tira; clear zera', () async {
-    final (c, _) = make();
-    await c.read(watchHistoryProvider.future);
-    final n = c.read(watchHistoryProvider.notifier);
-    n.record(key: 'matrix|1999', position: m * 10, duration: m * 136, url: 'u');
-    n.record(key: 'dark|S01E01', position: m * 50, duration: m * 50, url: 'u', seriesKey: 'dark');
-    expect((await c.read(continueMoviesProvider.future)).single.movie.name, 'Matrix');
-    expect((await c.read(continueSeriesProvider.future)).single.episode.episode, 2);
-    n.dismiss('matrix|1999');
-    expect(await c.read(continueMoviesProvider.future), isEmpty);
-    await n.clear();
-    expect(await c.read(continueSeriesProvider.future), isEmpty);
-    expect(c.read(watchHistoryProvider).value!.entries, isEmpty);
-  });
+  test(
+    'continuar filmes e séries cruzam com o catálogo; dismiss tira; clear zera',
+    () async {
+      final (c, _) = make();
+      await c.read(watchHistoryProvider.future);
+      final n = c.read(watchHistoryProvider.notifier);
+      n.record(
+        key: 'matrix|1999',
+        position: m * 10,
+        duration: m * 136,
+        url: 'u',
+      );
+      n.record(
+        key: 'dark|S01E01',
+        position: m * 50,
+        duration: m * 50,
+        url: 'u',
+        seriesKey: 'dark',
+      );
+      expect(
+        (await c.read(continueMoviesProvider.future)).single.movie.name,
+        'Matrix',
+      );
+      expect(
+        (await c.read(continueSeriesProvider.future)).single.episode.episode,
+        2,
+      );
+      n.dismiss('matrix|1999');
+      expect(await c.read(continueMoviesProvider.future), isEmpty);
+      await n.clear();
+      expect(await c.read(continueSeriesProvider.future), isEmpty);
+      expect(c.read(watchHistoryProvider).value!.entries, isEmpty);
+    },
+  );
 
   test('favoritos persistem e cruzam com o catálogo', () async {
     final (c, storage) = make();

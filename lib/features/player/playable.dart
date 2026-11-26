@@ -15,10 +15,28 @@ import 'vod_controls.dart';
 
 /// Algo tocável de filmes e séries.
 class Playable {
-  const Playable({required this.title, this.subtitle, required this.source});
+  const Playable({
+    required this.title,
+    this.subtitle,
+    required this.source,
+    this.progressKey,
+    this.seriesKey,
+    this.startAt = Duration.zero,
+    this.next,
+  });
   final String title;
   final String? subtitle;
   final VodSource source;
+
+  /// Chave do filme/episódio para salvar o progresso (null = não salva).
+  final String? progressKey;
+  final String? seriesKey;
+
+  /// Onde começar (Continuar).
+  final Duration startAt;
+
+  /// Próximo episódio (montado só quando for preciso).
+  final Future<Playable?> Function()? next;
 }
 
 Future<void> openVodPlayer(BuildContext context, Playable item) => Navigator.of(

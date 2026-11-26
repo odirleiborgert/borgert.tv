@@ -84,4 +84,18 @@ void main() {
     expect(find.text('Não consegui baixar essa lista'), findsOneWidget);
     expect(storage.playlist!.channels, sampleChannels);
   });
+
+  testWidgets('Limpar histórico pede confirmação e apaga o progresso', (
+    tester,
+  ) async {
+    final storage = await pumpLists(tester);
+    await tester.scrollUntilVisible(find.text('Limpar histórico'), 200);
+    await tester.tap(find.text('Limpar histórico'));
+    await tester.pumpAndSettle();
+    expect(find.text('Apagar o histórico de filmes e séries?'), findsOneWidget);
+    await tester.tap(find.text('Apagar'));
+    await tester.pumpAndSettle();
+    expect(storage.historySaves, 1);
+    expect(storage.history.entries, isEmpty);
+  });
 }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
 import '../../app/providers.dart';
+import '../../app/watch_providers.dart';
 import '../../core/playlist_loader.dart';
 import '../../core/storage.dart';
 import '../onboarding/welcome_screen.dart';
@@ -19,6 +20,8 @@ class ListsScreen extends StatelessWidget {
       _ListCard(kind: PlaylistKind.channels),
       SizedBox(height: 16),
       _ListCard(kind: PlaylistKind.vod),
+      SizedBox(height: 16),
+      _ClearHistory(),
       SizedBox(height: 24),
       Text(
         'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.',
@@ -201,4 +204,41 @@ class _ListCardState extends ConsumerState<_ListCard> {
       ),
     );
   }
+}
+
+/// Apaga onde parou em filmes e episódios (favoritos ficam).
+class _ClearHistory extends ConsumerWidget {
+  const _ClearHistory();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton.icon(
+      icon: const Icon(Icons.history),
+      label: const Text('Limpar histórico'),
+      onPressed: () async {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Apagar o histórico de filmes e séries?'),
+            content: const Text(
+              'Some o Continuar assistindo e as marcas de episódios vistos. '
+              'Favoritos ficam.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Apagar'),
+              ),
+            ],
+          ),
+        );
+        if (ok == true) await ref.read(watchHistoryProvider.notifier).clear();
+      },
+    ),
+  );
 }
