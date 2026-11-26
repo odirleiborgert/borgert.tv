@@ -11,7 +11,8 @@ PlaylistLoader loaderReturning(int status, String body) =>
 void main() {
   test('200 + M3U válido → canais', () async {
     final list = await loaderReturning(200, m3u).fromUrl('http://lista/x.m3u');
-    expect(list.single.name, 'Canal');
+    expect(list.channels.single.name, 'Canal');
+    expect(list.epgUrl, isNull);
   });
 
   test('404 → mensagem de download', () async {
@@ -52,6 +53,12 @@ void main() {
     final loader = PlaylistLoader(MockClient((_) async => http.Response.bytes(
         [...'#EXTINF:-1,Not'.codeUnits, 0xED, ...'cias\nhttp://x\n'.codeUnits], 200)));
     final list = await loader.fromUrl('http://lista/x');
-    expect(list.single.url, 'http://x');
+    expect(list.channels.single.url, 'http://x');
+  });
+
+  test('devolve o endereço do guia da lista', () async {
+    final list = await loaderReturning(200, '#EXTM3U url-tvg="http://g/e.xml"\n$m3u')
+        .fromUrl('http://lista/x.m3u');
+    expect(list.epgUrl, 'http://g/e.xml');
   });
 }

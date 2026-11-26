@@ -9,6 +9,7 @@ class SavedPlaylist {
     required this.source,
     required this.channels,
     required this.updatedAt,
+    this.epgUrl,
   });
 
   /// URL ou caminho do arquivo de onde a lista veio.
@@ -16,8 +17,19 @@ class SavedPlaylist {
   final List<Channel> channels;
   final DateTime updatedAt;
 
+  /// Endereço do guia XMLTV (da lista ou digitado), se houver.
+  final String? epgUrl;
+
+  SavedPlaylist copyWith({String? epgUrl, bool clearEpgUrl = false}) => SavedPlaylist(
+        source: source,
+        channels: channels,
+        updatedAt: updatedAt,
+        epgUrl: clearEpgUrl ? null : (epgUrl ?? this.epgUrl),
+      );
+
   Map<String, dynamic> toJson() => {
         'source': source,
+        if (epgUrl != null) 'epgUrl': epgUrl,
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'channels': [for (final c in channels) c.toJson()],
       };
@@ -25,6 +37,7 @@ class SavedPlaylist {
   factory SavedPlaylist.fromJson(Map<String, dynamic> j) => SavedPlaylist(
         source: j['source'] as String,
         updatedAt: DateTime.parse(j['updatedAt'] as String),
+        epgUrl: j['epgUrl'] as String?,
         channels: [
           for (final c in j['channels'] as List)
             Channel.fromJson(c as Map<String, dynamic>),

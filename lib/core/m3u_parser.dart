@@ -11,6 +11,19 @@ class M3uFormatException implements Exception {
 
 final _attr = RegExp(r'([\w-]+)="([^"]*)"');
 
+/// Endereço do guia (url-tvg ou x-tvg-url) do cabeçalho #EXTM3U, ou null.
+String? epgUrlFromM3u(String content) {
+  if (content.startsWith('\uFEFF')) content = content.substring(1);
+  final nl = content.indexOf('\n');
+  final first = (nl < 0 ? content : content.substring(0, nl)).trim();
+  if (!first.startsWith('#EXTM3U')) return null;
+  final attrs = {for (final m in _attr.allMatches(first)) m[1]!.toLowerCase(): m[2]!};
+  final raw = attrs['url-tvg'] ?? attrs['x-tvg-url'];
+  if (raw == null) return null;
+  final url = raw.split(',').first.trim();
+  return url.isEmpty ? null : url;
+}
+
 /// Lê o conteúdo de uma lista M3U. Lança [M3uFormatException] se não houver
 /// nenhum canal (#EXTINF seguido de URL).
 List<Channel> parseM3u(String content) {

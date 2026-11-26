@@ -13,6 +13,12 @@ class PlaylistLoadException implements Exception {
   String toString() => message;
 }
 
+class LoadedPlaylist {
+  const LoadedPlaylist({required this.channels, this.epgUrl});
+  final List<Channel> channels;
+  final String? epgUrl;
+}
+
 /// Baixa ou lê uma lista M3U e devolve os canais, com mensagens amigáveis.
 class PlaylistLoader {
   PlaylistLoader(this._client);
@@ -23,7 +29,7 @@ class PlaylistLoader {
   static const _notM3u = 'Isso não parece uma lista M3U';
   static const _fileFailed = 'Não consegui ler esse arquivo';
 
-  Future<List<Channel>> fromUrl(String url) async {
+  Future<LoadedPlaylist> fromUrl(String url) async {
     final uri = Uri.tryParse(url.trim());
     if (uri == null ||
         !(uri.scheme == 'http' || uri.scheme == 'https') ||
@@ -42,7 +48,7 @@ class PlaylistLoader {
     return _parse(res.bodyBytes);
   }
 
-  Future<List<Channel>> fromFile(String path) async {
+  Future<LoadedPlaylist> fromFile(String path) async {
     final List<int> bytes;
     try {
       bytes = await File(path).readAsBytes();
@@ -52,7 +58,7 @@ class PlaylistLoader {
     return _parse(bytes);
   }
 
-  List<Channel> _parse(List<int> bytes) {
+  LoadedPlaylist _parse(List<int> bytes) {
     String text;
     try {
       text = utf8.decode(bytes);
@@ -60,7 +66,7 @@ class PlaylistLoader {
       text = latin1.decode(bytes);
     }
     try {
-      return parseM3u(text);
+      return LoadedPlaylist(channels: parseM3u(text), epgUrl: epgUrlFromM3u(text));
     } on M3uFormatException {
       throw const PlaylistLoadException(_notM3u);
     }

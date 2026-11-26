@@ -87,4 +87,12 @@ void main() {
     expect(list.length, 10000);
     expect(sw.elapsedMilliseconds, lessThan(1000));
   });
+
+  test('endereço do guia no cabeçalho', () {
+    expect(epgUrlFromM3u('#EXTM3U url-tvg="http://g/a.xml,http://g/b.xml"\n#EXTINF:-1,A\nhttp://a\n'),
+        'http://g/a.xml');
+    expect(epgUrlFromM3u('\uFEFF#EXTM3U x-tvg-url="http://g/c.xml.gz"\r\n'), 'http://g/c.xml.gz');
+    expect(epgUrlFromM3u('#EXTM3U\n#EXTINF:-1,A\nhttp://a\n'), isNull);
+    expect(epgUrlFromM3u('#EXTINF:-1 url-tvg="http://x",A\nhttp://a\n'), isNull);
+  });
 }

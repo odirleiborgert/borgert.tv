@@ -73,4 +73,13 @@ void main() {
     File('${dir.path}/epg.json').writeAsStringSync('{x');
     expect(await storage.loadEpg(), isNull);
   });
+
+  test('SavedPlaylist: epgUrl opcional e compatível com arquivo antigo', () {
+    final old = SavedPlaylist.fromJson({
+      'source': 's', 'updatedAt': '2026-11-26T10:00:00.000Z', 'channels': [],
+    });
+    expect(old.epgUrl, isNull);
+    final p = SavedPlaylist(source: 's', channels: const [], updatedAt: DateTime.utc(2026), epgUrl: 'http://g');
+    expect(SavedPlaylist.fromJson(p.toJson()).epgUrl, 'http://g');
+  });
 }

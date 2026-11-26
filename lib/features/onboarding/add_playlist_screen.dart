@@ -16,12 +16,14 @@ class AddPlaylistScreen extends ConsumerStatefulWidget {
 
 class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
   final _link = TextEditingController();
+  final _epg = TextEditingController();
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _link.dispose();
+    _epg.dispose();
     super.dispose();
   }
 
@@ -41,7 +43,9 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
 
   void _addLink() {
     if (_busy) return;
-    _run(() => ref.read(playlistProvider.notifier).addFromUrl(_link.text));
+    _run(() => ref
+        .read(playlistProvider.notifier)
+        .addFromUrl(_link.text, epgUrl: _epg.text));
   }
 
   Future<void> _pickFile() async {
@@ -52,7 +56,9 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
     );
     final path = files.isEmpty ? null : files.first.path;
     if (path == null) return;
-    await _run(() => ref.read(playlistProvider.notifier).addFromFile(path));
+    await _run(() => ref
+        .read(playlistProvider.notifier)
+        .addFromFile(path, epgUrl: _epg.text));
   }
 
   @override
@@ -91,6 +97,25 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Link da lista (M3U)',
                         hintText: 'http://… ou https://…',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Shortcuts(
+                    shortcuts: const {
+                      SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
+                      SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+                    },
+                    child: TextField(
+                      controller: _epg,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _addLink(),
+                      decoration: const InputDecoration(
+                        labelText: 'Guia de programação (XMLTV, opcional)',
+                        hintText: 'Deixe em branco para usar o da lista',
                         border: OutlineInputBorder(),
                       ),
                     ),
