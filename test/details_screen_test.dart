@@ -7,6 +7,8 @@ import 'package:bbox/core/vod/vod_catalog.dart';
 import 'package:bbox/core/vod/watch_history.dart';
 import 'package:bbox/features/player/playable.dart';
 import 'package:bbox/features/vod/details_screen.dart';
+import 'package:bbox/features/vod/poster_card.dart';
+import 'package:bbox/widgets/backdrop_image.dart';
 import 'package:bbox/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -242,4 +244,10 @@ void main() {
       expect(next!.source.url, 'http://v/d21', reason: 'vira de temporada');
     },
   );
+
+  testWidgets('sem fundo do TMDB: capa com nome acima do título; com fundo: tela cheia', (tester) async {
+    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Sintel')));
+    expect(find.byType(NamePoster), findsOneWidget);
+    expect(find.byType(BackdropImage), findsOneWidget);
+  });
 }

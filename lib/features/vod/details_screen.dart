@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
+import '../../app/ui_scale.dart';
 import '../../app/vod_providers.dart';
 import '../../app/watch_providers.dart';
 import '../../core/vod/tmdb.dart';
 import '../../core/vod/vod_catalog.dart';
 import '../../core/vod/watch_history.dart';
 import '../../widgets/back_on_esc.dart';
+import '../../widgets/backdrop_image.dart';
 import '../../widgets/focusable_tile.dart';
 import '../player/playable.dart';
 import '../player/vod_controls.dart';
@@ -275,16 +277,20 @@ class _DetailsScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scale = UiScale.of(context);
     final i = info;
     final meta = [
       if ((year ?? i?.year) != null) '${year ?? i!.year}',
       if (i != null && i.genres.isNotEmpty) i.genres.join(', '),
       if (i?.rating != null && i!.rating! > 0) formatRating(i.rating!),
-      if (i?.runtime != null) formatRuntime(i!.runtime!),
+      if (i?.runtime != null && i!.runtime! > 0) formatRuntime(i.runtime!),
       if (versions > 1) '$versions versões',
     ].join('  ·  ');
+    final backdrop = scale.isTv ? i?.backdropUrlLarge : i?.backdropUrl;
     final poster = i?.posterUrl ?? logo;
-    const dim = TextStyle(color: Colors.white70);
+    final dim = TextStyle(color: Brand.textSecondary, fontSize: scale(14));
+    final size = MediaQuery.sizeOf(context);
+    final textWidth = scale.isPhone ? double.infinity : size.width * 0.55;
 
     return BackOnEsc(
       child: CallbackShortcuts(
@@ -295,27 +301,47 @@ class _DetailsScaffold extends StatelessWidget {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              if (i?.backdropUrl != null)
-                Opacity(
-                  opacity: 0.25,
-                  child: Image.network(
-                    i!.backdropUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox(),
+              // Fundo em tela cheia, escurecido para o lado do texto.
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: size.height * 0.75,
+                child: BackdropImage(
+                  url: backdrop,
+                  leftFade: !scale.isPhone,
+                  fallback: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: [
+                          Color(0x4400D9A3),
+                          Color(0x220077B6),
+                          Brand.background,
+                        ],
+                      ),
+                    ),
                   ),
                 ),
+              ),
               SafeArea(
                 child: ListView(
-                  padding: const EdgeInsets.all(32),
+                  padding: EdgeInsets.fromLTRB(
+                    scale(40),
+                    scale(48),
+                    scale(40),
+                    scale(32),
+                  ),
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                    if (backdrop == null) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(Brand.radius),
                           child: SizedBox(
-                            width: 200,
-                            height: 300,
+                            width: scale(140),
+                            height: scale(210),
                             child: poster == null
                                 ? NamePoster(name: name)
                                 : Image.network(
@@ -326,78 +352,90 @@ class _DetailsScaffold extends StatelessWidget {
                                   ),
                           ),
                         ),
-                        const SizedBox(width: 28),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                i?.title ?? name,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineMedium,
+                      ),
+                      SizedBox(height: scale(20)),
+                    ] else
+                      SizedBox(height: size.height * 0.22),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: textWidth),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            i?.title ?? name,
+                            style: TextStyle(
+                              fontSize: scale(scale.isPhone ? 30 : 42),
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -1,
+                              height: 1.05,
+                            ),
+                          ),
+                          SizedBox(height: scale(8)),
+                          Text(
+                            meta,
+                            style: dim.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          SizedBox(height: scale(16)),
+                          if (i?.overview != null)
+                            Text(
+                              i!.overview!,
+                              style: TextStyle(
+                                fontSize: scale(15),
+                                height: 1.4,
                               ),
-                              const SizedBox(height: 6),
-                              Text(meta, style: dim),
-                              const SizedBox(height: 16),
-                              if (i?.overview != null) Text(i!.overview!),
-                              const SizedBox(height: 12),
-                              if (i != null && i.cast.isNotEmpty)
-                                Text(
-                                  'Elenco: ${i.cast.join(', ')}',
-                                  style: dim,
+                            ),
+                          SizedBox(height: scale(12)),
+                          if (i != null && i.cast.isNotEmpty)
+                            Text('Elenco: ${i.cast.join(', ')}', style: dim),
+                          if (i != null && i.crew.isNotEmpty)
+                            Text(
+                              '$crewLabel: ${i.crew.join(', ')}',
+                              style: dim,
+                            ),
+                          SizedBox(height: scale(22)),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              if (resumeLabel != null)
+                                FilledButton.icon(
+                                  autofocus: true,
+                                  onPressed: onResume,
+                                  icon: const Icon(Icons.play_arrow),
+                                  label: Text(resumeLabel!),
                                 ),
-                              if (i != null && i.crew.isNotEmpty)
-                                Text(
-                                  '$crewLabel: ${i.crew.join(', ')}',
-                                  style: dim,
+                              (resumeLabel == null
+                                  ? FilledButton.icon
+                                  : OutlinedButton.icon)(
+                                autofocus: resumeLabel == null,
+                                onPressed: onPlay,
+                                icon: Icon(
+                                  resumeLabel == null
+                                      ? Icons.play_arrow
+                                      : Icons.replay,
                                 ),
-                              const SizedBox(height: 20),
-                              Wrap(
-                                spacing: 12,
-                                runSpacing: 8,
-                                children: [
-                                  if (resumeLabel != null)
-                                    FilledButton.icon(
-                                      autofocus: true,
-                                      onPressed: onResume,
-                                      icon: const Icon(Icons.play_arrow),
-                                      label: Text(resumeLabel!),
-                                    ),
-                                  (resumeLabel == null
-                                      ? FilledButton.icon
-                                      : OutlinedButton.icon)(
-                                    autofocus: resumeLabel == null,
-                                    onPressed: onPlay,
-                                    icon: Icon(
-                                      resumeLabel == null
-                                          ? Icons.play_arrow
-                                          : Icons.replay,
-                                    ),
-                                    label: Text(
-                                      resumeLabel == null
-                                          ? 'Assistir'
-                                          : 'Assistir do início',
-                                    ),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: onToggleFavorite,
-                                    icon: Icon(
-                                      favorite
-                                          ? Icons.favorite
-                                          : Icons.favorite_border,
-                                      color: favorite ? Brand.accent : null,
-                                    ),
-                                    label: Text(
-                                      favorite ? 'Favorito' : 'Favoritar',
-                                    ),
-                                  ),
-                                ],
+                                label: Text(
+                                  resumeLabel == null
+                                      ? 'Assistir'
+                                      : 'Assistir do início',
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: onToggleFavorite,
+                                icon: Icon(
+                                  favorite
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
+                                  color: favorite ? Brand.accent : null,
+                                ),
+                                label: Text(
+                                  favorite ? 'Favorito' : 'Favoritar',
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     ...extra,
                   ],
@@ -411,7 +449,7 @@ class _DetailsScaffold extends StatelessWidget {
                     child: IconButton(
                       tooltip: 'Voltar',
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back, color: Brand.accent),
+                      icon: const Icon(Icons.arrow_back),
                     ),
                   ),
                 ),
