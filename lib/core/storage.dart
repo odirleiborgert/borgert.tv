@@ -1,0 +1,79 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'channel.dart';
+
+class SavedPlaylist {
+  const SavedPlaylist({
+    required this.source,
+    required this.channels,
+    required this.updatedAt,
+  });
+
+  /// URL ou caminho do arquivo de onde a lista veio.
+  final String source;
+  final List<Channel> channels;
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+        'source': source,
+        'updatedAt': updatedAt.toUtc().toIso8601String(),
+        'channels': [for (final c in channels) c.toJson()],
+      };
+
+  factory SavedPlaylist.fromJson(Map<String, dynamic> j) => SavedPlaylist(
+        source: j['source'] as String,
+        updatedAt: DateTime.parse(j['updatedAt'] as String),
+        channels: [
+          for (final c in j['channels'] as List)
+            Channel.fromJson(c as Map<String, dynamic>),
+        ],
+      );
+}
+
+/// Guarda a lista e o último canal em arquivos dentro de [dir].
+class Storage {
+  Storage(this.dir);
+  final Directory dir;
+
+  File get _playlist => File('${dir.path}/playlist.json');
+  File get _lastChannel => File('${dir.path}/last_channel.txt');
+
+  Future<SavedPlaylist?> loadPlaylist() async {
+    try {
+      if (!await _playlist.exists()) return null;
+      final json = jsonDecode(await _playlist.readAsString());
+      return SavedPlaylist.fromJson(json as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> savePlaylist(SavedPlaylist p) =>
+      _writeAtomic(_playlist, jsonEncode(p.toJson()));
+
+  Future<String?> loadLastChannelUrl() async {
+    try {
+      if (!await _lastChannel.exists()) return null;
+      final s = (await _lastChannel.readAsString()).trim();
+      return s.isEmpty ? null : s;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveLastChannelUrl(String url) => _writeAtomic(_lastChannel, url);
+
+  Future<void> clear() async {
+    for (final f in [_playlist, _lastChannel]) {
+      if (await f.exists()) await f.delete();
+    }
+  }
+
+  Future<void> _writeAtomic(File target, String content) async {
+    await dir.create(recursive: true);
+    final tmp = File('${target.path}.tmp');
+    await tmp.writeAsString(content, flush: true);
+    await tmp.rename(target.path);
+  }
+}
