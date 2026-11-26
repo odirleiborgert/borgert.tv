@@ -86,7 +86,10 @@ class _NextEpisodeOverlayState extends State<NextEpisodeOverlay> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
-          Text(widget.title, style: const TextStyle(color: Colors.white70)),
+          Text(
+            widget.title,
+            style: const TextStyle(color: Brand.textSecondary),
+          ),
           const SizedBox(height: 14),
           Row(
             mainAxisSize: MainAxisSize.min,

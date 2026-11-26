@@ -25,7 +25,7 @@ class ListsScreen extends StatelessWidget {
       SizedBox(height: 24),
       Text(
         'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.',
-        style: TextStyle(color: Colors.white38, fontSize: 12),
+        style: TextStyle(color: Brand.textDisabled, fontSize: 12),
       ),
     ],
   );
@@ -116,7 +116,7 @@ class _ListCardState extends ConsumerState<_ListCard> {
   @override
   Widget build(BuildContext context) {
     final p = ref.watch(playlistsProvider(widget.kind)).value;
-    const dim = TextStyle(color: Colors.white60);
+    const dim = TextStyle(color: Brand.textSecondary);
 
     return Container(
       padding: const EdgeInsets.all(20),

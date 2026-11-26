@@ -191,7 +191,7 @@ class _NoChannels extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.live_tv, size: 48, color: Colors.white38),
+        const Icon(Icons.live_tv, size: 48, color: Brand.textDisabled),
         const SizedBox(height: 12),
         const Text('Adicione uma lista de canais'),
         const SizedBox(height: 16),

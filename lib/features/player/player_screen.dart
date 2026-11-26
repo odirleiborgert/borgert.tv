@@ -302,7 +302,7 @@ class _Banner extends StatelessWidget {
               ),
               Text(
                 channel.group,
-                style: const TextStyle(color: Colors.white60),
+                style: const TextStyle(color: Brand.textSecondary),
               ),
               const SizedBox(height: 6),
               NowNext(channel: channel),
@@ -314,7 +314,7 @@ class _Banner extends StatelessWidget {
         const Flexible(
           child: Text(
             '↑↓ canais · G guia · L lista · F tela cheia · Esc volta',
-            style: TextStyle(color: Colors.white54),
+            style: TextStyle(color: Brand.textSecondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -333,13 +333,13 @@ class _ErrorBox extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.signal_wifi_bad, size: 48, color: Colors.white54),
+        const Icon(Icons.signal_wifi_bad, size: 48, color: Brand.textSecondary),
         const SizedBox(height: 12),
         Text(message, style: const TextStyle(fontSize: 20)),
         const SizedBox(height: 4),
         const Text(
           'Use ↑ ↓ para trocar de canal',
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: Brand.textSecondary),
         ),
       ],
     ),
@@ -405,7 +405,7 @@ class _ChannelListState extends State<_ChannelList> {
                     width: 40,
                     child: Text(
                       '${c.number}',
-                      style: const TextStyle(color: Colors.white54),
+                      style: const TextStyle(color: Brand.textSecondary),
                     ),
                   ),
                   ChannelLogo(channel: c, size: 36),

@@ -366,7 +366,7 @@ class _NoVodList extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.movie_outlined, size: 48, color: Colors.white38),
+        const Icon(Icons.movie_outlined, size: 48, color: Brand.textDisabled),
         const SizedBox(height: 12),
         const Text('Adicione uma lista de filmes e séries'),
         const SizedBox(height: 16),

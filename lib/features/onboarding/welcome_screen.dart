@@ -26,6 +26,18 @@ class WelcomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Image.asset(
+                      'assets/icon/icon.png',
+                      width: 96,
+                      height: 96,
+                      errorBuilder: (_, _, _) => const SizedBox(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 const Center(child: BrandLogo(size: 56)),
                 const SizedBox(height: 20),
                 const Text(

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/brand.dart';
+
 import '../../app/epg_provider.dart';
 import '../../app/providers.dart';
 import '../../core/channel.dart';
@@ -188,7 +190,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                                             child: Text(
                                               '${c.number}',
                                               style: const TextStyle(
-                                                color: Colors.white54,
+                                                color: Brand.textSecondary,
                                               ),
                                             ),
                                           ),

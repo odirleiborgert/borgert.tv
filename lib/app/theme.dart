@@ -60,6 +60,11 @@ ThemeData buildTheme() {
         shape: shape,
       ),
     ),
+    cardTheme: CardThemeData(
+      color: Brand.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: Brand.surfaceHigh,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

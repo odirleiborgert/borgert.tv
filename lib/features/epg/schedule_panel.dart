@@ -118,7 +118,7 @@ class _SchedulePanelState extends ConsumerState<SchedulePanel> {
                                   child: Text(
                                     hhmm(p.start),
                                     style: const TextStyle(
-                                      color: Colors.white60,
+                                      color: Brand.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -139,7 +139,7 @@ class _SchedulePanelState extends ConsumerState<SchedulePanel> {
                                           maxLines: 3,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                            color: Colors.white60,
+                                            color: Brand.textSecondary,
                                             fontSize: 12,
                                           ),
                                         ),
@@ -176,7 +176,7 @@ class _SchedulePanelState extends ConsumerState<SchedulePanel> {
             const SizedBox(height: 8),
             const Text(
               'Esc ou G fecha',
-              style: TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: Brand.textDisabled, fontSize: 12),
             ),
           ],
         ),

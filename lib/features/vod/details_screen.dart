@@ -224,7 +224,7 @@ class _EpisodeRow extends StatelessWidget {
             overview!,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white60, fontSize: 12),
+            style: const TextStyle(color: Brand.textSecondary, fontSize: 12),
           ),
         if (inProgress)
           Padding(

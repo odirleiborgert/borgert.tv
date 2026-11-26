@@ -21,7 +21,7 @@ class NowNext extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final current = guide.nowFor(channel.url, now);
     final next = guide.nextFor(channel.url, now);
-    const dim = TextStyle(color: Colors.white60, fontSize: 12);
+    const dim = TextStyle(color: Brand.textSecondary, fontSize: 12);
 
     if (current == null && next == null) {
       return const Text('Sem programação', style: dim);

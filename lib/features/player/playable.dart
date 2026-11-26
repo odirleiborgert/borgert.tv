@@ -399,7 +399,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
                                   Text(
                                     widget.item.subtitle!,
                                     style: const TextStyle(
-                                      color: Colors.white70,
+                                      color: Brand.textSecondary,
                                     ),
                                   ),
                               ],
@@ -476,7 +476,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
                           const Text(
                             '← → 10 s · Espaço pausa · F tela cheia · Esc volta',
                             style: TextStyle(
-                              color: Colors.white54,
+                              color: Brand.textSecondary,
                               fontSize: 12,
                             ),
                           ),

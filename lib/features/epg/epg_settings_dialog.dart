@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/brand.dart';
+
 import '../../app/epg_provider.dart';
 import '../../app/providers.dart';
 import 'epg_format.dart';
@@ -96,7 +98,7 @@ class _EpgSettingsDialogState extends ConsumerState<EpgSettingsDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            Text(status, style: const TextStyle(color: Colors.white70)),
+            Text(status, style: const TextStyle(color: Brand.textSecondary)),
           ],
         ),
       ),
