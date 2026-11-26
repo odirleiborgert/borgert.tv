@@ -1,0 +1,84 @@
+import 'channel.dart';
+
+const kDefaultGroup = 'Outros';
+
+class M3uFormatException implements Exception {
+  const M3uFormatException(this.message);
+  final String message;
+  @override
+  String toString() => 'M3uFormatException: $message';
+}
+
+final _attr = RegExp(r'([\w-]+)="([^"]*)"');
+
+/// Lê o conteúdo de uma lista M3U. Lança [M3uFormatException] se não houver
+/// nenhum canal (#EXTINF seguido de URL).
+List<Channel> parseM3u(String content) {
+  if (content.startsWith('﻿')) content = content.substring(1);
+  final channels = <Channel>[];
+
+  String? name;
+  Map<String, String> attrs = const {};
+  String? userAgent;
+  String? referrer;
+
+  for (final raw in content.split('\n')) {
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+
+    if (line.startsWith('#EXTINF')) {
+      final info = _splitExtinf(line);
+      attrs = {for (final m in _attr.allMatches(info.$1)) m[1]!: m[2]!};
+      name = info.$2;
+      userAgent = null;
+      referrer = null;
+    } else if (line.startsWith('#EXTVLCOPT:')) {
+      final opt = line.substring('#EXTVLCOPT:'.length);
+      final eq = opt.indexOf('=');
+      if (eq < 0) continue;
+      final key = opt.substring(0, eq).toLowerCase();
+      final value = opt.substring(eq + 1);
+      if (key == 'http-user-agent') userAgent = value;
+      if (key == 'http-referrer' || key == 'http-referer') referrer = value;
+    } else if (line.startsWith('#')) {
+      continue;
+    } else if (name != null) {
+      final group = attrs['group-title'];
+      final logo = attrs['tvg-logo'];
+      channels.add(Channel(
+        number: channels.length + 1,
+        name: name.isEmpty ? (attrs['tvg-name'] ?? line) : name,
+        url: line,
+        group: (group == null || group.trim().isEmpty) ? kDefaultGroup : group.trim(),
+        logo: (logo == null || logo.isEmpty) ? null : logo,
+        tvgId: attrs['tvg-id']?.isEmpty ?? true ? null : attrs['tvg-id'],
+        userAgent: userAgent,
+        referrer: referrer,
+      ));
+      name = null;
+    }
+  }
+
+  if (channels.isEmpty) {
+    throw const M3uFormatException('Nenhum canal encontrado');
+  }
+  return channels;
+}
+
+/// Separa "#EXTINF:-1 attrs...,Nome" em (atributos, nome), usando a primeira
+/// vírgula fora de aspas (o nome pode conter vírgulas).
+(String, String) _splitExtinf(String line) {
+  var inQuotes = false;
+  var cut = -1;
+  for (var i = 0; i < line.length; i++) {
+    final c = line.codeUnitAt(i);
+    if (c == 0x22) {
+      inQuotes = !inQuotes;
+    } else if (c == 0x2C && !inQuotes) {
+      cut = i;
+      break;
+    }
+  }
+  if (cut < 0) return (line, '');
+  return (line.substring(0, cut), line.substring(cut + 1).trim());
+}
