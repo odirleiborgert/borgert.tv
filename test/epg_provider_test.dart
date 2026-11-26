@@ -125,4 +125,13 @@ void main() {
     expect(e.container.read(epgProvider).value?.sourceUrl, 'http://g/novo.xml');
     expect(e.storage.epg?.sourceUrl, 'http://g/novo.xml');
   });
+
+  test('lista de canais atualizada depois do guia: baixa o guia de novo', () async {
+    final e = Env(cached: cachedGuide(now.subtract(const Duration(hours: 1))));
+    addTearDown(e.container.dispose);
+    e.storage.playlist = SavedPlaylist(
+        source: 's', channels: sampleChannels, updatedAt: now, epgUrl: 'http://g/e.xml');
+    await e.settle();
+    expect(e.requests, 1);
+  });
 }

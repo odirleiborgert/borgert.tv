@@ -61,4 +61,14 @@ void main() {
         .fromUrl('http://lista/x.m3u');
     expect(list.epgUrl, 'http://g/e.xml');
   });
+
+  test('lista grande (20 000 itens) é lida', () async {
+    final b = StringBuffer('#EXTM3U\n');
+    for (var i = 0; i < 20000; i++) {
+      b.write('#EXTINF:-1 group-title="G${i % 40}",Filme $i (2020)\nhttp://v/$i.mp4\n');
+    }
+    final list = await loaderReturning(200, b.toString()).fromUrl('http://lista/vod.m3u');
+    expect(list.channels.length, 20000);
+    expect(list.channels.last.name, 'Filme 19999 (2020)');
+  });
 }

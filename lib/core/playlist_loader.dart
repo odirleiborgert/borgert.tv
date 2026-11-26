@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'channel.dart';
@@ -45,7 +46,7 @@ class PlaylistLoader {
     if (res.statusCode != 200) {
       throw const PlaylistLoadException(_downloadFailed);
     }
-    return _parse(res.bodyBytes);
+    return _parseMaybeAsync(res.bodyBytes);
   }
 
   Future<LoadedPlaylist> fromFile(String path) async {
@@ -55,23 +56,29 @@ class PlaylistLoader {
     } catch (_) {
       throw const PlaylistLoadException(_fileFailed);
     }
-    return _parse(bytes);
+    return _parseMaybeAsync(bytes);
   }
 
-  LoadedPlaylist _parse(List<int> bytes) {
-    String text;
-    try {
-      text = utf8.decode(bytes);
-    } on FormatException {
-      text = latin1.decode(bytes);
-    }
-    try {
-      return LoadedPlaylist(
-        channels: parseM3u(text),
-        epgUrl: epgUrlFromM3u(text),
-      );
-    } on M3uFormatException {
-      throw const PlaylistLoadException(_notM3u);
-    }
+  /// Listas grandes são lidas fora da UI (não trava a tela).
+  Future<LoadedPlaylist> _parseMaybeAsync(List<int> bytes) =>
+      bytes.length > 512 * 1024
+      ? compute(_parse, bytes)
+      : Future.value(_parse(bytes));
+}
+
+LoadedPlaylist _parse(List<int> bytes) {
+  String text;
+  try {
+    text = utf8.decode(bytes);
+  } on FormatException {
+    text = latin1.decode(bytes);
+  }
+  try {
+    return LoadedPlaylist(
+      channels: parseM3u(text),
+      epgUrl: epgUrlFromM3u(text),
+    );
+  } on M3uFormatException {
+    throw const PlaylistLoadException(PlaylistLoader._notM3u);
   }
 }

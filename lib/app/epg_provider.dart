@@ -39,7 +39,13 @@ class EpgNotifier extends AsyncNotifier<EpgGuide?> {
     final storage = await ref.read(storageProvider.future);
     final cached = await storage.loadEpg();
     final usable = cached?.sourceUrl == url ? cached : null;
-    if (usable == null || usable.isStale(url, ref.read(clockProvider)())) {
+    // Lista de canais atualizada/trocada depois do guia: os links dos canais
+    // podem ter mudado, e o guia é ligado pelos links.
+    final listNewer =
+        usable != null && playlist!.updatedAt.isAfter(usable.fetchedAt);
+    if (usable == null ||
+        listNewer ||
+        usable.isStale(url, ref.read(clockProvider)())) {
       // Atualiza em segundo plano: a tela usa o cache enquanto isso.
       _schedule(url);
     }

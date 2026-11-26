@@ -77,15 +77,12 @@ class Storage {
     try {
       final f = _playlistFile(kind);
       if (await f.exists()) {
-        return SavedPlaylist.fromJson(
-          jsonDecode(await f.readAsString()) as Map<String, dynamic>,
-        );
+        return await _decodePlaylistMaybeAsync(await f.readAsString());
       }
       // Versão antiga tinha uma lista só (playlist.json) = canais.
       if (kind == PlaylistKind.channels && await _legacyPlaylist.exists()) {
-        final p = SavedPlaylist.fromJson(
-          jsonDecode(await _legacyPlaylist.readAsString())
-              as Map<String, dynamic>,
+        final p = await _decodePlaylistMaybeAsync(
+          await _legacyPlaylist.readAsString(),
         );
         await savePlaylist(p, kind);
         await _legacyPlaylist.delete();
@@ -100,7 +97,13 @@ class Storage {
   Future<void> savePlaylist(
     SavedPlaylist p, [
     PlaylistKind kind = PlaylistKind.channels,
-  ]) => _writeAtomic(_playlistFile(kind), jsonEncode(p.toJson()));
+  ]) async {
+    // Listas grandes (milhares de filmes): codifica fora da UI.
+    final text = p.channels.length > _bigList
+        ? await compute(_encodePlaylist, p)
+        : _encodePlaylist(p);
+    await _writeAtomic(_playlistFile(kind), text);
+  }
 
   /// Remove uma lista. Canais leva junto o guia e o último canal.
   Future<void> removePlaylist(PlaylistKind kind) async {
@@ -176,3 +179,17 @@ EpgGuide _decodeEpg(String text) =>
     EpgGuide.fromJson(jsonDecode(text) as Map<String, dynamic>);
 
 String _encodeEpg(EpgGuide g) => jsonEncode(g.toJson());
+
+/// Acima disso (itens ou caracteres), leitura/gravação vai para outro isolate.
+const _bigList = 3000;
+const _bigText = 512 * 1024;
+
+SavedPlaylist _decodePlaylist(String text) =>
+    SavedPlaylist.fromJson(jsonDecode(text) as Map<String, dynamic>);
+
+String _encodePlaylist(SavedPlaylist p) => jsonEncode(p.toJson());
+
+Future<SavedPlaylist> _decodePlaylistMaybeAsync(String text) async =>
+    text.length > _bigText
+    ? compute(_decodePlaylist, text)
+    : _decodePlaylist(text);

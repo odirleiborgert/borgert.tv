@@ -130,4 +130,15 @@ void main() {
       expect(await storage.loadPlaylist(PlaylistKind.vod), isNotNull);
     });
   });
+
+  test('lista grande: ida e volta', () async {
+    final big = SavedPlaylist(source: 'v', updatedAt: DateTime.utc(2026), channels: [
+      for (var i = 0; i < 20000; i++)
+        Channel(number: i + 1, name: 'Filme $i', url: 'http://v/$i.mp4', group: 'G'),
+    ]);
+    await storage.savePlaylist(big, PlaylistKind.vod);
+    final back = await storage.loadPlaylist(PlaylistKind.vod);
+    expect(back!.channels.length, 20000);
+    expect(back.channels[12345], big.channels[12345]);
+  });
 }
