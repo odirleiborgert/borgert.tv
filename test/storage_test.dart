@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:bbox/core/channel.dart';
+import 'package:bbox/core/epg/epg_guide.dart';
+import 'package:bbox/core/epg/programme.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -59,5 +61,16 @@ void main() {
       for (var i = 0; i < 20; i++) storage.saveLastChannelUrl('http://c$i'),
     ]);
     expect(await storage.loadLastChannelUrl(), 'http://c19');
+  });
+
+  test('guia: ida e volta, ausente e corrompido', () async {
+    expect(await storage.loadEpg(), isNull);
+    final g = EpgGuide(sourceUrl: 'http://g', fetchedAt: DateTime.utc(2026), byChannel: {
+      'u': [Programme(start: DateTime.utc(2026), stop: DateTime.utc(2026, 1, 1, 1), title: 'P')],
+    });
+    await storage.saveEpg(g);
+    expect((await storage.loadEpg())!.byChannel['u']!.single.title, 'P');
+    File('${dir.path}/epg.json').writeAsStringSync('{x');
+    expect(await storage.loadEpg(), isNull);
   });
 }

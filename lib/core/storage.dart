@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'channel.dart';
+import 'epg/epg_guide.dart';
 
 class SavedPlaylist {
   const SavedPlaylist({
@@ -38,6 +39,7 @@ class Storage {
 
   File get _playlist => File('${dir.path}/playlist.json');
   File get _lastChannel => File('${dir.path}/last_channel.txt');
+  File get _epg => File('${dir.path}/epg.json');
 
   Future<SavedPlaylist?> loadPlaylist() async {
     try {
@@ -64,8 +66,20 @@ class Storage {
 
   Future<void> saveLastChannelUrl(String url) => _writeAtomic(_lastChannel, url);
 
+  Future<EpgGuide?> loadEpg() async {
+    try {
+      if (!await _epg.exists()) return null;
+      final json = jsonDecode(await _epg.readAsString());
+      return EpgGuide.fromJson(json as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveEpg(EpgGuide g) => _writeAtomic(_epg, jsonEncode(g.toJson()));
+
   Future<void> clear() async {
-    for (final f in [_playlist, _lastChannel]) {
+    for (final f in [_playlist, _lastChannel, _epg]) {
       if (await f.exists()) await f.delete();
     }
   }
