@@ -11,6 +11,7 @@ enum PlayerAction {
   guide,
   seekBack,
   seekForward,
+  nextEpisode,
 }
 
 final _map = <LogicalKeyboardKey, PlayerAction>{
@@ -52,6 +53,8 @@ final _vodMap = <LogicalKeyboardKey, PlayerAction>{
   LogicalKeyboardKey.goBack: PlayerAction.back,
   LogicalKeyboardKey.browserBack: PlayerAction.back,
   LogicalKeyboardKey.keyM: PlayerAction.mute,
+  LogicalKeyboardKey.keyN: PlayerAction.nextEpisode,
+  LogicalKeyboardKey.mediaTrackNext: PlayerAction.nextEpisode,
 };
 
 /// Teclas no player de filmes e séries (setas andam no tempo, não trocam canal).

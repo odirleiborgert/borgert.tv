@@ -170,7 +170,8 @@ void main() {
     expect(find.byType(MovieDetailsScreen), findsNothing);
   });
 
-  WatchEntry entry(String key, Duration pos, {String? series, int at = 0}) => WatchEntry(
+  WatchEntry entry(String key, Duration pos, {String? series, int at = 0}) =>
+      WatchEntry(
         key: key,
         position: pos,
         duration: const Duration(minutes: 50),
@@ -179,9 +180,16 @@ void main() {
         seriesKey: series,
       );
 
-  testWidgets('filme com progresso: Continuar 05:12 e Assistir do início', (tester) async {
-    await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Matrix')),
-        history: WatchHistory.empty.record(entry('matrix|1999', const Duration(minutes: 5, seconds: 12))));
+  testWidgets('filme com progresso: Continuar 05:12 e Assistir do início', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      (c) => MovieDetailsScreen(movie: movie(c, 'Matrix')),
+      history: WatchHistory.empty.record(
+        entry('matrix|1999', const Duration(minutes: 5, seconds: 12)),
+      ),
+    );
     expect(find.text('Continuar 5:12'), findsOneWidget);
     await tester.tap(find.text('Continuar 5:12'));
     await tester.pumpAndSettle();
@@ -212,17 +220,26 @@ void main() {
     expect(storage.favorites.keys, isEmpty);
   });
 
-  testWidgets('série: episódio visto ✓, Continuar aponta para o próximo e encadeia', (tester) async {
-    await pump(tester, (c) => SeriesDetailsScreen(series: c.series.single),
-        history: WatchHistory.empty.record(entry('dark|S01E01', const Duration(minutes: 49), series: 'dark')));
-    expect(find.text('✓'), findsOneWidget);
-    expect(find.text('Continuar T1 · E02'), findsOneWidget);
-    await tester.tap(find.text('Continuar T1 · E02'));
-    await tester.pumpAndSettle();
-    final p = played.single;
-    expect(p.source.url, 'http://v/d12');
-    expect(p.seriesKey, 'dark');
-    final next = await p.next!();
-    expect(next!.source.url, 'http://v/d21', reason: 'vira de temporada');
-  });
+  testWidgets(
+    'série: episódio visto ✓, Continuar aponta para o próximo e encadeia',
+    (tester) async {
+      await pump(
+        tester,
+        (c) => SeriesDetailsScreen(series: c.series.single),
+        history: WatchHistory.empty.record(
+          entry('dark|S01E01', const Duration(minutes: 49), series: 'dark'),
+        ),
+      );
+      expect(find.text('✓'), findsOneWidget);
+      expect(find.text('Continuar T1 · E02'), findsOneWidget);
+      await tester.tap(find.text('Continuar T1 · E02'));
+      await tester.pumpAndSettle();
+      final p = played.single;
+      expect(p.source.url, 'http://v/d12');
+      expect(p.seriesKey, 'dark');
+      expect(p.nextLabel, 'Dark · T2 · E01');
+      final next = await p.next!();
+      expect(next!.source.url, 'http://v/d21', reason: 'vira de temporada');
+    },
+  );
 }

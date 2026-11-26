@@ -61,4 +61,8 @@ void main() {
     );
     expect(actionForVod(LogicalKeyboardKey.pageDown), isNull);
   });
+
+  test('modo filme: N vai para o próximo episódio', () {
+    expect(actionForVod(LogicalKeyboardKey.keyN), PlayerAction.nextEpisode);
+  });
 }

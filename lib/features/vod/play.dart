@@ -48,6 +48,7 @@ Playable episodePlayable(
     progressKey: ep.key,
     seriesKey: s.key,
     startAt: startAt,
+    nextLabel: next == null ? null : '${s.name} · ${episodeLabel(next)}',
     next: next == null
         ? null
         : () async => episodePlayable(

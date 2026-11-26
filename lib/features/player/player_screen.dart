@@ -166,7 +166,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         showSchedule(context, _channel).then((_) {
           if (mounted) _keysFocus.requestFocus();
         });
-      case PlayerAction.seekBack || PlayerAction.seekForward:
+      case PlayerAction.seekBack ||
+          PlayerAction.seekForward ||
+          PlayerAction.nextEpisode:
         break; // só no modo filme
       case PlayerAction.mute:
         setState(() => _muted = !_muted);

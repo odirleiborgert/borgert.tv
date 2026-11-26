@@ -7,7 +7,9 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app/brand.dart';
+import '../../app/watch_providers.dart';
 import '../../core/vod/vod_catalog.dart';
+import 'next_episode_overlay.dart';
 import 'player_key_scope.dart';
 import 'player_keys.dart';
 import 'tune_tracker.dart';
@@ -23,6 +25,7 @@ class Playable {
     this.seriesKey,
     this.startAt = Duration.zero,
     this.next,
+    this.nextLabel,
   });
   final String title;
   final String? subtitle;
@@ -37,6 +40,9 @@ class Playable {
 
   /// Próximo episódio (montado só quando for preciso).
   final Future<Playable?> Function()? next;
+
+  /// "T1 · E03" do próximo, para o aviso.
+  final String? nextLabel;
 }
 
 Future<void> openVodPlayer(BuildContext context, Playable item) => Navigator.of(
@@ -53,15 +59,31 @@ const _openTimeout = Duration(seconds: 20);
 const _hideAfter = Duration(seconds: 4);
 
 /// Player de filmes e episódios: barra de tempo, ±10 s, áudio e legendas.
-class VodPlayerScreen extends StatefulWidget {
-  const VodPlayerScreen({super.key, required this.item});
+class VodPlayerScreen extends ConsumerStatefulWidget {
+  const VodPlayerScreen({
+    super.key,
+    required this.item,
+    this.startFullscreen = false,
+  });
   final Playable item;
 
+  /// Ao passar para o próximo episódio já em tela cheia.
+  final bool startFullscreen;
+
   @override
-  State<VodPlayerScreen> createState() => _VodPlayerScreenState();
+  ConsumerState<VodPlayerScreen> createState() => _VodPlayerScreenState();
 }
 
-class _VodPlayerScreenState extends State<VodPlayerScreen> {
+const _saveEvery = Duration(seconds: 10);
+
+class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
+  late final WatchHistoryNotifier _history = ref.read(
+    watchHistoryProvider.notifier,
+  );
+  Timer? _saveTimer;
+  bool _ended = false;
+  bool _showNext = false;
+  bool _handingOver = false;
   late final Player _player = Player();
   late final VideoController _video = VideoController(_player);
   final _keys = FocusNode(debugLabel: 'vod-keys');
@@ -73,7 +95,7 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
   Tracks _tracks = const Tracks();
   bool _playing = false;
   bool _showControls = true;
-  bool _fullscreen = false;
+  late bool _fullscreen = widget.startFullscreen;
   bool _muted = false;
   Timer? _hideTimer;
   Timer? _openTimer;
@@ -109,7 +131,15 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
         s.playing.listen((p) {
           if (!mounted) return;
           setState(() => _playing = p);
-          if (!p) _show(stay: true);
+          if (!p) {
+            _show(stay: true);
+            _saveProgress();
+          }
+        }),
+      )
+      ..add(
+        s.completed.listen((done) {
+          if (done) _onEnded();
         }),
       )
       ..add(s.error.listen((_) => _tracker.onError()));
@@ -122,9 +152,58 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
       if (src.referrer != null) 'Referer': src.referrer!,
     };
     _player
-        .open(Media(src.url, httpHeaders: headers.isEmpty ? null : headers))
+        .open(
+          Media(
+            src.url,
+            httpHeaders: headers.isEmpty ? null : headers,
+            start: widget.item.startAt > Duration.zero
+                ? widget.item.startAt
+                : null,
+          ),
+        )
         .catchError((Object _) => _tracker.onError());
     _show();
+    _saveTimer = Timer.periodic(_saveEvery, (_) {
+      if (_playing) _saveProgress();
+    });
+  }
+
+  /// Grava onde parou (filmes e episódios com chave).
+  void _saveProgress({bool finished = false}) {
+    final key = widget.item.progressKey;
+    if (key == null || _duration <= Duration.zero) return;
+    _history.record(
+      key: key,
+      position: finished ? _duration : _position,
+      duration: _duration,
+      url: widget.item.source.url,
+      seriesKey: widget.item.seriesKey,
+    );
+  }
+
+  void _onEnded() {
+    if (_ended || !mounted) return;
+    _ended = true;
+    _saveProgress(finished: true);
+    if (widget.item.next != null) {
+      setState(() => _showNext = true);
+    } else {
+      _back(force: true);
+    }
+  }
+
+  /// Troca este player pelo do próximo episódio.
+  Future<void> _playNext() async {
+    final next = await widget.item.next?.call();
+    if (next == null || !mounted) return;
+    _saveProgress(finished: _ended);
+    _handingOver = true;
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            VodPlayerScreen(item: next, startFullscreen: _fullscreen),
+      ),
+    );
   }
 
   void _onTracker() {
@@ -160,10 +239,12 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
     if (mounted) setState(() => _fullscreen = value);
   }
 
-  Future<void> _back() async {
+  Future<void> _back({bool force = false}) async {
     if (_fullscreen) {
       await _setFullscreen(false);
-      return;
+      if (!force) return;
+      // Espera o quadro em que a tela deixa de bloquear o "voltar".
+      await WidgetsBinding.instance.endOfFrame;
     }
     if (mounted) Navigator.of(context).maybePop();
   }
@@ -188,6 +269,8 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
         _setFullscreen(!_fullscreen);
       case PlayerAction.back:
         _back();
+      case PlayerAction.nextEpisode:
+        if (widget.item.next != null) _playNext();
       case PlayerAction.mute:
         setState(() => _muted = !_muted);
         _player.setVolume(_muted ? 0 : 100);
@@ -224,7 +307,10 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
     for (final s in _subs) {
       s.cancel();
     }
-    if (_fullscreen) defaultExitNativeFullscreen();
+    _saveTimer?.cancel();
+    if (!_ended) _saveProgress();
+    _history.flush();
+    if (_fullscreen && !_handingOver) defaultExitNativeFullscreen();
     _player.dispose();
     _keys.dispose();
     super.dispose();
@@ -256,6 +342,16 @@ class _VodPlayerScreenState extends State<VodPlayerScreen> {
                   Video(controller: _video, controls: NoVideoControls),
                   if (status == TuneStatus.opening)
                     const Center(child: CircularProgressIndicator()),
+                  if (_showNext)
+                    Positioned(
+                      right: 32,
+                      bottom: 32,
+                      child: NextEpisodeOverlay(
+                        title: widget.item.nextLabel ?? widget.item.title,
+                        onPlay: _playNext,
+                        onCancel: () => _back(force: true),
+                      ),
+                    ),
                   if (status == TuneStatus.failed)
                     const Center(
                       child: Text(
