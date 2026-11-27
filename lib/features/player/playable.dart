@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../app/playback_providers.dart';
+import '../../core/playback_prefs.dart';
 import '../../app/brand.dart';
 import '../../app/watch_providers.dart';
 import '../../core/vod/vod_catalog.dart';
@@ -96,6 +98,10 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   bool _showControls = true;
   late bool _fullscreen = widget.startFullscreen;
   bool _muted = false;
+  PlaybackPrefs _prefs = PlaybackPrefs.defaults;
+
+  /// Velocidade deste vídeo (o próximo episódio volta a 1×).
+  double _speed = 1;
   Timer? _hideTimer;
   Timer? _openTimer;
 
@@ -157,14 +163,23 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       if (src.userAgent != null) 'User-Agent': src.userAgent!,
       if (src.referrer != null) 'Referer': src.referrer!,
     };
-    _player
-        .open(
-          Media(
-            src.url,
-            httpHeaders: headers.isEmpty ? null : headers,
-            start: widget.item.startAt > Duration.zero
-                ? widget.item.startAt
-                : null,
+    // Ajustes de reprodução antes de abrir (volume equilibrado).
+    ref
+        .read(playbackPrefsProvider.future)
+        .then((p) async {
+          if (mounted) setState(() => _prefs = p);
+          await applyMpvOptions(_player, mpvOptions(p, live: false));
+        })
+        .catchError((Object _) {})
+        .then(
+          (_) => _player.open(
+            Media(
+              src.url,
+              httpHeaders: headers.isEmpty ? null : headers,
+              start: widget.item.startAt > Duration.zero
+                  ? widget.item.startAt
+                  : null,
+            ),
           ),
         )
         .catchError((Object _) => _tracker.onError());
@@ -347,7 +362,14 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Video(controller: _video, controls: NoVideoControls),
+                  Video(
+                    controller: _video,
+                    controls: NoVideoControls,
+                    fit: videoFit(_prefs),
+                    subtitleViewConfiguration: SubtitleViewConfiguration(
+                      style: subtitleStyle(_prefs),
+                    ),
+                  ),
                   if (status == TuneStatus.opening)
                     const Center(child: CircularProgressIndicator()),
                   if (_showNext)
@@ -461,6 +483,11 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
                             },
                             audioTracks: _audioOptions,
                             subtitleTracks: _subtitleOptions,
+                            speed: _speed,
+                            onSpeed: (v) {
+                              setState(() => _speed = v);
+                              _player.setRate(v);
+                            },
                             onAudio: (id) => _player.setAudioTrack(
                               _tracks.audio.firstWhere((t) => t.id == id),
                             ),

@@ -50,4 +50,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(sub, 'no');
   });
+
+  testWidgets('Velocidade escolhe e chama onSpeed', (tester) async {
+    double? speed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VodControls(
+            position: Duration.zero,
+            duration: const Duration(minutes: 10),
+            onSeek: (_) {},
+            speed: 1,
+            onSpeed: (s) => speed = s,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Velocidade 1×'), findsOneWidget);
+    await tester.tap(find.text('Velocidade 1×'));
+    await tester.pumpAndSettle();
+    for (final t in ['0,75×', '1×', '1,25×', '1,5×', '2×']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    await tester.tap(find.text('1,5×'));
+    await tester.pumpAndSettle();
+    expect(speed, 1.5);
+  });
 }

@@ -18,6 +18,16 @@ String formatDuration(Duration d) {
 }
 
 /// Barra de tempo + botões de áudio e legendas do player de filmes.
+const kSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+
+/// "1,25×", "2×".
+String speedLabel(double v) {
+  final t = v == v.roundToDouble()
+      ? v.toStringAsFixed(0)
+      : v.toString().replaceAll('.', ',');
+  return '$t×';
+}
+
 class VodControls extends StatelessWidget {
   const VodControls({
     super.key,
@@ -28,7 +38,13 @@ class VodControls extends StatelessWidget {
     this.subtitleTracks = const [],
     this.onAudio,
     this.onSubtitle,
+    this.speed = 1,
+    this.onSpeed,
   });
+
+  /// Velocidade atual e troca (sem [onSpeed], o botão não aparece).
+  final double speed;
+  final ValueChanged<double>? onSpeed;
 
   final Duration position;
   final Duration duration;
@@ -101,6 +117,14 @@ class VodControls extends StatelessWidget {
                       _pick(context, 'Áudio', audioTracks, onAudio),
                   icon: const Icon(Icons.audiotrack),
                   label: const Text('Áudio'),
+                ),
+              if (onSpeed != null)
+                TextButton.icon(
+                  onPressed: () => _pick(context, 'Velocidade', [
+                    for (final v in kSpeeds) TrackOption('$v', speedLabel(v)),
+                  ], (id) => onSpeed!(double.parse(id))),
+                  icon: const Icon(Icons.speed),
+                  label: Text('Velocidade ${speedLabel(speed)}'),
                 ),
               if (subtitleTracks.length > 1)
                 TextButton.icon(

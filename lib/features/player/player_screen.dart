@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../app/playback_providers.dart';
+import '../../core/playback_prefs.dart';
 import '../../app/parental_providers.dart';
 import '../../app/brand.dart';
 import '../../app/providers.dart';
@@ -70,6 +72,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   bool _muted = false;
   final _tracker = TuneTracker();
   late final Future<Storage> _storage;
+  Future<void> _prefsReady = Future.value();
+  PlaybackPrefs _prefs = PlaybackPrefs.defaults;
   Timer? _bannerTimer;
   Timer? _openTimer;
 
@@ -98,6 +102,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       }),
     );
     _subs.add(_player.stream.error.listen((_) => _tracker.onError()));
+    // Ajustes de reprodução (latência, volume) antes do primeiro canal.
+    _prefsReady = ref
+        .read(playbackPrefsProvider.future)
+        .then((p) async {
+          if (mounted) setState(() => _prefs = p);
+          await applyMpvOptions(_player, mpvOptions(p, live: true));
+        })
+        .catchError((Object _) {});
     _tune(_index);
   }
 
@@ -129,6 +141,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         .read(recentChannelsProvider.notifier)
         .touch(c)
         .catchError((Object _) {});
+    await _prefsReady;
+    if (!mounted || _channel != c) return;
     try {
       await _player.open(
         Media(c.url, httpHeaders: headers.isEmpty ? null : headers),
@@ -285,7 +299,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Video(controller: _video, controls: NoVideoControls),
+                Video(
+                  controller: _video,
+                  controls: NoVideoControls,
+                  fit: videoFit(_prefs),
+                  subtitleViewConfiguration: SubtitleViewConfiguration(
+                    style: subtitleStyle(_prefs),
+                  ),
+                ),
                 if (!_opened && _error == null)
                   const Center(child: CircularProgressIndicator()),
                 if (_error != null) _ErrorBox(message: _error!),

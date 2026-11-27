@@ -1,6 +1,7 @@
 import 'package:bbox/app/epg_provider.dart';
 import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
+import 'package:bbox/core/playback_prefs.dart';
 import 'package:bbox/core/profiles.dart';
 import 'package:bbox/core/vod/watch_history.dart';
 import 'package:flutter/services.dart';
@@ -203,7 +204,8 @@ void main() {
       await pumpLists(tester);
       Focus.of(tester.element(find.text('Minhas listas').first)).requestFocus();
       await tester.pumpAndSettle();
-      for (var i = 0; i < 5; i++) {
+      // 7 seções: 6 ↓ chegam em Sobre.
+      for (var i = 0; i < 6; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
       }
@@ -385,6 +387,72 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Reprodução', () {
+    setUp(() {
+      now = DateTime(2026, 11, 26, 12);
+      profiles = MemoryProfileStore();
+    });
+
+    testWidgets('menu tem Reprodução depois do Guia', (tester) async {
+      await pumpLists(tester);
+      final guia = tester.getTopLeft(find.text('Guia de programação')).dy;
+      final rep = tester.getTopLeft(find.text('Reprodução').first).dy;
+      final perfis = tester.getTopLeft(find.text('Perfis').first).dy;
+      expect(guia, lessThan(rep));
+      expect(rep, lessThan(perfis));
+    });
+
+    testWidgets('Reprodução mostra os ajustes e escolher grava', (
+      tester,
+    ) async {
+      final storage = await pumpLists(tester);
+      await openSection(tester, 'Reprodução');
+      for (final t in [
+        'Ao vivo com baixa latência',
+        'Imagem',
+        'Legendas',
+        'Volume equilibrado',
+        'Equilibrado',
+        'Agressivo',
+        'Original',
+        'Preencher a tela',
+        'Muito grande',
+        'Amarela',
+        'Faixa escura',
+      ]) {
+        expect(find.text(t), findsWidgets, reason: t);
+      }
+      Future<void> pick(String t) async {
+        await tester.ensureVisible(find.text(t).last);
+        await tester.tap(find.text(t).last);
+        await tester.pumpAndSettle();
+      }
+
+      await pick('Agressivo');
+      await pick('Preencher a tela');
+      await pick('Amarela');
+      await pick('Faixa escura');
+      await pick('Ligado');
+      expect(storage.playback.latency, LiveLatency.aggressive);
+      expect(storage.playback.fill, isTrue);
+      expect(storage.playback.subColor, SubColor.yellow);
+      expect(storage.playback.subBackground, SubBackground.box);
+      expect(storage.playback.normalizeAudio, isTrue);
+    });
+
+    testWidgets('exemplo de legenda acompanha o tamanho', (tester) async {
+      await pumpLists(tester);
+      await openSection(tester, 'Reprodução');
+      const sample = 'Assim fica a legenda.';
+      double size() => tester.widget<Text>(find.text(sample)).style!.fontSize!;
+      expect(size(), 32);
+      await tester.ensureVisible(find.text('Muito grande'));
+      await tester.tap(find.text('Muito grande'));
+      await tester.pumpAndSettle();
+      expect(size(), 54);
     });
   });
 }

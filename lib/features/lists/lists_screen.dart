@@ -13,7 +13,9 @@ import '../../app/providers.dart';
 import '../../app/watch_providers.dart';
 import '../../core/playlist_loader.dart';
 import '../../core/storage.dart';
+import '../../app/playback_providers.dart';
 import '../../app/profile_providers.dart';
+import '../../core/playback_prefs.dart';
 import '../../widgets/back_on_esc.dart';
 import '../../widgets/focusable_tile.dart';
 import '../epg/epg_settings_dialog.dart';
@@ -27,6 +29,7 @@ import '../profiles/profiles_manage_screen.dart';
 enum SettingsSection {
   lists('Minhas listas', Icons.playlist_play),
   guide('Guia de programação', Icons.event_note),
+  playback('Reprodução', Icons.tune),
   profiles('Perfis', Icons.people_outline),
   parental('Controle parental', Icons.lock_outline),
   history('Histórico', Icons.history),
@@ -269,6 +272,7 @@ class _SectionBody extends ConsumerWidget {
               style: TextStyle(color: Brand.textSecondary),
             )
           : const EpgSettingsPanel(arrowShortcuts: false),
+    SettingsSection.playback => const _PlaybackSection(),
     SettingsSection.profiles => const _ProfilesSection(),
     SettingsSection.parental => const ParentalCard(),
     SettingsSection.history => const _HistorySection(),
@@ -287,6 +291,167 @@ class _SectionBody extends ConsumerWidget {
       ],
     ),
   };
+}
+
+/// Latência, imagem, legendas e volume (valem na próxima abertura do player).
+class _PlaybackSection extends ConsumerWidget {
+  const _PlaybackSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(playbackPrefsProvider).value ?? PlaybackPrefs.defaults;
+    void set(PlaybackPrefs Function(PlaybackPrefs) edit) =>
+        ref.read(playbackPrefsProvider.notifier).change(edit);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Valem na próxima vez que o vídeo abrir.',
+          style: TextStyle(color: Brand.textSecondary),
+        ),
+        _Choices(
+          title: 'Ao vivo com baixa latência',
+          hint: 'Menos atraso na transmissão; o Agressivo pode travar mais.',
+          options: const {
+            LiveLatency.off: 'Desligado',
+            LiveLatency.balanced: 'Equilibrado',
+            LiveLatency.aggressive: 'Agressivo',
+          },
+          value: p.latency,
+          onPick: (v) => set((x) => x.copyWith(latency: v)),
+        ),
+        _Choices(
+          title: 'Imagem',
+          options: const {false: 'Original', true: 'Preencher a tela'},
+          value: p.fill,
+          onPick: (v) => set((x) => x.copyWith(fill: v)),
+        ),
+        _Choices(
+          title: 'Legendas',
+          label: 'Tamanho',
+          options: const {
+            SubSize.small: 'Pequena',
+            SubSize.medium: 'Média',
+            SubSize.large: 'Grande',
+            SubSize.xlarge: 'Muito grande',
+          },
+          value: p.subSize,
+          onPick: (v) => set((x) => x.copyWith(subSize: v)),
+        ),
+        _Choices(
+          label: 'Cor',
+          options: const {SubColor.white: 'Branca', SubColor.yellow: 'Amarela'},
+          value: p.subColor,
+          onPick: (v) => set((x) => x.copyWith(subColor: v)),
+        ),
+        _Choices(
+          label: 'Fundo',
+          options: const {
+            SubBackground.none: 'Sem fundo',
+            SubBackground.outline: 'Contorno',
+            SubBackground.box: 'Faixa escura',
+          },
+          value: p.subBackground,
+          onPick: (v) => set((x) => x.copyWith(subBackground: v)),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF1D3557), Color(0xFF457B9D), Color(0xFF2A9D8F)],
+            ),
+          ),
+          child: Text(
+            'Assim fica a legenda.',
+            textAlign: TextAlign.center,
+            style: subtitleStyle(p),
+          ),
+        ),
+        _Choices(
+          title: 'Volume equilibrado',
+          hint: 'Iguala o volume entre canais, comerciais e cenas.',
+          options: const {false: 'Desligado', true: 'Ligado'},
+          value: p.normalizeAudio,
+          onPick: (v) => set((x) => x.copyWith(normalizeAudio: v)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Uma linha de ajuste: título (opcional) e as opções em botões.
+class _Choices<T> extends StatelessWidget {
+  const _Choices({
+    this.title,
+    this.label,
+    this.hint,
+    required this.options,
+    required this.value,
+    required this.onPick,
+  });
+  final String? title;
+  final String? label;
+  final String? hint;
+  final Map<T, String> options;
+  final T value;
+  final ValueChanged<T> onPick;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: title != null ? 20 : 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (title != null)
+          Text(
+            title!,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+        if (hint != null)
+          Text(
+            hint!,
+            style: const TextStyle(color: Brand.textSecondary, fontSize: 12),
+          ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            if (label != null)
+              SizedBox(
+                width: 80,
+                child: Text(
+                  label!,
+                  style: const TextStyle(color: Brand.textSecondary),
+                ),
+              ),
+            Flexible(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final MapEntry(key: k, value: text) in options.entries)
+                    FocusableTile(
+                      selected: k == value,
+                      onSelect: () => onPick(k),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        child: Text(text),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 /// Versão mostrada em Sobre (igual ao pubspec.yaml).

@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../app/playback_providers.dart';
+import '../../core/playback_prefs.dart';
 import '../../app/brand.dart';
 import '../../app/epg_provider.dart';
 import '../../core/channel.dart';
@@ -264,6 +266,7 @@ class _MpvPreview extends ConsumerStatefulWidget {
 class _MpvPreviewState extends ConsumerState<_MpvPreview> {
   late final ActivePreview _active = ref.read(activePreviewProvider);
   bool _released = false;
+  PlaybackPrefs _prefs = PlaybackPrefs.defaults;
   late final Player _player = Player();
   late final VideoController _video = VideoController(_player);
   final List<StreamSubscription<Object?>> _subs = [];
@@ -300,8 +303,19 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
       if (c.userAgent != null) 'User-Agent': c.userAgent!,
       if (c.referrer != null) 'Referer': c.referrer!,
     };
-    _player
-        .open(Media(c.url, httpHeaders: headers.isEmpty ? null : headers))
+    ref
+        .read(playbackPrefsProvider.future)
+        .then((p) async {
+          if (mounted) setState(() => _prefs = p);
+          await applyMpvOptions(_player, mpvOptions(p, live: true));
+        })
+        .catchError((Object _) {})
+        .then((_) {
+          if (_released) return null;
+          return _player.open(
+            Media(c.url, httpHeaders: headers.isEmpty ? null : headers),
+          );
+        })
         .catchError((Object _) => _fail());
   }
 
@@ -317,6 +331,9 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Video(controller: _video, controls: NoVideoControls);
+  Widget build(BuildContext context) => Video(
+    controller: _video,
+    controls: NoVideoControls,
+    fit: videoFit(_prefs),
+  );
 }
