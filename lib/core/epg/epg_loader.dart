@@ -10,6 +10,8 @@ import 'epg_matcher.dart';
 import 'programme.dart';
 import 'xmltv_parser.dart';
 
+import 'package:xml/xml_events.dart';
+
 class EpgLoadException implements Exception {
   const EpgLoadException(this.message);
   final String message;
@@ -21,9 +23,16 @@ const _downloadFailed = 'Não consegui baixar o guia';
 const _notXmltv = 'Isso não parece um guia XMLTV';
 
 /// Baixa um XMLTV (.xml ou .xml.gz) e liga a programação aos canais.
+/// O guia vai para um arquivo e é lido aos poucos: guias de centenas de MB
+/// não podem ficar inteiros na memória (TV Box com 1–2 GB de RAM).
 class EpgLoader {
-  EpgLoader(this._client);
+  EpgLoader(this._client, {Future<Directory> Function()? tempDir})
+    : _tempDir = tempDir ?? (() async => Directory.systemTemp);
   final http.Client _client;
+  final Future<Directory> Function() _tempDir;
+
+  /// Sem receber nada por esse tempo, desiste do download.
+  static const idleTimeout = Duration(seconds: 60);
 
   Future<EpgGuide> load(
     String url,
@@ -34,30 +43,47 @@ class EpgLoader {
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
       throw const EpgLoadException(_downloadFailed);
     }
-    final http.Response res;
+    final dir = await _tempDir();
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}'
+      'epg_${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
     try {
-      res = await _client.get(uri).timeout(const Duration(seconds: 90));
-    } catch (_) {
-      throw const EpgLoadException(_downloadFailed);
-    }
-    if (res.statusCode != 200) throw const EpgLoadException(_downloadFailed);
+      try {
+        final res = await _client
+            .send(http.Request('GET', uri))
+            .timeout(idleTimeout);
+        if (res.statusCode != 200) {
+          throw const EpgLoadException(_downloadFailed);
+        }
+        await res.stream.timeout(idleTimeout).pipe(file.openWrite());
+      } on EpgLoadException {
+        rethrow;
+      } catch (_) {
+        throw const EpgLoadException(_downloadFailed);
+      }
 
-    final byChannel = await compute(
-      _parseAndMatch,
-      _Job(res.bodyBytes, channels, now),
-    );
-    if (byChannel == null) throw const EpgLoadException(_notXmltv);
-    return EpgGuide(
-      sourceUrl: url.trim(),
-      fetchedAt: now,
-      byChannel: byChannel,
-    );
+      final byChannel = await compute(
+        _parseAndMatch,
+        _Job(file.path, channels, now),
+      );
+      if (byChannel == null) throw const EpgLoadException(_notXmltv);
+      return EpgGuide(
+        sourceUrl: url.trim(),
+        fetchedAt: now,
+        byChannel: byChannel,
+      );
+    } finally {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+    }
   }
 }
 
 class _Job {
-  const _Job(this.bytes, this.channels, this.now);
-  final Uint8List bytes;
+  const _Job(this.path, this.channels, this.now);
+  final String path;
   final List<Channel> channels;
   final DateTime now;
 }
@@ -67,30 +93,58 @@ final _declaredLatin1 = RegExp(
   caseSensitive: false,
 );
 
-/// UTF-8, ou Latin-1 se o XML declarar ou se o UTF-8 for inválido.
-String _decode(List<int> bytes) {
-  final head = latin1.decode(bytes.take(200).toList());
-  if (_declaredLatin1.hasMatch(head)) return latin1.decode(bytes);
-  try {
-    return utf8.decode(bytes);
-  } on FormatException {
-    return latin1.decode(bytes);
+/// Bytes do guia, já descompactados se vier em .gz.
+Future<Stream<List<int>>> _bytes(File f) async {
+  final raf = await f.open();
+  final magic = await raf.read(2);
+  await raf.close();
+  final gz = magic.length == 2 && magic[0] == 0x1f && magic[1] == 0x8b;
+  final raw = f.openRead();
+  return gz ? raw.transform(gzip.decoder) : raw;
+}
+
+/// Primeiros [n] bytes (para descobrir a codificação).
+Future<List<int>> _head(Stream<List<int>> s, int n) async {
+  final out = <int>[];
+  await for (final chunk in s) {
+    out.addAll(chunk);
+    if (out.length >= n) break;
   }
+  return out;
+}
+
+/// UTF-8, ou Latin-1 se o XML declarar ou se o começo não for UTF-8 válido.
+Converter<List<int>, String> _decoderFor(List<int> head) {
+  final decl = latin1.decode(head.take(200).toList());
+  if (_declaredLatin1.hasMatch(decl)) return latin1.decoder;
+  // O pedaço pode cortar um caractere de vários bytes no fim.
+  for (var cut = 0; cut <= 3 && cut <= head.length; cut++) {
+    try {
+      utf8.decode(head.sublist(0, head.length - cut));
+      return const Utf8Decoder(allowMalformed: true);
+    } on FormatException {
+      continue;
+    }
+  }
+  return latin1.decoder;
 }
 
 /// Roda fora da UI. null = não é um XMLTV válido.
-Map<String, List<Programme>>? _parseAndMatch(_Job job) {
+Future<Map<String, List<Programme>>?> _parseAndMatch(_Job job) async {
   try {
-    var bytes = job.bytes as List<int>;
-    if (bytes.length > 1 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
-      bytes = gzip.decode(bytes);
-    }
-    final text = _decode(bytes);
-    final data = parseXmltv(
-      text,
+    final f = File(job.path);
+    final head = await _head(await _bytes(f), 64 * 1024);
+    final decoder = _decoderFor(head);
+    final reader = XmltvReader(
       from: job.now.subtract(const Duration(hours: 2)),
       to: job.now.add(const Duration(hours: 48)),
+      select: (names) => wantedIds(job.channels, names),
     );
+    final text = (await _bytes(f)).transform(decoder);
+    await for (final events in text.toXmlEvents()) {
+      events.forEach(reader.add);
+    }
+    final data = reader.finish();
     if (data.channelNames.isEmpty && data.programmes.isEmpty) return null;
     final matches = matchChannels(job.channels, data);
     return {

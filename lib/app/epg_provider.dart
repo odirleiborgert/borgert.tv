@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 import '../core/epg/epg_guide.dart';
 import '../core/epg/epg_loader.dart';
@@ -9,7 +10,7 @@ import 'providers.dart';
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 final epgLoaderProvider = Provider<EpgLoader>(
-  (ref) => EpgLoader(http.Client()),
+  (ref) => EpgLoader(http.Client(), tempDir: getTemporaryDirectory),
 );
 
 final epgProvider = AsyncNotifierProvider<EpgNotifier, EpgGuide?>(

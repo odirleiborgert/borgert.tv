@@ -72,3 +72,27 @@ Map<String, String> matchChannels(List<Channel> channels, XmltvData data) {
   }
   return result;
 }
+
+/// Filtro dos programas que interessam: ids do guia que casam com algum
+/// canal da lista (pelo nome do guia ou pelo tvg-id, com ou sem "@…").
+bool Function(String id) wantedIds(
+  List<Channel> channels,
+  Map<String, List<String>> names,
+) {
+  final byName = matchChannels(
+    channels,
+    XmltvData(channelNames: names, programmes: const {}),
+  ).values.toSet();
+  final tvg = <String>{};
+  final tvgBase = <String>{};
+  for (final c in channels) {
+    final t = c.tvgId;
+    if (t == null) continue;
+    tvg.add(t);
+    tvgBase.add(t.split('@').first.toLowerCase());
+  }
+  return (id) =>
+      byName.contains(id) ||
+      tvg.contains(id) ||
+      tvgBase.contains(id.split('@').first.toLowerCase());
+}

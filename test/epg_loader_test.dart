@@ -93,4 +93,45 @@ void main() {
     final g = await loader(200, bytes).load('http://g', channels, now);
     expect(g.nowFor('u-band', now)!.description!.length, 300);
   });
+
+  test('guia chega em pedaços pequenos (gz cortado no meio)', () async {
+    final gz = gzip.encode(utf8.encode(guideXml.replaceAll('Jornal', 'Manhã')));
+    final l = EpgLoader(
+      MockClient.streaming((req, _) async {
+        final chunks = [
+          for (var i = 0; i < gz.length; i += 7)
+            gz.sublist(i, i + 7 > gz.length ? gz.length : i + 7),
+        ];
+        return http.StreamedResponse(Stream.fromIterable(chunks), 200);
+      }),
+    );
+    final g = await l.load('http://g', channels, now);
+    expect(g.nowFor('u-band', now)!.title, 'Manhã');
+  });
+
+  test('download que para no meio vira erro de download', () async {
+    final l = EpgLoader(
+      MockClient.streaming(
+        (req, _) async => http.StreamedResponse(
+          Stream<List<int>>.error(const SocketException('caiu')),
+          200,
+        ),
+      ),
+    );
+    expect(
+      l.load('http://g', channels, now),
+      msg('Não consegui baixar o guia'),
+    );
+  });
+
+  test('não deixa arquivo temporário para trás', () async {
+    final dir = await Directory.systemTemp.createTemp('epgtest');
+    addTearDown(() => dir.delete(recursive: true));
+    final l = EpgLoader(
+      MockClient((_) async => http.Response(guideXml, 200)),
+      tempDir: () async => dir,
+    );
+    await l.load('http://g', channels, now);
+    expect(dir.listSync(), isEmpty);
+  });
 }

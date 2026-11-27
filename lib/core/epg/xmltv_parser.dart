@@ -49,66 +49,93 @@ XmltvData parseXmltv(
   required DateTime from,
   required DateTime to,
 }) {
-  final names = <String, List<String>>{};
-  final progs = <String, List<Programme>>{};
+  final r = XmltvReader(from: from, to: to);
+  parseEvents(xml).forEach(r.add);
+  return r.finish();
+}
 
-  String? channelId; // dentro de <channel>
-  String? progChannel; // dentro de <programme>
-  DateTime? start, stop;
-  String? title, desc;
-  String? field; // 'display-name' | 'title' | 'desc'
-  final text = StringBuffer();
+/// Leitura evento a evento (o guia pode ter centenas de MB: nunca fica todo
+/// na memória). [select] é chamado uma vez, ao chegar o primeiro programa,
+/// com os canais lidos até ali; devolve o filtro dos programas a guardar
+/// (null = todos).
+class XmltvReader {
+  XmltvReader({required this.from, required this.to, this.select});
+  final DateTime from, to;
+  final bool Function(String id) Function(Map<String, List<String>> names)?
+  select;
 
-  String? attr(XmlStartElementEvent e, String name) {
+  final _names = <String, List<String>>{};
+  final _progs = <String, List<Programme>>{};
+  bool Function(String id)? _keep;
+  bool _selected = false;
+
+  String? _channelId; // dentro de <channel>
+  String? _progChannel; // dentro de <programme>
+  DateTime? _start, _stop;
+  String? _title, _desc;
+  String? _field; // 'display-name' | 'title' | 'desc'
+  final _text = StringBuffer();
+
+  static String? _attr(XmlStartElementEvent e, String name) {
     for (final a in e.attributes) {
       if (a.name == name) return a.value;
     }
     return null;
   }
 
-  for (final ev in parseEvents(xml)) {
+  void add(XmlEvent ev) {
     if (ev is XmlStartElementEvent) {
       switch (ev.name) {
         case 'channel':
-          channelId = attr(ev, 'id');
+          _channelId = _attr(ev, 'id');
         case 'programme':
-          progChannel = attr(ev, 'channel');
-          final s = attr(ev, 'start'), e = attr(ev, 'stop');
-          try {
-            start = s == null ? null : parseXmltvTime(s);
-            stop = e == null ? null : parseXmltvTime(e);
-          } catch (_) {
-            start = stop = null;
+          if (!_selected) {
+            _selected = true;
+            _keep = select?.call(_names);
           }
-          title = desc = null;
+          final c = _attr(ev, 'channel');
+          final keep = _keep;
+          // Canal fora da lista: nem lê o programa.
+          _progChannel = c != null && (keep == null || keep(c)) ? c : null;
+          if (_progChannel == null) return;
+          final s = _attr(ev, 'start'), e = _attr(ev, 'stop');
+          try {
+            _start = s == null ? null : parseXmltvTime(s);
+            _stop = e == null ? null : parseXmltvTime(e);
+          } catch (_) {
+            _start = _stop = null;
+          }
+          _title = _desc = null;
         case 'display-name' || 'title' || 'desc':
-          if (!ev.isSelfClosing && (channelId != null || progChannel != null)) {
-            field = ev.name;
-            text.clear();
+          if (!ev.isSelfClosing &&
+              (_channelId != null || _progChannel != null)) {
+            _field = ev.name;
+            _text.clear();
           }
       }
-    } else if (field != null && ev is XmlTextEvent) {
-      text.write(ev.value);
-    } else if (field != null && ev is XmlCDATAEvent) {
-      text.write(ev.value);
+    } else if (_field != null && ev is XmlTextEvent) {
+      _text.write(ev.value);
+    } else if (_field != null && ev is XmlCDATAEvent) {
+      _text.write(ev.value);
     } else if (ev is XmlEndElementEvent) {
-      if (ev.name == field) {
-        final v = text.toString().trim();
+      if (ev.name == _field) {
+        final v = _text.toString().trim();
+        _text.clear();
         if (v.isNotEmpty) {
-          if (field == 'display-name' && channelId != null) {
-            (names[channelId] ??= []).add(v);
-          } else if (field == 'title') {
-            title ??= v;
-          } else if (field == 'desc') {
+          if (_field == 'display-name' && _channelId != null) {
+            (_names[_channelId!] ??= []).add(v);
+          } else if (_field == 'title') {
+            _title ??= v;
+          } else if (_field == 'desc') {
             // Limita o tamanho: o cache precisa caber bem em TV Box fraca.
-            desc ??= v.length > 300 ? v.substring(0, 300) : v;
+            _desc ??= v.length > 300 ? v.substring(0, 300) : v;
           }
         }
-        field = null;
+        _field = null;
       } else if (ev.name == 'channel') {
-        channelId = null;
+        _channelId = null;
       } else if (ev.name == 'programme') {
-        final s = start, e = stop, t = title, c = progChannel;
+        final s = _start, e = _stop, t = _title, c = _progChannel;
         if (c != null &&
             s != null &&
             e != null &&
@@ -116,17 +143,19 @@ XmltvData parseXmltv(
             !_placeholderTitles.contains(t.toLowerCase()) &&
             e.isAfter(from) &&
             s.isBefore(to)) {
-          (progs[c] ??= []).add(
-            Programme(start: s, stop: e, title: t, description: desc),
+          (_progs[c] ??= []).add(
+            Programme(start: s, stop: e, title: t, description: _desc),
           );
         }
-        progChannel = null;
+        _progChannel = null;
       }
     }
   }
 
-  for (final list in progs.values) {
-    list.sort((a, b) => a.start.compareTo(b.start));
+  XmltvData finish() {
+    for (final list in _progs.values) {
+      list.sort((a, b) => a.start.compareTo(b.start));
+    }
+    return XmltvData(channelNames: _names, programmes: _progs);
   }
-  return XmltvData(channelNames: names, programmes: progs);
 }

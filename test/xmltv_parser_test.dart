@@ -1,3 +1,4 @@
+import 'package:xml/xml_events.dart';
 import 'package:bbox/core/epg/programme.dart';
 import 'package:bbox/core/epg/xmltv_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,4 +93,30 @@ void main() {
         '<title>No Data</title></programme></tv>';
     expect(parseXmltv(x, from: from, to: to).programmes['A'], isNull);
   });
+
+  test(
+    'leitor em fluxo: programas de canais fora do filtro nem são guardados',
+    () {
+      const xml = '''<tv>
+<channel id="A"><display-name>Canal A</display-name></channel>
+<channel id="B"><display-name>Canal B</display-name></channel>
+<programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="A"><title>Fica</title></programme>
+<programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="B"><title>Sai</title></programme>
+</tv>''';
+      Map<String, List<String>>? seen;
+      final r = XmltvReader(
+        from: from,
+        to: to,
+        select: (names) {
+          seen = Map.of(names);
+          return (id) => id == 'A';
+        },
+      );
+      parseEvents(xml).forEach(r.add);
+      final d = r.finish();
+      expect(seen!.keys, ['A', 'B'], reason: 'filtro vê todos os canais');
+      expect(d.programmes.keys, ['A']);
+      expect(d.programmes['A']!.single.title, 'Fica');
+    },
+  );
 }
