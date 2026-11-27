@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/channel.dart';
+import '../core/playlist_loader.dart';
 import '../core/storage.dart';
 import '../core/vod/tmdb.dart';
 import '../core/vod/vod_catalog.dart';
+import '../core/xtream.dart';
 import 'providers.dart';
 
 /// Chave do TMDB embutida no build (--dart-define-from-file=secrets.json).
@@ -27,8 +30,74 @@ final tmdbRepositoryProvider = FutureProvider<TmdbRepository>((ref) async {
 final vodCatalogProvider = FutureProvider<VodCatalog?>((ref) async {
   final playlist = await ref.watch(vodPlaylistProvider.future);
   if (playlist == null) return null;
-  return buildCatalogAsync(playlist.channels);
+  final episodes = await ref.watch(xtreamEpisodesProvider.future);
+  var items = playlist.channels;
+  if (playlist.xtream != null && episodes.isNotEmpty) {
+    // Só episódios de séries que ainda estão na lista.
+    final ids = {
+      for (final c in items)
+        if (c.url.startsWith(kXtreamSeriesScheme))
+          c.url.substring(kXtreamSeriesScheme.length),
+    };
+    items = [
+      ...items,
+      for (final e in episodes.entries)
+        if (ids.contains(e.key)) ...e.value,
+    ];
+  }
+  return buildCatalogAsync(items);
 });
+
+const _episodesFailed = 'Não consegui carregar os episódios';
+
+/// Episódios já baixados das séries Xtream (id da série → episódios).
+/// Arquivo compartilhado entre perfis.
+final xtreamEpisodesProvider =
+    AsyncNotifierProvider<XtreamEpisodesNotifier, Map<String, List<Channel>>>(
+      XtreamEpisodesNotifier.new,
+    );
+
+class XtreamEpisodesNotifier extends AsyncNotifier<Map<String, List<Channel>>> {
+  @override
+  Future<Map<String, List<Channel>>> build() async =>
+      (await ref.read(storageProvider.future)).loadXtreamEpisodes();
+
+  /// Baixa de novo os episódios da série e guarda.
+  /// Lança [PlaylistLoadException] se não conseguir.
+  Future<void> refresh(VodSeries s) async {
+    final id = s.xtreamId;
+    if (id == null) return;
+    final login = (await ref.read(vodPlaylistProvider.future))?.xtream;
+    if (login == null) throw const PlaylistLoadException(_episodesFailed);
+    final List<Channel> episodes;
+    try {
+      episodes = await ref
+          .read(xtreamClientProvider)
+          .episodes(login, id, s.name);
+    } on PlaylistLoadException {
+      throw const PlaylistLoadException(_episodesFailed);
+    }
+    final next = {...(state.value ?? await future), id: episodes};
+    state = AsyncData(next);
+    await (await ref.read(storageProvider.future)).saveXtreamEpisodes(next);
+  }
+}
+
+/// Série com episódios: no Xtream busca (ou usa os guardados se falhar).
+/// Lança [PlaylistLoadException] se continuar sem nenhum episódio.
+Future<VodSeries> seriesWithEpisodes(ProviderContainer c, VodSeries s) async {
+  if (s.xtreamId == null) return s;
+  try {
+    await c.read(xtreamEpisodesProvider.notifier).refresh(s);
+  } on PlaylistLoadException {
+    // Sem rede: ficam os episódios guardados, se houver.
+  }
+  final fresh = (await c.read(vodCatalogProvider.future))?.seriesByKey(s.key);
+  if (fresh == null || fresh.seasons.isEmpty) {
+    throw const PlaylistLoadException(_episodesFailed);
+  }
+  return fresh;
+}
 
 final movieInfoProvider = FutureProvider.autoDispose.family<TmdbInfo?, String>((
   ref,

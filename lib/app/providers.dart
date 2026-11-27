@@ -7,7 +7,9 @@ import 'package:path_provider/path_provider.dart';
 import '../core/playlist_loader.dart';
 import '../core/profiles.dart';
 import '../core/storage.dart';
+import '../core/xtream.dart';
 import 'profile_providers.dart';
+import 'vod_providers.dart';
 
 /// Pasta principal do app (listas, guia, TMDB, perfis).
 final baseDirProvider = FutureProvider<Directory>(
@@ -23,6 +25,10 @@ final storageProvider = FutureProvider<Storage>((ref) async {
 
 final playlistLoaderProvider = Provider<PlaylistLoader>(
   (ref) => PlaylistLoader(http.Client()),
+);
+
+final xtreamClientProvider = Provider<XtreamClient>(
+  (ref) => XtreamClient(http.Client()),
 );
 
 /// Uma lista por tipo: canais ou filmes e séries.
@@ -53,14 +59,16 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
   Future<void> reload() async {
     final current = state.value ?? await future;
     if (current == null || current.isFile) return;
-    final loaded = await ref
-        .read(playlistLoaderProvider)
-        .fromUrl(current.source);
+    final login = current.xtream;
+    final loaded = login != null
+        ? await _loadXtream(kind, login)
+        : await ref.read(playlistLoaderProvider).fromUrl(current.source);
     final p = SavedPlaylist(
       source: current.source,
       channels: loaded.channels,
       updatedAt: DateTime.now(),
       epgUrl: current.epgUrl ?? loaded.epgUrl,
+      xtream: login,
     );
     await (await ref.read(storageProvider.future)).savePlaylist(p, kind);
     state = AsyncData(p);
@@ -71,6 +79,39 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
   Future<void> addFromUrl(String url, {String? epgUrl}) async {
     final loaded = await ref.read(playlistLoaderProvider).fromUrl(url);
     await _save(url.trim(), loaded, epgUrl);
+  }
+
+  /// Entra com um login Xtream: preenche esta lista e também a outra
+  /// (canais ↔ filmes e séries), se ela estiver vazia.
+  /// Lança [PlaylistLoadException] em caso de erro; o estado não muda.
+  Future<void> addXtream(XtreamLogin login, {String? epgUrl}) async {
+    final user = login.username.trim();
+    if (user.isEmpty || login.password.isEmpty) {
+      throw const PlaylistLoadException('Preencha o usuário e a senha');
+    }
+    final clean = XtreamLogin(
+      server: normalizeXtreamServer(login.server),
+      username: user,
+      password: login.password,
+    );
+    await _save(clean.server, await _loadXtream(kind, clean), epgUrl, clean);
+    final other = kind == PlaylistKind.channels
+        ? PlaylistKind.vod
+        : PlaylistKind.channels;
+    if (await ref.read(playlistsProvider(other).future) != null) return;
+    try {
+      final loaded = await _loadXtream(other, clean);
+      await ref
+          .read(playlistsProvider(other).notifier)
+          ._save(clean.server, loaded, null, clean);
+    } on PlaylistLoadException {
+      // A outra lista é um bônus: falhar nela não desfaz esta.
+    }
+  }
+
+  Future<LoadedPlaylist> _loadXtream(PlaylistKind k, XtreamLogin l) {
+    final client = ref.read(xtreamClientProvider);
+    return k == PlaylistKind.channels ? client.live(l) : client.vod(l);
   }
 
   Future<void> addFromFile(String path, {String? epgUrl}) async {
@@ -93,13 +134,15 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
   Future<void> remove() async {
     await (await ref.read(storageProvider.future)).removePlaylist(kind);
     state = const AsyncData(null);
+    if (kind == PlaylistKind.vod) ref.invalidate(xtreamEpisodesProvider);
   }
 
   Future<void> _save(
     String source,
     LoadedPlaylist loaded,
-    String? typedEpg,
-  ) async {
+    String? typedEpg, [
+    XtreamLogin? xtream,
+  ]) async {
     final typed = typedEpg?.trim();
     final p = SavedPlaylist(
       source: source,
@@ -110,6 +153,7 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
           : (typed != null && typed.isNotEmpty)
           ? typed
           : loaded.epgUrl,
+      xtream: xtream,
     );
     await (await ref.read(storageProvider.future)).savePlaylist(p, kind);
     state = AsyncData(p);
