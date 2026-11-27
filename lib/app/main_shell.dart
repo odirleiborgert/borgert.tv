@@ -141,32 +141,39 @@ class _MainShellState extends ConsumerState<MainShell> {
                       ),
                       child: Row(
                         children: [
-                          // Logotipo só onde sobra espaço para as abas.
-                          if (!scale.isPhone &&
-                              MediaQuery.sizeOf(context).width >= 900) ...[
-                            // Divide o espaço livre com as abas (1 : 3);
-                            // se apertar, o logotipo encolhe, não as abas.
-                            Flexible(child: BrandLogo(size: scale(22))),
-                            SizedBox(width: scale(20)),
-                          ],
-                          // No celular as abas rolam de lado se não couberem.
-                          Flexible(
-                            flex: 3,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  for (var i = 0; i < _tabs.length; i++)
-                                    _TabLabel(
-                                      text: _tabs[i],
-                                      active: i == _tab,
-                                      onSelect: () => _select(i),
-                                    ),
+                          // Logotipo e abas à esquerda; o que sobra empurra
+                          // os botões (busca, guia, perfil) para a direita.
+                          Expanded(
+                            child: Row(
+                              children: [
+                                // Logotipo só onde sobra espaço para as abas;
+                                // se apertar, ele encolhe (1 : 3), não as abas.
+                                if (!scale.isPhone &&
+                                    MediaQuery.sizeOf(context).width >=
+                                        900) ...[
+                                  Flexible(child: BrandLogo(size: scale(22))),
+                                  SizedBox(width: scale(20)),
                                 ],
-                              ),
+                                // No celular as abas rolam de lado.
+                                Flexible(
+                                  flex: 3,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [
+                                        for (var i = 0; i < _tabs.length; i++)
+                                          _TabLabel(
+                                            text: _tabs[i],
+                                            active: i == _tab,
+                                            onSelect: () => _select(i),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const Spacer(),
                           if (_tab == 0 &&
                               ref.watch(playlistProvider).value != null) ...[
                             FocusableTile(

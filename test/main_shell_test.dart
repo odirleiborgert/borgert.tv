@@ -174,6 +174,20 @@ void main() {
     await pressKey(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedText(), 'Minhas listas');
   });
+
+  testWidgets('botões da barra ficam colados à direita', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpHome(
+      tester,
+      MemoryStorage()
+        ..vod = pl()
+        ..playlist = pl(),
+    );
+    final guia = tester.getRect(find.text('Guia'));
+    expect(guia.right, greaterThan(1280 - 120), reason: 'Guia à direita');
+  });
 }
 
 /// Tooltip do item focado (ícones).
