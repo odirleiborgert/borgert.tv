@@ -491,4 +491,71 @@ void main() {
       expect(find.byType(LivePreview), findsNothing);
     });
   });
+
+  testWidgets('abrir o canal espera a prévia parar antes do player', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final order = <String>[];
+    final storage = MemoryStorage()
+      ..playlist = SavedPlaylist(
+        source: 's',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+      );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageProvider.overrideWith((ref) async => storage),
+          livePreviewVideoProvider.overrideWithValue(
+            (c, _) => _StopRecorder(order: order),
+          ),
+          playChannelsProvider.overrideWithValue((context, list, i) async {
+            order.add('player');
+          }),
+        ],
+        child: const BboxApp(home: LiveScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(order, ['prévia tocando']);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(order, ['prévia tocando', 'prévia parou', 'player']);
+  });
+}
+
+/// Vídeo falso que se registra como prévia ativa e demora para parar.
+class _StopRecorder extends ConsumerStatefulWidget {
+  const _StopRecorder({required this.order});
+  final List<String> order;
+  @override
+  ConsumerState<_StopRecorder> createState() => _StopRecorderState();
+}
+
+class _StopRecorderState extends ConsumerState<_StopRecorder> {
+  late final ActivePreview _active = ref.read(activePreviewProvider);
+
+  Future<void> _stop() async {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    widget.order.add('prévia parou');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.order.add('prévia tocando');
+    _active.register(_stop);
+  }
+
+  @override
+  void dispose() {
+    _active.unregister(_stop);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const Text('vídeo');
 }

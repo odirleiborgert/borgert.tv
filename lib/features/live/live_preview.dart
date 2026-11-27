@@ -28,6 +28,27 @@ final livePreviewVideoProvider =
           ),
     );
 
+/// Prévia que está tocando agora: quem abre o player espera ela parar
+/// (contas de IPTV costumam aceitar uma conexão só).
+class ActivePreview {
+  Future<void> Function()? _stop;
+
+  void register(Future<void> Function() stop) => _stop = stop;
+
+  void unregister(Future<void> Function() stop) {
+    if (identical(_stop, stop)) _stop = null;
+  }
+
+  /// Para e libera o vídeo da prévia (se houver) e espera terminar.
+  Future<void> stop() async {
+    final s = _stop;
+    _stop = null;
+    if (s != null) await s();
+  }
+}
+
+final activePreviewProvider = Provider<ActivePreview>((ref) => ActivePreview());
+
 /// "faltam 1h45" / "faltam 25 min".
 String remainingLabel(Duration d) {
   final min = (d.inSeconds / 60).ceil().clamp(1, 1 << 30);
@@ -37,8 +58,11 @@ String remainingLabel(Duration d) {
 
 /// Prévia do canal em foco: vídeo pequeno (depois de 1 s parado) e o guia.
 class LivePreview extends ConsumerStatefulWidget {
-  const LivePreview({super.key, required this.channel});
+  const LivePreview({super.key, required this.channel, this.paused = false});
   final Channel? channel;
+
+  /// Player abrindo: sem vídeo; ao voltar, espera 1 s de novo.
+  final bool paused;
 
   @override
   ConsumerState<LivePreview> createState() => _LivePreviewState();
@@ -57,15 +81,32 @@ class _LivePreviewState extends ConsumerState<LivePreview> {
     _restart();
   }
 
+  bool? _onTop;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    // Voltou de outra tela (player, busca): espera o foco parar de novo.
+    if (_onTop == false && onTop) _restart();
+    _onTop = onTop;
+  }
+
   @override
   void didUpdateWidget(LivePreview old) {
     super.didUpdateWidget(old);
-    if (old.channel?.url != widget.channel?.url) _restart();
+    if (old.channel?.url != widget.channel?.url ||
+        old.paused != widget.paused) {
+      _restart();
+    }
   }
 
   void _restart() {
     _wait?.cancel();
     _readyUrl = null;
+    // Falha pode ter sido passageira: tenta de novo ao voltar ao canal.
+    _failedUrl = null;
+    if (widget.paused) return;
     final url = widget.channel?.url;
     if (url == null) return;
     _wait = Timer(kPreviewDelay, () {
@@ -85,7 +126,8 @@ class _LivePreviewState extends ConsumerState<LivePreview> {
     if (c == null) return const SizedBox.shrink();
     // Player, busca ou diálogo por cima: a prévia para.
     final onTop = ModalRoute.isCurrentOf(context) ?? true;
-    final playing = onTop && _readyUrl == c.url && _failedUrl != c.url;
+    final playing =
+        onTop && !widget.paused && _readyUrl == c.url && _failedUrl != c.url;
 
     final guide = ref.watch(epgProvider).value;
     final now = ref.watch(clockProvider)();
@@ -210,25 +252,40 @@ class _LivePreviewState extends ConsumerState<LivePreview> {
 }
 
 /// Vídeo mpv do canal; avisa erro se falhar ou não mostrar imagem a tempo.
-class _MpvPreview extends StatefulWidget {
+class _MpvPreview extends ConsumerStatefulWidget {
   const _MpvPreview({super.key, required this.channel, required this.onError});
   final Channel channel;
   final VoidCallback onError;
 
   @override
-  State<_MpvPreview> createState() => _MpvPreviewState();
+  ConsumerState<_MpvPreview> createState() => _MpvPreviewState();
 }
 
-class _MpvPreviewState extends State<_MpvPreview> {
+class _MpvPreviewState extends ConsumerState<_MpvPreview> {
+  late final ActivePreview _active = ref.read(activePreviewProvider);
+  bool _released = false;
   late final Player _player = Player();
   late final VideoController _video = VideoController(_player);
   final List<StreamSubscription<Object?>> _subs = [];
   Timer? _timeout;
   bool _started = false;
 
+  /// Para o vídeo e libera o mpv (o player em tela cheia espera isto).
+  Future<void> _release() async {
+    if (_released) return;
+    _released = true;
+    _timeout?.cancel();
+    for (final s in _subs) {
+      s.cancel();
+    }
+    await _player.stop();
+    await _player.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _active.register(_release);
     _subs.add(
       _player.stream.width.listen((w) {
         if ((w ?? 0) > 0) _started = true;
@@ -254,11 +311,8 @@ class _MpvPreviewState extends State<_MpvPreview> {
 
   @override
   void dispose() {
-    _timeout?.cancel();
-    for (final s in _subs) {
-      s.cancel();
-    }
-    _player.dispose();
+    _active.unregister(_release);
+    _release();
     super.dispose();
   }
 

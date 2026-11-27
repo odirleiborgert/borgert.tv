@@ -18,9 +18,13 @@ const n1 = Channel(number: 2, name: 'Jornal', url: 'http://n1', group: 'N');
 /// Vídeo falso: mostra o nome; "falha" chama onError na hora.
 final videos = <String>[];
 
+/// "Instável" falha na primeira abertura e funciona depois.
+var instavelOk = false;
+
 Widget fakeVideo(Channel c, VoidCallback onError) {
   videos.add(c.name);
-  if (c.name == 'Falha') {
+  if (c.name == 'Falha' || (c.name == 'Instável' && !instavelOk)) {
+    instavelOk = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => onError());
   }
   return Text('vídeo ${c.name}');
@@ -45,6 +49,7 @@ final hostKey = GlobalKey<HostState>();
 
 Future<void> pumpPreview(WidgetTester tester, {bool guide = true}) async {
   videos.clear();
+  instavelOk = false;
   final storage = MemoryStorage()
     ..playlist = SavedPlaylist(
       source: 's',
@@ -170,5 +175,50 @@ void main() {
     await tester.pump();
     expect(find.text('vídeo Falha'), findsNothing);
     expect(find.text('F'), findsOneWidget);
+  });
+
+  testWidgets('canal que falhou tenta de novo ao voltar a ele', (tester) async {
+    await pumpPreview(tester);
+    var fail = true;
+    // Vídeo que falha só na primeira vez.
+    final c = const Channel(
+      number: 9,
+      name: 'Instável',
+      url: 'http://i',
+      group: 'E',
+    );
+    hostKey.currentState!.set(c);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(videos, contains('Instável'));
+    fail = false;
+    expect(fail, isFalse);
+    hostKey.currentState!.set(e1);
+    await tester.pump();
+    hostKey.currentState!.set(c);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('vídeo Instável'), findsOneWidget);
+  });
+
+  testWidgets('volta de outra tela: espera 1 s de novo antes do vídeo', (
+    tester,
+  ) async {
+    await pumpPreview(tester);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('vídeo Esporte 1'), findsOneWidget);
+    Navigator.of(hostKey.currentContext!).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('outra')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Navigator.of(hostKey.currentContext!).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('vídeo Esporte 1'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump();
+    expect(find.text('vídeo Esporte 1'), findsOneWidget);
   });
 }

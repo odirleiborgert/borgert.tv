@@ -93,7 +93,12 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       _number.confirm();
       return;
     }
+    // Para a prévia e espera o mpv soltar o canal antes do player abrir.
+    setState(() => _opening = true);
+    await ref.read(activePreviewProvider).stop();
+    if (!mounted) return;
     await ref.read(playChannelsProvider)(context, visible, index);
+    if (mounted) setState(() => _opening = false);
     // Ao voltar do player, o último canal pode ter mudado.
     final storage = await ref.read(storageProvider.future);
     final last = await storage.loadLastChannelUrl();
@@ -135,6 +140,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   }
 
   List<Channel> _visible = const [];
+
+  /// Abrindo o player: prévia pausada.
+  bool _opening = false;
 
   /// Canal com foco na lista (para a prévia).
   Channel? _focusedPreview;
@@ -290,7 +298,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                       flex: 4,
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(12, 12, 28, 12),
-                        child: LivePreview(channel: previewChannel),
+                        child: LivePreview(
+                          channel: previewChannel,
+                          paused: _opening,
+                        ),
                       ),
                     ),
                 ],
