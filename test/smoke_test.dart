@@ -11,7 +11,15 @@ void main() {
         child: BboxApp(home: Scaffold(body: BrandLogo())),
       ),
     );
-    expect(find.text('bbox'), findsOneWidget);
+    // Logotipo D: "Borgert" + telinha com ".TV".
+    expect(find.text('Borgert'), findsOneWidget);
+    expect(find.text('.TV'), findsOneWidget);
+    expect(Brand.name, 'Borgert.TV');
+    expect(
+      find.bySemanticsLabel('Borgert.TV'),
+      findsOneWidget,
+      reason: 'leitor de tela lê o nome inteiro',
+    );
     final ctx = tester.element(find.byType(BrandLogo));
     expect(Theme.of(ctx).colorScheme.primary, Brand.accent);
     expect(Theme.of(ctx).brightness, Brightness.dark);

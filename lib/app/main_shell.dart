@@ -141,12 +141,17 @@ class _MainShellState extends ConsumerState<MainShell> {
                       ),
                       child: Row(
                         children: [
-                          if (!scale.isPhone) ...[
-                            BrandLogo(size: scale(28)),
-                            SizedBox(width: scale(28)),
+                          // Logotipo só onde sobra espaço para as abas.
+                          if (!scale.isPhone &&
+                              MediaQuery.sizeOf(context).width >= 900) ...[
+                            // Divide o espaço livre com as abas (1 : 3);
+                            // se apertar, o logotipo encolhe, não as abas.
+                            Flexible(child: BrandLogo(size: scale(22))),
+                            SizedBox(width: scale(20)),
                           ],
                           // No celular as abas rolam de lado se não couberem.
                           Flexible(
+                            flex: 3,
                             child: SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Row(
