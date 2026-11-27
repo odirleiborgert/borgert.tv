@@ -13,14 +13,35 @@ Future<void> showEpgSettingsDialog(BuildContext context) => showDialog<void>(
   builder: (_) => const EpgSettingsDialog(),
 );
 
-class EpgSettingsDialog extends ConsumerStatefulWidget {
+class EpgSettingsDialog extends StatelessWidget {
   const EpgSettingsDialog({super.key});
 
   @override
-  ConsumerState<EpgSettingsDialog> createState() => _EpgSettingsDialogState();
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Guia de programação'),
+    content: const SizedBox(
+      width: 480,
+      child: EpgSettingsPanel(autofocus: true),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+    ],
+  );
 }
 
-class _EpgSettingsDialogState extends ConsumerState<EpgSettingsDialog> {
+/// Endereço do guia, estado e botões (no diálogo e na seção de Ajustes).
+class EpgSettingsPanel extends ConsumerStatefulWidget {
+  const EpgSettingsPanel({super.key, this.autofocus = false});
+  final bool autofocus;
+
+  @override
+  ConsumerState<EpgSettingsPanel> createState() => _EpgSettingsPanelState();
+}
+
+class _EpgSettingsPanelState extends ConsumerState<EpgSettingsPanel> {
   late final _url = TextEditingController(text: _initialUrl());
 
   /// O guia do servidor Xtream leva a senha: o campo fica vazio.
@@ -71,57 +92,50 @@ class _EpgSettingsDialogState extends ConsumerState<EpgSettingsDialog> {
       status = 'Nenhum guia carregado';
     }
 
-    return AlertDialog(
-      title: const Text('Guia de programação'),
-      content: SizedBox(
-        width: 480,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Endereço de um guia no formato XMLTV (.xml ou .xml.gz). '
+          'Em branco, o guia fica desligado.',
+        ),
+        const SizedBox(height: 12),
+        // Setas saem do campo (controle remoto); Enter salva.
+        Shortcuts(
+          shortcuts: const {
+            SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
+            SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+          },
+          child: TextField(
+            controller: _url,
+            autofocus: widget.autofocus,
+            enabled: !_working,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _saveAndRefresh(),
+            decoration: const InputDecoration(
+              labelText: 'Endereço do guia',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(status, style: const TextStyle(color: Brand.textSecondary)),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            const Text(
-              'Endereço de um guia no formato XMLTV (.xml ou .xml.gz). '
-              'Em branco, o guia fica desligado.',
+            OutlinedButton(
+              onPressed: _working ? null : _refresh,
+              child: const Text('Atualizar agora'),
             ),
-            const SizedBox(height: 12),
-            // Setas saem do campo (controle remoto); Enter salva.
-            Shortcuts(
-              shortcuts: const {
-                SingleActivator(LogicalKeyboardKey.arrowDown):
-                    NextFocusIntent(),
-                SingleActivator(LogicalKeyboardKey.arrowUp):
-                    PreviousFocusIntent(),
-              },
-              child: TextField(
-                controller: _url,
-                autofocus: true,
-                enabled: !_working,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _saveAndRefresh(),
-                decoration: const InputDecoration(
-                  labelText: 'Endereço do guia',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+            FilledButton(
+              onPressed: _working ? null : _saveAndRefresh,
+              child: const Text('Salvar e atualizar'),
             ),
-            const SizedBox(height: 12),
-            Text(status, style: const TextStyle(color: Brand.textSecondary)),
           ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        TextButton(
-          onPressed: _working ? null : _refresh,
-          child: const Text('Atualizar agora'),
-        ),
-        FilledButton(
-          onPressed: _working ? null : _saveAndRefresh,
-          child: const Text('Salvar e atualizar'),
         ),
       ],
     );
