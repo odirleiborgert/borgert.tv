@@ -7,6 +7,7 @@ import 'channel.dart';
 import 'channel_prefs.dart';
 import 'epg/epg_guide.dart';
 import 'parental.dart';
+import 'playback_prefs.dart';
 import 'vod/favorites.dart';
 import 'vod/watch_history.dart';
 import 'xtream.dart';
@@ -250,6 +251,21 @@ class Storage {
 
   Future<void> saveTmdbCache(Map<String, dynamic> cache) =>
       _writeAtomic(_tmdbCache, jsonEncode(cache));
+
+  File get _playback => File('${dir.path}/playback.json');
+
+  /// Ajustes de reprodução da casa (sem arquivo ou inválido = padrões).
+  Future<PlaybackPrefs> loadPlayback() async {
+    try {
+      if (!await _playback.exists()) return PlaybackPrefs.defaults;
+      return PlaybackPrefs.fromJson(_decodeMap(await _playback.readAsString()));
+    } catch (_) {
+      return PlaybackPrefs.defaults;
+    }
+  }
+
+  Future<void> savePlayback(PlaybackPrefs p) =>
+      _writeAtomic(_playback, jsonEncode(p.toJson()));
 
   File get _parental => File('${dir.path}/parental.json');
 
