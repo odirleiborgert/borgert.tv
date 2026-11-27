@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../app/fullscreen.dart';
 import '../../app/playback_providers.dart';
 import '../../core/playback_prefs.dart';
 import '../../app/brand.dart';
@@ -246,11 +247,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   }
 
   Future<void> _setFullscreen(bool value) async {
-    if (value) {
-      await defaultEnterNativeFullscreen();
-    } else {
-      await defaultExitNativeFullscreen();
-    }
+    await WindowFullscreen.player(value);
     if (mounted) setState(() => _fullscreen = value);
   }
 
@@ -326,7 +323,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
     }
     _saveTimer?.cancel();
     // Primeiro solta o vídeo (nada pode impedir isso).
-    if (_fullscreen && !_handingOver) defaultExitNativeFullscreen();
+    if (_fullscreen && !_handingOver) WindowFullscreen.player(false);
     _player.dispose();
     _keys.dispose();
     // Gravar mexe no estado do app: fora do desmontar da tela.

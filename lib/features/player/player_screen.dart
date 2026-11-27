@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../app/fullscreen.dart';
 import '../../app/playback_providers.dart';
 import '../../core/playback_prefs.dart';
 import '../../app/parental_providers.dart';
@@ -153,11 +154,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   Future<void> _setFullscreen(bool value) async {
-    if (value) {
-      await defaultEnterNativeFullscreen();
-    } else {
-      await defaultExitNativeFullscreen();
-    }
+    await WindowFullscreen.player(value);
     if (mounted) setState(() => _fullscreen = value);
   }
 
@@ -274,7 +271,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     for (final s in _subs) {
       s.cancel();
     }
-    if (_fullscreen) defaultExitNativeFullscreen();
+    if (_fullscreen) WindowFullscreen.player(false);
     _player.dispose();
     _keysFocus.dispose();
     super.dispose();

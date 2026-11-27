@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'app/brand.dart';
+import 'app/fullscreen.dart';
 import 'app/home_gate.dart';
 import 'app/theme.dart';
 import 'app/ui_scale.dart';
@@ -33,7 +35,14 @@ class BboxApp extends StatelessWidget {
         width: MediaQuery.sizeOf(context).width,
         tvDevice: tvDevice,
       ),
-      child: child ?? const SizedBox(),
+      // F11 em qualquer tela: app inteiro em tela cheia (e volta).
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.f11):
+              WindowFullscreen.toggleApp,
+        },
+        child: child ?? const SizedBox(),
+      ),
     ),
     home: home ?? const HomeGate(),
   );
