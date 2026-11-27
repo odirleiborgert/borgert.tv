@@ -1,13 +1,25 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/playlist_loader.dart';
+import '../core/profiles.dart';
 import '../core/storage.dart';
+import 'profile_providers.dart';
 
-final storageProvider = FutureProvider<Storage>(
-  (ref) async => Storage(await getApplicationSupportDirectory()),
+/// Pasta principal do app (listas, guia, TMDB, perfis).
+final baseDirProvider = FutureProvider<Directory>(
+  (ref) => getApplicationSupportDirectory(),
 );
+
+/// Armazenamento do perfil ativo (compartilhados continuam na principal).
+final storageProvider = FutureProvider<Storage>((ref) async {
+  final base = await ref.watch(baseDirProvider.future);
+  final id = ref.watch(activeProfileProvider) ?? kMainProfileId;
+  return Storage(base, profileDir: profileDirFor(base, id));
+});
 
 final playlistLoaderProvider = Provider<PlaylistLoader>(
   (ref) => PlaylistLoader(http.Client()),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/channel.dart';
 import '../core/channel_prefs.dart';
+import '../core/storage.dart';
 import '../core/vod/favorites.dart';
 import 'providers.dart';
 
@@ -12,14 +13,18 @@ final channelFavoritesProvider =
     );
 
 class ChannelFavoritesNotifier extends AsyncNotifier<Favorites> {
+  late Storage _storage;
+
   @override
-  Future<Favorites> build() async =>
-      (await ref.read(storageProvider.future)).loadChannelFavorites();
+  Future<Favorites> build() async {
+    _storage = await ref.watch(storageProvider.future);
+    return _storage.loadChannelFavorites();
+  }
 
   Future<void> toggle(Channel c) async {
     final next = (state.value ?? await future).toggle(channelKey(c));
     state = AsyncData(next);
-    await (await ref.read(storageProvider.future)).saveChannelFavorites(next);
+    await _storage.saveChannelFavorites(next);
   }
 }
 
@@ -30,14 +35,18 @@ final recentChannelsProvider =
     );
 
 class RecentChannelsNotifier extends AsyncNotifier<RecentChannels> {
+  late Storage _storage;
+
   @override
-  Future<RecentChannels> build() async =>
-      (await ref.read(storageProvider.future)).loadRecentChannels();
+  Future<RecentChannels> build() async {
+    _storage = await ref.watch(storageProvider.future);
+    return _storage.loadRecentChannels();
+  }
 
   Future<void> touch(Channel c) async {
     final next = (state.value ?? await future).touch(channelKey(c));
     state = AsyncData(next);
-    await (await ref.read(storageProvider.future)).saveRecentChannels(next);
+    await _storage.saveRecentChannels(next);
   }
 }
 

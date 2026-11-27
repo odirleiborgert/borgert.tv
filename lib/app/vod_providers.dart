@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/storage.dart';
 import '../core/vod/tmdb.dart';
 import '../core/vod/vod_catalog.dart';
 import 'providers.dart';
@@ -11,7 +12,8 @@ final tmdbTokenProvider = Provider<String>(
 );
 
 final tmdbRepositoryProvider = FutureProvider<TmdbRepository>((ref) async {
-  final storage = await ref.watch(storageProvider.future);
+  // Cache do TMDB é compartilhado: trocar de perfil não recarrega.
+  final storage = await ref.read(storageProvider.future);
   final token = ref.watch(tmdbTokenProvider);
   final repo = TmdbRepository(
     token.isEmpty ? null : TmdbClient(http.Client(), token),
@@ -63,14 +65,18 @@ final preferredVersionProvider =
     );
 
 class PreferredVersionNotifier extends AsyncNotifier<Map<String, String>> {
+  late Storage _storage;
+
   @override
-  Future<Map<String, String>> build() async =>
-      (await ref.read(storageProvider.future)).loadVodPrefs();
+  Future<Map<String, String>> build() async {
+    _storage = await ref.watch(storageProvider.future);
+    return _storage.loadVodPrefs();
+  }
 
   Future<void> choose(String titleKey, String label) async {
     final next = {...(state.value ?? await future), titleKey: label};
     state = AsyncData(next);
-    await (await ref.read(storageProvider.future)).saveVodPrefs(next);
+    await _storage.saveVodPrefs(next);
   }
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/storage.dart';
 import '../core/vod/favorites.dart';
 import '../core/vod/vod_catalog.dart';
 import '../core/vod/watch_history.dart';
@@ -17,10 +18,25 @@ final watchHistoryProvider =
 class WatchHistoryNotifier extends AsyncNotifier<WatchHistory> {
   Timer? _saveTimer;
 
+  /// Armazenamento do perfil de onde este histórico veio.
+  late Storage _storage;
+
+  /// Último estado ainda não gravado (lido no descarte, onde `state` não vale).
+  WatchHistory? _unsaved;
+
   @override
   Future<WatchHistory> build() async {
-    ref.onDispose(() => _saveTimer?.cancel());
-    return (await ref.read(storageProvider.future)).loadWatchHistory();
+    ref.onDispose(() {
+      // Trocou de perfil com gravação pendente: grava no perfil antigo.
+      if (_saveTimer != null) {
+        _saveTimer!.cancel();
+        _saveTimer = null;
+        final h = _unsaved;
+        if (h != null) _storage.saveWatchHistory(h).catchError((Object _) {});
+      }
+    });
+    _storage = await ref.watch(storageProvider.future);
+    return _storage.loadWatchHistory();
   }
 
   WatchHistory get _current => state.value ?? WatchHistory.empty;
@@ -45,6 +61,7 @@ class WatchHistoryNotifier extends AsyncNotifier<WatchHistory> {
         ),
       ),
     );
+    _unsaved = state.value;
     _saveTimer ??= Timer(const Duration(seconds: 2), flush);
   }
 
@@ -59,6 +76,7 @@ class WatchHistoryNotifier extends AsyncNotifier<WatchHistory> {
       }
     }
     state = AsyncData(h.dismiss(key, at));
+    _unsaved = state.value;
     _saveTimer ??= Timer(const Duration(seconds: 2), flush);
   }
 
@@ -67,12 +85,16 @@ class WatchHistoryNotifier extends AsyncNotifier<WatchHistory> {
     _saveTimer?.cancel();
     _saveTimer = null;
     final h = state.value;
+    _unsaved = null;
     if (h == null) return;
-    await (await ref.read(storageProvider.future)).saveWatchHistory(h);
+    await future.then((_) {}, onError: (Object _) {});
+    await _storage.saveWatchHistory(h);
   }
 
   /// "Limpar histórico".
   Future<void> clear() async {
+    // Ainda carregando: espera, senão a carga traria o histórico de volta.
+    await future.then((_) {}, onError: (Object _) {});
     state = const AsyncData(WatchHistory.empty);
     await flush();
   }
@@ -83,14 +105,18 @@ final favoritesProvider = AsyncNotifierProvider<FavoritesNotifier, Favorites>(
 );
 
 class FavoritesNotifier extends AsyncNotifier<Favorites> {
+  late Storage _storage;
+
   @override
-  Future<Favorites> build() async =>
-      (await ref.read(storageProvider.future)).loadFavorites();
+  Future<Favorites> build() async {
+    _storage = await ref.watch(storageProvider.future);
+    return _storage.loadFavorites();
+  }
 
   Future<void> toggle(String key) async {
     final next = (state.value ?? await future).toggle(key);
     state = AsyncData(next);
-    await (await ref.read(storageProvider.future)).saveFavorites(next);
+    await _storage.saveFavorites(next);
   }
 }
 
