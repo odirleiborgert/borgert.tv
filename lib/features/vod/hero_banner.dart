@@ -46,7 +46,7 @@ class HeroBanner extends ConsumerWidget {
       if (i?.rating != null && i!.rating! > 0) formatRating(i.rating!),
       if (m != null && i?.runtime != null && i!.runtime! > 0)
         formatRuntime(i.runtime!),
-      if (s != null)
+      if (s != null && s.seasons.isNotEmpty)
         '${s.seasons.length} temporada${s.seasons.length > 1 ? 's' : ''}',
     ].join('  ·  ');
     final textWidth = scale.isPhone

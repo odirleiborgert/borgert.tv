@@ -3,12 +3,16 @@ import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
 import 'package:bbox/core/playlist_loader.dart';
 import 'package:bbox/core/storage.dart';
+import 'package:bbox/core/xtream.dart';
 import 'package:bbox/features/live/live_screen.dart';
 import 'package:bbox/features/onboarding/add_playlist_screen.dart';
 import 'package:bbox/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+
+import 'dart:convert';
+
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -252,5 +256,96 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AddPlaylistScreen), findsNothing);
     expect(find.text('abrir'), findsOneWidget);
+  });
+
+  group('login Xtream', () {
+    Widget xApp(MemoryStorage storage, {int auth = 1}) => ProviderScope(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        profileStoreProvider.overrideWith((ref) async => MemoryProfileStore()),
+        xtreamClientProvider.overrideWithValue(
+          XtreamClient(
+            MockClient((req) async {
+              final a = req.url.queryParameters['action'] ?? '';
+              final Object body = switch (a) {
+                '' => {
+                  'user_info': {'auth': auth},
+                },
+                'get_live_streams' => [
+                  {'name': 'Canal X', 'stream_id': 1},
+                ],
+                _ => const [],
+              };
+              return http.Response(jsonEncode(body), 200);
+            }),
+          ),
+        ),
+      ],
+      child: const BboxApp(home: HomeGate()),
+    );
+
+    Future<void> fill(WidgetTester tester) async {
+      await openAdd(tester);
+      await tester.tap(find.text('Login Xtream'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(TextField, 'Link da lista (M3U)'),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Servidor'),
+        'tv.com:8080',
+      );
+      await tester.enterText(find.widgetWithText(TextField, 'Usuário'), 'u');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Senha'),
+        'segredo',
+      );
+      await tester.pump();
+      final senha = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Senha'),
+      );
+      expect(senha.obscureText, isTrue);
+      await tester.ensureVisible(find.text('Entrar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Entrar'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('login Xtream adiciona canais', (tester) async {
+      final storage = MemoryStorage();
+      await tester.pumpWidget(xApp(storage));
+      await tester.pumpAndSettle();
+      await fill(tester);
+      expect(find.byType(LiveScreen), findsOneWidget);
+      expect(storage.playlist!.xtream!.server, 'http://tv.com:8080');
+      expect(storage.playlist!.channels.single.name, 'Canal X');
+      expect(storage.vod!.xtream, isNotNull);
+    });
+
+    testWidgets('erro de senha aparece e não salva', (tester) async {
+      final storage = MemoryStorage();
+      await tester.pumpWidget(xApp(storage, auth: 0));
+      await tester.pumpAndSettle();
+      await fill(tester);
+      expect(find.text('Usuário ou senha incorretos'), findsOneWidget);
+      expect(find.byType(AddPlaylistScreen), findsOneWidget);
+      expect(storage.playlist, isNull);
+    });
+
+    testWidgets('voltar para Link M3U mostra o campo do link', (tester) async {
+      await tester.pumpWidget(xApp(MemoryStorage()));
+      await tester.pumpAndSettle();
+      await openAdd(tester);
+      await tester.tap(find.text('Login Xtream'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Link M3U'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(TextField, 'Link da lista (M3U)'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextField, 'Senha'), findsNothing);
+    });
   });
 }

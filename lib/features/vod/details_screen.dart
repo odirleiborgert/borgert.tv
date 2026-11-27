@@ -6,6 +6,7 @@ import '../../app/brand.dart';
 import '../../app/ui_scale.dart';
 import '../../app/vod_providers.dart';
 import '../../app/watch_providers.dart';
+import '../../core/playlist_loader.dart';
 import '../../core/vod/tmdb.dart';
 import '../../core/vod/vod_catalog.dart';
 import '../../core/vod/watch_history.dart';
@@ -71,7 +72,42 @@ class SeriesDetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
-  late int _season = widget.series.seasons.keys.first;
+  int? _season;
+
+  /// Série Xtream: buscando episódios / mensagem de erro.
+  bool _fetching = false;
+  String? _fetchError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.series.xtreamId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fetch());
+    }
+  }
+
+  Future<void> _fetch() async {
+    if (!mounted || _fetching) return;
+    setState(() {
+      _fetching = true;
+      _fetchError = null;
+    });
+    try {
+      await seriesWithEpisodes(
+        ProviderScope.containerOf(context, listen: false),
+        widget.series,
+      );
+    } on PlaylistLoadException catch (e) {
+      if (mounted) setState(() => _fetchError = e.message);
+    } finally {
+      if (mounted) setState(() => _fetching = false);
+    }
+  }
+
+  /// Versão atual do catálogo (episódios do Xtream chegam depois).
+  VodSeries get _current =>
+      ref.watch(vodCatalogProvider).value?.seriesByKey(widget.series.key) ??
+      widget.series;
 
   /// Toca o episódio; em andamento, continua de onde parou.
   Future<void> _play(
@@ -81,7 +117,9 @@ class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
     bool ask = true,
   }) async {
     final c = ProviderScope.containerOf(context);
-    final s = widget.series;
+    final s =
+        ref.read(vodCatalogProvider).value?.seriesByKey(widget.series.key) ??
+        widget.series;
     final src = ask
         ? await chooseSource(context, ref, s.key, ep.sources)
         : await preferredSource(c, s.key, ep.sources);
@@ -100,14 +138,16 @@ class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.series;
+    final s = _current;
+    final season = _season ?? (s.seasons.isEmpty ? null : s.seasons.keys.first);
     final info = ref.watch(seriesInfoProvider(s.key)).value;
     final history = ref.watch(watchHistoryProvider).value ?? WatchHistory.empty;
     final favorite =
         ref.watch(favoritesProvider).value?.contains(s.key) ?? false;
-    final episodes = s.seasons[_season] ?? const <VodEpisode>[];
-    final epInfo =
-        ref.watch(seasonInfoProvider((s.key, _season))).value ?? const {};
+    final episodes = s.seasons[season] ?? const <VodEpisode>[];
+    final epInfo = season == null
+        ? const <int, TmdbEpisodeInfo>{}
+        : ref.watch(seasonInfoProvider((s.key, season))).value ?? const {};
     final title = info?.title ?? s.name;
     final target = seriesTarget(s, history);
     final resume = target?.resume;
@@ -135,6 +175,28 @@ class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
       onPlay: () => playSeries(context, ref, s, title: title, resume: false),
       extra: [
         const SizedBox(height: 24),
+        if (s.seasons.isEmpty && _fetching)
+          const Row(
+            children: [
+              SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 12),
+              Text('Carregando episódios…'),
+            ],
+          )
+        else if (s.seasons.isEmpty && _fetchError != null)
+          Row(
+            children: [
+              Flexible(child: Text(_fetchError!)),
+              const SizedBox(width: 12),
+              OutlinedButton(
+                onPressed: _fetch,
+                child: const Text('Tentar de novo'),
+              ),
+            ],
+          ),
         FocusTraversalGroup(
           child: Wrap(
             spacing: 8,
@@ -142,7 +204,7 @@ class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
             children: [
               for (final n in s.seasons.keys)
                 FocusableTile(
-                  selected: n == _season,
+                  selected: n == season,
                   onSelect: () => setState(() => _season = n),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(

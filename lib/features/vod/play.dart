@@ -5,6 +5,7 @@ import '../../app/watch_providers.dart';
 import '../../widgets/focusable_tile.dart';
 
 import '../../app/vod_providers.dart';
+import '../../core/playlist_loader.dart';
 import '../../core/vod/vod_catalog.dart';
 import '../../core/vod/watch_history.dart';
 import '../player/playable.dart';
@@ -147,11 +148,25 @@ Future<void> playMovie(
 Future<void> playSeries(
   BuildContext context,
   WidgetRef ref,
-  VodSeries s, {
+  VodSeries series, {
   String? title,
   bool resume = true,
 }) async {
   final c = ProviderScope.containerOf(context);
+  var s = series;
+  // Série Xtream ainda sem episódios: busca antes de tocar.
+  if (s.xtreamId != null && s.seasons.isEmpty) {
+    try {
+      s = await seriesWithEpisodes(c, s);
+    } on PlaylistLoadException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    if (!context.mounted) return;
+  }
   final history = ref.read(watchHistoryProvider).value ?? WatchHistory.empty;
   final target = resume ? seriesTarget(s, history) : null;
   if (target != null) {

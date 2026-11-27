@@ -5,12 +5,18 @@ import 'package:bbox/core/storage.dart';
 import 'package:bbox/core/vod/tmdb.dart';
 import 'package:bbox/core/vod/vod_catalog.dart';
 import 'package:bbox/core/vod/watch_history.dart';
+import 'package:bbox/core/xtream.dart';
 import 'package:bbox/features/player/playable.dart';
 import 'package:bbox/features/vod/details_screen.dart';
 import 'package:bbox/features/vod/poster_card.dart';
 import 'package:bbox/widgets/backdrop_image.dart';
 import 'package:bbox/main.dart';
+
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -253,4 +259,98 @@ void main() {
       expect(find.byType(BackdropImage), findsOneWidget);
     },
   );
+
+  group('série Xtream', () {
+    var offline = false;
+
+    Future<void> pumpX(WidgetTester tester) async {
+      played.clear();
+      const marker = Channel(
+        number: 1,
+        name: 'Série X',
+        url: '${kXtreamSeriesScheme}40',
+        group: 'Drama',
+      );
+      storage = MemoryStorage()
+        ..vod = SavedPlaylist(
+          source: 'http://s:8080',
+          channels: const [marker],
+          updatedAt: DateTime(2026),
+          xtream: const XtreamLogin(
+            server: 'http://s:8080',
+            username: 'u',
+            password: 'p',
+          ),
+        );
+      final series = buildCatalog(const [marker]).series.single;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageProvider.overrideWith((ref) async => storage),
+            tmdbTokenProvider.overrideWithValue(''),
+            playVodProvider.overrideWithValue(
+              (context, item) async => played.add(item),
+            ),
+            xtreamClientProvider.overrideWithValue(
+              XtreamClient(
+                MockClient((req) async {
+                  if (offline) throw Exception('rede');
+                  return http.Response(
+                    jsonEncode({
+                      'episodes': {
+                        '1': [
+                          {'id': '101', 'episode_num': 1, 'season': 1},
+                          {'id': '102', 'episode_num': 2, 'season': 1},
+                        ],
+                      },
+                    }),
+                    200,
+                  );
+                }),
+              ),
+            ),
+          ],
+          child: BboxApp(home: SeriesDetailsScreen(series: series)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ficha de série Xtream busca episódios e lista temporadas', (
+      tester,
+    ) async {
+      offline = false;
+      await pumpX(tester);
+      expect(find.text('Temporada 1'), findsOneWidget);
+      expect(find.text('E02 · Episódio 2'), findsOneWidget);
+      await tester.tap(find.text('E02 · Episódio 2'));
+      await tester.pumpAndSettle();
+      expect(played.single.source.url, 'http://s:8080/series/u/p/102.mp4');
+    });
+
+    testWidgets('ficha mostra erro e Tentar de novo busca outra vez', (
+      tester,
+    ) async {
+      offline = true;
+      await pumpX(tester);
+      expect(find.text('Não consegui carregar os episódios'), findsOneWidget);
+      expect(find.text('Temporada 1'), findsNothing);
+      offline = false;
+      await tester.tap(find.text('Tentar de novo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Temporada 1'), findsOneWidget);
+    });
+
+    testWidgets('Assistir sem episódios avisa', (tester) async {
+      offline = true;
+      await pumpX(tester);
+      await tester.tap(find.textContaining('Assistir').first);
+      await tester.pumpAndSettle();
+      expect(played, isEmpty);
+      expect(
+        find.text('Não consegui carregar os episódios'),
+        findsAtLeastNWidgets(2),
+      );
+    });
+  });
 }

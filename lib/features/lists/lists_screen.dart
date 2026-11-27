@@ -39,6 +39,7 @@ class ListsScreen extends StatelessWidget {
 String _two(int n) => n.toString().padLeft(2, '0');
 
 String _origin(SavedPlaylist p) {
+  if (p.xtream case final x?) return x.label;
   if (p.isFile) {
     final name = p.source.split(RegExp(r'[\\/]')).last;
     return 'arquivo: $name';

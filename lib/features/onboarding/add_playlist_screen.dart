@@ -7,6 +7,7 @@ import '../../app/brand.dart';
 import '../../app/providers.dart';
 import '../../core/playlist_loader.dart';
 import '../../core/storage.dart';
+import '../../core/xtream.dart';
 
 class AddPlaylistScreen extends ConsumerStatefulWidget {
   const AddPlaylistScreen({
@@ -27,6 +28,12 @@ class AddPlaylistScreen extends ConsumerStatefulWidget {
 class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
   final _link = TextEditingController();
   final _epg = TextEditingController();
+  final _server = TextEditingController();
+  final _user = TextEditingController();
+  final _pass = TextEditingController();
+
+  /// Login Xtream em vez de link M3U.
+  bool _xtream = false;
   bool _busy = false;
   String? _error;
 
@@ -34,6 +41,9 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
   void dispose() {
     _link.dispose();
     _epg.dispose();
+    _server.dispose();
+    _user.dispose();
+    _pass.dispose();
     super.dispose();
   }
 
@@ -57,6 +67,74 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _submit() => _xtream ? _login() : _addLink();
+
+  void _login() {
+    if (_busy) return;
+    _run(
+      () => _notifier.addXtream(
+        XtreamLogin(
+          server: _server.text,
+          username: _user.text,
+          password: _pass.text,
+        ),
+        epgUrl: _typedEpg,
+      ),
+    );
+  }
+
+  void _setMode(bool xtream) {
+    if (_busy || xtream == _xtream) return;
+    setState(() {
+      _xtream = xtream;
+      _error = null;
+    });
+  }
+
+  /// Campo de texto: setas ↑/↓ saem dele (essencial no controle remoto).
+  Widget _field(
+    TextEditingController c,
+    String label, {
+    String? hint,
+    bool autofocus = false,
+    bool obscure = false,
+    TextInputType? keyboard,
+  }) => Shortcuts(
+    shortcuts: const {
+      SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
+      SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+    },
+    child: TextField(
+      controller: c,
+      autofocus: autofocus,
+      enabled: !_busy,
+      obscureText: obscure,
+      autocorrect: !obscure,
+      enableSuggestions: !obscure,
+      keyboardType: keyboard,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submit(),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        border: const OutlineInputBorder(),
+      ),
+    ),
+  );
+
+  Widget _modeButton(String label, bool xtream) {
+    final on = _xtream == xtream;
+    final child = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Text(label),
+    );
+    return Expanded(
+      child: on
+          ? FilledButton(onPressed: () => _setMode(xtream), child: child)
+          : OutlinedButton(onPressed: () => _setMode(xtream), child: child),
+    );
   }
 
   void _addLink() {
@@ -100,56 +178,53 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Cole o link da sua lista M3U ou escolha o arquivo. '
-                    'Ela fica guardada só neste aparelho.',
+                  Text(
+                    _xtream
+                        ? 'Entre com o servidor, usuário e senha que o seu '
+                              'provedor enviou. Ficam guardados só neste aparelho.'
+                        : 'Cole o link da sua lista M3U ou escolha o arquivo. '
+                              'Ela fica guardada só neste aparelho.',
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 24),
-                  // Setas ↑/↓ saem do campo (essencial no controle remoto).
-                  Shortcuts(
-                    shortcuts: const {
-                      SingleActivator(LogicalKeyboardKey.arrowDown):
-                          NextFocusIntent(),
-                      SingleActivator(LogicalKeyboardKey.arrowUp):
-                          PreviousFocusIntent(),
-                    },
-                    child: TextField(
-                      controller: _link,
-                      autofocus: true,
-                      enabled: !_busy,
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _addLink(),
-                      decoration: const InputDecoration(
-                        labelText: 'Link da lista (M3U)',
-                        hintText: 'http://… ou https://…',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      _modeButton('Link M3U', false),
+                      const SizedBox(width: 12),
+                      _modeButton('Login Xtream', true),
+                    ],
                   ),
-                  if (_isChannels) const SizedBox(height: 12),
-                  if (_isChannels)
-                    Shortcuts(
-                      shortcuts: const {
-                        SingleActivator(LogicalKeyboardKey.arrowDown):
-                            NextFocusIntent(),
-                        SingleActivator(LogicalKeyboardKey.arrowUp):
-                            PreviousFocusIntent(),
-                      },
-                      child: TextField(
-                        controller: _epg,
-                        enabled: !_busy,
-                        keyboardType: TextInputType.url,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _addLink(),
-                        decoration: const InputDecoration(
-                          labelText: 'Guia de programação (XMLTV, opcional)',
-                          hintText: 'Deixe em branco para usar o da lista',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
+                  const SizedBox(height: 20),
+                  if (_xtream) ...[
+                    _field(
+                      _server,
+                      'Servidor',
+                      hint: 'http://servidor:porta',
+                      keyboard: TextInputType.url,
                     ),
+                    const SizedBox(height: 12),
+                    _field(_user, 'Usuário'),
+                    const SizedBox(height: 12),
+                    _field(_pass, 'Senha', obscure: true),
+                  ] else
+                    _field(
+                      _link,
+                      'Link da lista (M3U)',
+                      hint: 'http://… ou https://…',
+                      autofocus: true,
+                      keyboard: TextInputType.url,
+                    ),
+                  if (_isChannels) ...[
+                    const SizedBox(height: 12),
+                    _field(
+                      _epg,
+                      'Guia de programação (XMLTV, opcional)',
+                      hint: _xtream
+                          ? 'Deixe em branco para usar o do servidor'
+                          : 'Deixe em branco para usar o da lista',
+                      keyboard: TextInputType.url,
+                    ),
+                  ],
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -161,29 +236,31 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
                   ],
                   const SizedBox(height: 20),
                   if (_busy)
-                    const Column(
+                    Column(
                       children: [
-                        CircularProgressIndicator(),
+                        const CircularProgressIndicator(),
                         SizedBox(height: 8),
-                        Text('Lendo a lista…'),
+                        Text(_xtream ? 'Entrando…' : 'Lendo a lista…'),
                       ],
                     )
                   else ...[
                     FilledButton(
-                      onPressed: _addLink,
-                      child: const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text('Adicionar lista'),
+                      onPressed: _submit,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(_xtream ? 'Entrar' : 'Adicionar lista'),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _pickFile,
-                      child: const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text('Escolher arquivo'),
+                    if (!_xtream) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: _pickFile,
+                        child: const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Text('Escolher arquivo'),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ],
               ),
