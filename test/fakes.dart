@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/channel_prefs.dart';
+import 'package:bbox/core/profiles.dart';
 import 'package:bbox/core/epg/epg_guide.dart';
 import 'package:bbox/core/vod/favorites.dart';
 import 'package:bbox/core/vod/watch_history.dart';
@@ -112,3 +113,18 @@ const sampleChannels = [
   ),
   Channel(number: 3, name: 'Esporte 2', url: 'http://e2', group: 'Esportes'),
 ];
+
+/// Perfis em memória (sem arquivos).
+class MemoryProfileStore extends ProfileStore {
+  MemoryProfileStore([this.list = ProfileList.initial])
+    : super(Directory('unused'));
+  ProfileList list;
+  final deleted = <String>[];
+
+  @override
+  Future<ProfileList> load() async => list;
+  @override
+  Future<void> save(ProfileList l) async => list = l;
+  @override
+  Future<void> deleteData(String id) async => deleted.add(id);
+}

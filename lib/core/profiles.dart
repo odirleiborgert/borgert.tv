@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'storage.dart';
+
 /// Perfil que usa a pasta principal (quem já usava o app continua nele).
 const kMainProfileId = 'main';
 const kMaxProfiles = 10;
@@ -113,6 +115,10 @@ class ProfileStore {
       return ProfileList.initial;
     }
   }
+
+  /// Apaga os dados pessoais do perfil (listas e guia ficam).
+  Future<void> deleteData(String id) =>
+      Storage(base, profileDir: profileDirFor(base, id)).deleteProfileData();
 
   Future<void> save(ProfileList l) async {
     await base.create(recursive: true);

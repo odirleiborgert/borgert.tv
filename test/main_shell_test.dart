@@ -1,4 +1,5 @@
 import 'package:bbox/app/home_gate.dart';
+import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
 import 'package:bbox/app/vod_providers.dart';
 import 'package:bbox/core/storage.dart';
@@ -20,6 +21,7 @@ Future<void> pumpHome(WidgetTester tester, MemoryStorage storage) async {
     ProviderScope(
       overrides: [
         storageProvider.overrideWith((ref) async => storage),
+        profileStoreProvider.overrideWith((ref) async => MemoryProfileStore()),
         tmdbTokenProvider.overrideWithValue(''),
       ],
       child: const BboxApp(home: HomeGate()),

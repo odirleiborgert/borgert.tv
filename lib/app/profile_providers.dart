@@ -1,21 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/profiles.dart';
-import '../core/storage.dart';
 import 'providers.dart';
 
 /// Perfis da casa (em `profiles.json` na pasta principal).
+final profileStoreProvider = FutureProvider<ProfileStore>(
+  (ref) async => ProfileStore(await ref.watch(baseDirProvider.future)),
+);
+
 final profilesProvider = AsyncNotifierProvider<ProfilesNotifier, ProfileList>(
   ProfilesNotifier.new,
 );
 
 class ProfilesNotifier extends AsyncNotifier<ProfileList> {
-  Future<ProfileStore> get _store async =>
-      ProfileStore(await ref.read(baseDirProvider.future));
+  Future<ProfileStore> get _store => ref.read(profileStoreProvider.future);
 
   @override
   Future<ProfileList> build() async =>
-      ProfileStore(await ref.watch(baseDirProvider.future)).load();
+      (await ref.watch(profileStoreProvider.future)).load();
 
   Future<void> _save(ProfileList l) async {
     state = AsyncData(l);
@@ -42,11 +44,7 @@ class ProfilesNotifier extends AsyncNotifier<ProfileList> {
     final active = ref.read(activeProfileProvider);
     if (active == id) ref.read(activeProfileProvider.notifier).signOut();
     await _save(next);
-    final base = await ref.read(baseDirProvider.future);
-    await Storage(
-      base,
-      profileDir: profileDirFor(base, id),
-    ).deleteProfileData();
+    await (await _store).deleteData(id);
   }
 }
 

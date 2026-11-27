@@ -7,7 +7,10 @@ import '../../app/providers.dart';
 import '../../app/watch_providers.dart';
 import '../../core/playlist_loader.dart';
 import '../../core/storage.dart';
+import '../../app/profile_providers.dart';
+import '../../widgets/focusable_tile.dart';
 import '../onboarding/welcome_screen.dart';
+import '../profiles/profiles_manage_screen.dart';
 
 /// As duas listas: canais e filmes e séries.
 class ListsScreen extends StatelessWidget {
@@ -22,6 +25,8 @@ class ListsScreen extends StatelessWidget {
       _ListCard(kind: PlaylistKind.vod),
       SizedBox(height: 16),
       _ClearHistory(),
+      SizedBox(height: 16),
+      _ProfilesCard(),
       SizedBox(height: 24),
       Text(
         'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.',
@@ -241,4 +246,43 @@ class _ClearHistory extends ConsumerWidget {
       },
     ),
   );
+}
+
+/// Entrada para gerenciar os perfis da casa.
+class _ProfilesCard extends ConsumerWidget {
+  const _ProfilesCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(profilesProvider).value?.profiles.length ?? 1;
+    return FocusableTile(
+      onSelect: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ProfilesManageScreen()),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const Icon(Icons.people_outline),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Perfis', style: TextStyle(fontSize: 18)),
+                  Text(
+                    n == 1
+                        ? '1 perfil · crie um para cada pessoa da casa'
+                        : '$n perfis · criar, renomear e apagar',
+                    style: const TextStyle(color: Brand.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    );
+  }
 }

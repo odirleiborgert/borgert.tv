@@ -1,4 +1,5 @@
 import 'package:bbox/app/home_gate.dart';
+import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
 import 'package:bbox/core/playlist_loader.dart';
 import 'package:bbox/core/storage.dart';
@@ -21,6 +22,7 @@ Future<void> openAdd(WidgetTester tester) async {
 Widget app(MemoryStorage storage, http.Client client) => ProviderScope(
   overrides: [
     storageProvider.overrideWith((ref) async => storage),
+    profileStoreProvider.overrideWith((ref) async => MemoryProfileStore()),
     playlistLoaderProvider.overrideWithValue(PlaylistLoader(client)),
   ],
   child: const BboxApp(home: HomeGate()),
@@ -172,6 +174,9 @@ void main() {
       ProviderScope(
         overrides: [
           storageProvider.overrideWith((ref) async => storage),
+          profileStoreProvider.overrideWith(
+            (ref) async => MemoryProfileStore(),
+          ),
           playlistLoaderProvider.overrideWithValue(
             PlaylistLoader(
               MockClient(
@@ -206,6 +211,9 @@ void main() {
       ProviderScope(
         overrides: [
           storageProvider.overrideWith((ref) async => storage),
+          profileStoreProvider.overrideWith(
+            (ref) async => MemoryProfileStore(),
+          ),
           playlistLoaderProvider.overrideWithValue(
             PlaylistLoader(
               MockClient(

@@ -8,7 +8,10 @@ import '../features/onboarding/welcome_screen.dart';
 import '../features/vod/search_screen.dart';
 import '../features/vod/vod_browse_screen.dart';
 import '../widgets/focusable_tile.dart';
+import '../core/profiles.dart';
+import '../features/profiles/profile_avatar.dart';
 import 'brand.dart';
+import 'profile_providers.dart';
 import 'providers.dart';
 import 'shell_providers.dart';
 import 'ui_scale.dart';
@@ -25,6 +28,14 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  /// Perfil em uso, só quando há 2+ perfis (senão não há o que trocar).
+  Profile? get _activeProfile {
+    final list = ref.watch(profilesProvider).value;
+    final id = ref.watch(activeProfileProvider);
+    if (list == null || list.profiles.length < 2 || id == null) return null;
+    return list.byId(id);
+  }
+
   late int _tab = widget.initialTab;
 
   Widget _content() {
@@ -137,6 +148,22 @@ class _MainShellState extends ConsumerState<MainShell> {
                                 child: Tooltip(
                                   message: 'Buscar',
                                   child: Icon(Icons.search, size: scale(26)),
+                                ),
+                              ),
+                            ),
+                          if (_activeProfile case final p?)
+                            FocusableTile(
+                              onSelect: () => ref
+                                  .read(activeProfileProvider.notifier)
+                                  .signOut(),
+                              child: Padding(
+                                padding: EdgeInsets.all(scale(8)),
+                                child: Tooltip(
+                                  message: 'Trocar perfil',
+                                  child: ProfileAvatar(
+                                    avatar: p.avatar,
+                                    size: scale(30),
+                                  ),
                                 ),
                               ),
                             ),
