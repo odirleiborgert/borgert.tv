@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'channel.dart';
+import 'channel_prefs.dart';
 import 'epg/epg_guide.dart';
 import 'vod/favorites.dart';
 import 'vod/watch_history.dart';
@@ -137,6 +138,37 @@ class Storage {
       _writeAtomic(_lastChannel, url);
 
   File get _progress => File('${dir.path}/progress.json');
+  File get _channelFavorites => File('${dir.path}/favorites_channels.json');
+  File get _recentChannels => File('${dir.path}/recent_channels.json');
+
+  Future<Favorites> loadChannelFavorites() async {
+    try {
+      if (!await _channelFavorites.exists()) return Favorites.empty;
+      return Favorites.fromJson(
+        jsonDecode(await _channelFavorites.readAsString()),
+      );
+    } catch (_) {
+      return Favorites.empty;
+    }
+  }
+
+  Future<void> saveChannelFavorites(Favorites f) =>
+      _writeAtomic(_channelFavorites, jsonEncode(f.toJson()));
+
+  Future<RecentChannels> loadRecentChannels() async {
+    try {
+      if (!await _recentChannels.exists()) return RecentChannels.empty;
+      return RecentChannels.fromJson(
+        jsonDecode(await _recentChannels.readAsString()),
+      );
+    } catch (_) {
+      return RecentChannels.empty;
+    }
+  }
+
+  Future<void> saveRecentChannels(RecentChannels r) =>
+      _writeAtomic(_recentChannels, jsonEncode(r.toJson()));
+
   File get _favorites => File('${dir.path}/favorites_vod.json');
 
   /// Onde parou em cada filme/episódio.
@@ -223,6 +255,8 @@ class Storage {
       _epg,
       _progress,
       _favorites,
+      _channelFavorites,
+      _recentChannels,
     ]) {
       if (await f.exists()) await f.delete();
     }
