@@ -17,7 +17,7 @@ final baseDirProvider = FutureProvider<Directory>(
 /// Armazenamento do perfil ativo (compartilhados continuam na principal).
 final storageProvider = FutureProvider<Storage>((ref) async {
   final base = await ref.watch(baseDirProvider.future);
-  final id = ref.watch(activeProfileProvider) ?? kMainProfileId;
+  final id = ref.watch(effectiveProfileIdProvider);
   return Storage(base, profileDir: profileDirFor(base, id));
 });
 

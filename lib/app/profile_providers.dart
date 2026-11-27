@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/profiles.dart';
 import 'providers.dart';
+import 'watch_providers.dart';
 
 /// Perfis da casa (em `profiles.json` na pasta principal).
 final profileStoreProvider = FutureProvider<ProfileStore>(
@@ -41,8 +42,16 @@ class ProfilesNotifier extends AsyncNotifier<ProfileList> {
     final current = state.value ?? await future;
     if (current.profiles.length <= 1 || current.byId(id) == null) return;
     final next = current.remove(id);
-    final active = ref.read(activeProfileProvider);
-    if (active == id) ref.read(activeProfileProvider.notifier).signOut();
+    // Perfil em uso (com 2+ perfis: o escolhido ou, sem escolha, o Principal).
+    final inUse = ref.read(activeProfileProvider) ?? kMainProfileId;
+    if (inUse == id) {
+      // Grava o pendente e espera a fila do perfil antes de apagar, senão
+      // uma gravação atrasada recriaria os arquivos dele.
+      final old = await ref.read(storageProvider.future);
+      await ref.read(watchHistoryProvider.notifier).flush();
+      await old.idle;
+      ref.read(activeProfileProvider.notifier).signOut();
+    }
     await _save(next);
     await (await _store).deleteData(id);
   }
@@ -63,3 +72,16 @@ class ActiveProfileNotifier extends Notifier<String?> {
   /// Volta para "Quem está assistindo?".
   void signOut() => state = null;
 }
+
+/// Perfil cujos dados estão em uso: o escolhido; sem escolha, o único perfil
+/// (que pode não ser o Principal, se ele foi apagado); senão o Principal.
+final effectiveProfileIdProvider = Provider<String>((ref) {
+  final active = ref.watch(activeProfileProvider);
+  if (active != null) return active;
+  final only = ref.watch(
+    profilesProvider.select(
+      (a) => a.value?.profiles.length == 1 ? a.value!.profiles.first.id : null,
+    ),
+  );
+  return only ?? kMainProfileId;
+});

@@ -18,28 +18,45 @@ final watchHistoryProvider =
 class WatchHistoryNotifier extends AsyncNotifier<WatchHistory> {
   Timer? _saveTimer;
 
-  /// Armazenamento do perfil de onde este histórico veio.
-  late Storage _storage;
+  /// Armazenamento do perfil cujo histórico está em `state` (null enquanto
+  /// carrega: nesse intervalo `state` ainda pode ser de outro perfil).
+  Storage? _storage;
 
-  /// Último estado ainda não gravado (lido no descarte, onde `state` não vale).
+  /// Mudança ainda não gravada e o armazenamento a que ela pertence —
+  /// guardados juntos, para nunca gravar o histórico de um perfil no outro.
   WatchHistory? _unsaved;
+  Storage? _unsavedTo;
 
   @override
   Future<WatchHistory> build() async {
+    _storage = null;
     ref.onDispose(() {
-      // Trocou de perfil com gravação pendente: grava no perfil antigo.
-      if (_saveTimer != null) {
-        _saveTimer!.cancel();
-        _saveTimer = null;
-        final h = _unsaved;
-        if (h != null) _storage.saveWatchHistory(h).catchError((Object _) {});
+      // Trocou de perfil com gravação pendente: grava no perfil de origem.
+      _saveTimer?.cancel();
+      _saveTimer = null;
+      final h = _unsaved, to = _unsavedTo;
+      _unsaved = null;
+      _unsavedTo = null;
+      if (h != null && to != null) {
+        to.saveWatchHistory(h).catchError((Object _) {});
       }
     });
-    _storage = await ref.watch(storageProvider.future);
-    return _storage.loadWatchHistory();
+    final s = await ref.watch(storageProvider.future);
+    final h = await s.loadWatchHistory();
+    _storage = s;
+    return h;
   }
 
-  WatchHistory get _current => state.value ?? WatchHistory.empty;
+  /// Histórico pronto do perfil atual; null enquanto carrega.
+  WatchHistory? get _ready =>
+      _storage == null || state.isLoading ? null : state.value;
+
+  void _changed(WatchHistory h) {
+    state = AsyncData(h);
+    _unsaved = h;
+    _unsavedTo = _storage;
+    _saveTimer ??= Timer(const Duration(seconds: 2), flush);
+  }
 
   /// Registra a posição; o disco é gravado no máximo a cada 2 s.
   void record({
@@ -49,8 +66,10 @@ class WatchHistoryNotifier extends AsyncNotifier<WatchHistory> {
     required String url,
     String? seriesKey,
   }) {
-    state = AsyncData(
-      _current.record(
+    final h = _ready;
+    if (h == null) return; // carregando (abrindo/trocando de perfil)
+    _changed(
+      h.record(
         WatchEntry(
           key: key,
           position: position,
@@ -61,41 +80,39 @@ class WatchHistoryNotifier extends AsyncNotifier<WatchHistory> {
         ),
       ),
     );
-    _unsaved = state.value;
-    _saveTimer ??= Timer(const Duration(seconds: 2), flush);
   }
 
   /// Tira do Continuar assistindo (volta se assistir de novo).
   void dismiss(String key) {
+    final h = _ready;
+    if (h == null) return;
     // Vale até o último registro, mesmo com relógio adiantado/atrasado.
-    final h = _current;
     var at = DateTime.now();
     for (final e in h.entries.values) {
       if ((e.key == key || e.seriesKey == key) && e.updatedAt.isAfter(at)) {
         at = e.updatedAt;
       }
     }
-    state = AsyncData(h.dismiss(key, at));
-    _unsaved = state.value;
-    _saveTimer ??= Timer(const Duration(seconds: 2), flush);
+    _changed(h.dismiss(key, at));
   }
 
-  /// Grava agora.
+  /// Grava agora o que está pendente, no perfil de onde veio.
   Future<void> flush() async {
     _saveTimer?.cancel();
     _saveTimer = null;
-    final h = state.value;
+    final h = _unsaved, to = _unsavedTo;
     _unsaved = null;
-    if (h == null) return;
-    await future.then((_) {}, onError: (Object _) {});
-    await _storage.saveWatchHistory(h);
+    _unsavedTo = null;
+    if (h == null || to == null) return;
+    await to.saveWatchHistory(h);
   }
 
   /// "Limpar histórico".
   Future<void> clear() async {
     // Ainda carregando: espera, senão a carga traria o histórico de volta.
     await future.then((_) {}, onError: (Object _) {});
-    state = const AsyncData(WatchHistory.empty);
+    if (_storage == null) return;
+    _changed(WatchHistory.empty);
     await flush();
   }
 }

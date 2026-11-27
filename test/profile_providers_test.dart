@@ -98,4 +98,55 @@ void main() {
     expect((await ProfileStore(base).load()).profiles.length, 1);
     expect((await c.read(watchHistoryProvider.future)).entries, isEmpty);
   });
+
+  test('gravação pendente que dispara depois de sair do perfil fica no perfil certo', () async {
+    final (c, base) = make();
+    final bia = await addBia(c);
+    await c.read(activeProfileProvider.notifier).select(bia);
+    await c.read(watchHistoryProvider.future);
+    record(c, 'filme-bia'); // debounce de 2 s
+    c.read(activeProfileProvider.notifier).signOut(); // ninguém ouvindo
+    await Future<void>.delayed(const Duration(milliseconds: 2400));
+    expect(
+      (await Storage(base).loadWatchHistory()).entries,
+      isEmpty,
+      reason: 'não vai para o Principal',
+    );
+    final biaStore = Storage(base, profileDir: profileDirFor(base, bia));
+    expect((await biaStore.loadWatchHistory()).entries.keys, ['filme-bia']);
+  });
+
+  test(
+    'apagar o Principal: o perfil que sobrou continua com os dados dele',
+    () async {
+      final (c, _) = make();
+      final bia = await addBia(c);
+      await c.read(activeProfileProvider.notifier).select(bia);
+      await c.read(watchHistoryProvider.future);
+      record(c, 'filme-bia');
+      await c.read(watchHistoryProvider.notifier).flush();
+      await c.read(profilesProvider.notifier).remove(kMainProfileId);
+      c
+          .read(activeProfileProvider.notifier)
+          .signOut(); // como abrir o app de novo
+      expect((await c.read(watchHistoryProvider.future)).entries.keys, [
+        'filme-bia',
+      ]);
+    },
+  );
+
+  test(
+    'apagar o perfil ativo com gravação pendente não recria a pasta dele',
+    () async {
+      final (c, base) = make();
+      final bia = await addBia(c);
+      await c.read(activeProfileProvider.notifier).select(bia);
+      await c.read(watchHistoryProvider.future);
+      record(c, 'filme-bia');
+      await c.read(profilesProvider.notifier).remove(bia);
+      await Future<void>.delayed(const Duration(milliseconds: 2400));
+      expect(profileDirFor(base, bia).existsSync(), isFalse);
+      expect((await Storage(base).loadWatchHistory()).entries, isEmpty);
+    },
+  );
 }
