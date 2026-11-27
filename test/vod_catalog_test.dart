@@ -31,6 +31,45 @@ void main() {
     expect(c.series, isEmpty);
   });
 
+  test('mesmo endereço em duas categorias vira uma versão só', () {
+    Channel at(String group) => Channel(
+      number: ++_n,
+      name: 'Duna (2021)',
+      url: 'http://v/duna.mp4',
+      group: group,
+    );
+    final c = buildCatalog([at('Lançamentos'), at('Ficção')]);
+    expect(c.movies.single.sources.length, 1);
+    expect(c.movies.single.sources.single.label, 'Original');
+  });
+
+  test('cópias sem marcador ganham nomes diferentes', () {
+    final c = buildCatalog([
+      item('Duna (2021)', 'Lançamentos'),
+      item('Duna (2021)', 'Ficção'),
+      item('Duna (2021) [Dublado]', 'Ficção'),
+      item('Duna (2021) [Dublado]', 'Ficção'),
+    ]);
+    expect(c.movies.single.sources.map((x) => x.label), [
+      'Original · Lançamentos',
+      'Original · Ficção',
+      'Dublado · opção 1',
+      'Dublado · opção 2',
+    ]);
+  });
+
+  test('episódio repetido em duas listas: nomes diferentes', () {
+    final c = buildCatalog([
+      item('Dark S01E01', 'Séries | Netflix'),
+      item('Dark S01E01', 'Séries | Suspense'),
+    ]);
+    final ep = c.series.single.seasons[1]!.single;
+    expect(ep.sources.map((x) => x.label), [
+      'Original · Séries | Netflix',
+      'Original · Séries | Suspense',
+    ]);
+  });
+
   test('episódios de grupos diferentes vão para a mesma série, ordenados', () {
     final c = buildCatalog([
       item('Dark S02E01', 'Séries | Netflix'),

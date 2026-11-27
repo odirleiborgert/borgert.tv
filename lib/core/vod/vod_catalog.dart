@@ -193,14 +193,14 @@ VodCatalog buildCatalog(List<Channel> items) {
       (acc.episodes['${t.season}|${t.episode}'] ??= _EpisodeAcc(
         t.season!,
         t.episode!,
-      )).sources.add(source);
+      )).sources.add(source, c.group);
     } else {
       final acc = movies.putIfAbsent(
         t.key,
         () => _MovieAcc(t.name, t.year, c.group),
       );
       acc.logo ??= c.logo;
-      acc.sources.add(source);
+      acc.sources.add(source, c.group);
     }
   }
 
@@ -213,7 +213,7 @@ VodCatalog buildCatalog(List<Channel> items) {
           year: e.value.year,
           group: e.value.group,
           logo: e.value.logo,
-          sources: e.value.sources,
+          sources: e.value.sources.build(),
         ),
     ],
     series: [for (final e in series.entries) _buildSeries(e.key, e.value)],
@@ -228,7 +228,7 @@ VodSeries _buildSeries(String key, _SeriesAcc acc) {
         seriesKey: key,
         season: ep.season,
         episode: ep.episode,
-        sources: ep.sources,
+        sources: ep.sources.build(),
       ),
     );
   }
@@ -258,7 +258,7 @@ class _MovieAcc {
   final int? year;
   final String group;
   String? logo;
-  final sources = <VodSource>[];
+  final sources = _Sources();
 }
 
 class _SeriesAcc {
@@ -275,5 +275,54 @@ class _EpisodeAcc {
   _EpisodeAcc(this.season, this.episode);
   final int season;
   final int episode;
-  final sources = <VodSource>[];
+  final sources = _Sources();
+}
+
+/// Versões de um título: o mesmo endereço (o título em duas categorias) entra
+/// uma vez só; rótulos repetidos ganham a categoria ou um número, para o
+/// "Escolha a versão" não mostrar "Original" duas vezes.
+class _Sources {
+  final _list = <VodSource>[];
+  final _groups = <String>[];
+  final _urls = <String>{};
+
+  void add(VodSource s, String group) {
+    if (!_urls.add(s.url)) return;
+    _list.add(s);
+    _groups.add(group);
+  }
+
+  List<VodSource> build() {
+    final count = <String, int>{};
+    for (final s in _list) {
+      count[s.label] = (count[s.label] ?? 0) + 1;
+    }
+    if (count.values.every((n) => n == 1)) return _list;
+    final out = <VodSource>[];
+    final seen = <String, int>{};
+    for (var i = 0; i < _list.length; i++) {
+      final s = _list[i];
+      if (count[s.label] == 1) {
+        out.add(s);
+        continue;
+      }
+      final same = [
+        for (var j = 0; j < _list.length; j++)
+          if (_list[j].label == s.label) _groups[j],
+      ];
+      final label = same.toSet().length == same.length
+          ? '${s.label} · ${_groups[i]}'
+          : '${s.label} · opção ${seen[s.label] = (seen[s.label] ?? 0) + 1}';
+      out.add(
+        VodSource(
+          url: s.url,
+          label: label,
+          logo: s.logo,
+          userAgent: s.userAgent,
+          referrer: s.referrer,
+        ),
+      );
+    }
+    return out;
+  }
 }
