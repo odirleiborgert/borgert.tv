@@ -8,6 +8,8 @@ import '../core/vod/title_parser.dart';
 import '../core/vod/tmdb.dart';
 import '../core/vod/vod_catalog.dart';
 import '../core/xtream.dart';
+import '../core/parental.dart';
+import 'parental_providers.dart';
 import 'providers.dart';
 
 /// Chave do TMDB embutida no build (--dart-define-from-file=secrets.json).
@@ -27,8 +29,17 @@ final tmdbRepositoryProvider = FutureProvider<TmdbRepository>((ref) async {
   return repo;
 });
 
-/// Filmes e séries da lista; null sem lista de filmes e séries.
+/// Filmes e séries que o perfil em uso pode ver; null sem lista.
 final vodCatalogProvider = FutureProvider<VodCatalog?>((ref) async {
+  final raw = await ref.watch(rawVodCatalogProvider.future);
+  // Espera o bloqueio carregar: senão o catálogo muda logo depois.
+  await ref.watch(parentalProvider.future);
+  final rule = ref.watch(contentRuleProvider);
+  return raw == null ? null : filterCatalog(raw, rule);
+});
+
+/// Todos os filmes e séries da lista, sem filtro.
+final rawVodCatalogProvider = FutureProvider<VodCatalog?>((ref) async {
   final playlist = await ref.watch(vodPlaylistProvider.future);
   if (playlist == null) return null;
   final episodes = await ref.watch(xtreamEpisodesProvider.future);

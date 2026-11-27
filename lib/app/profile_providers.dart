@@ -26,16 +26,22 @@ class ProfilesNotifier extends AsyncNotifier<ProfileList> {
   }
 
   /// Novo perfil; null se o nome é vazio ou já há [kMaxProfiles].
-  Future<Profile?> add(String name, int avatar) async {
-    final next = (state.value ?? await future).add(name, avatar);
+  Future<Profile?> add(String name, int avatar, {bool kids = false}) async {
+    final next = (state.value ?? await future).add(name, avatar, kids: kids);
     if (next == null) return null;
     await _save(next);
     return next.profiles.last;
   }
 
-  Future<void> edit(String id, {String? name, int? avatar}) async => _save(
-    (state.value ?? await future).update(id, name: name, avatar: avatar),
-  );
+  Future<void> edit(String id, {String? name, int? avatar, bool? kids}) async =>
+      _save(
+        (state.value ?? await future).update(
+          id,
+          name: name,
+          avatar: avatar,
+          kids: kids,
+        ),
+      );
 
   /// Apaga o perfil e os dados pessoais dele (nunca o último).
   Future<void> remove(String id) async {

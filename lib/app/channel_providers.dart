@@ -4,6 +4,7 @@ import '../core/channel.dart';
 import '../core/channel_prefs.dart';
 import '../core/storage.dart';
 import '../core/vod/favorites.dart';
+import 'parental_providers.dart';
 import 'providers.dart';
 
 /// Canais favoritos (chaves), mais recente primeiro.
@@ -51,13 +52,13 @@ class RecentChannelsNotifier extends AsyncNotifier<RecentChannels> {
 }
 
 final favoriteChannelsProvider = FutureProvider<List<Channel>>((ref) async {
-  final p = await ref.watch(playlistProvider.future);
+  final all = await ref.watch(channelsProvider.future);
   final f = await ref.watch(channelFavoritesProvider.future);
-  return p == null ? const [] : channelsForKeys(p.channels, f.keys);
+  return channelsForKeys(all, f.keys);
 });
 
 final recentChannelListProvider = FutureProvider<List<Channel>>((ref) async {
-  final p = await ref.watch(playlistProvider.future);
+  final all = await ref.watch(channelsProvider.future);
   final r = await ref.watch(recentChannelsProvider.future);
-  return p == null ? const [] : channelsForKeys(p.channels, r.keys);
+  return channelsForKeys(all, r.keys);
 });

@@ -108,16 +108,19 @@ bool _allowsGroup(String group, ContentRule rule) => switch (rule) {
 /// Catálogo só com o que a regra permite (o mesmo objeto se [ContentRule.all]).
 VodCatalog filterCatalog(VodCatalog c, ContentRule rule) {
   if (rule == ContentRule.all) return c;
-  return VodCatalog(
-    movies: [
-      for (final m in c.movies)
-        if (_allowsGroup(m.group, rule)) m,
-    ],
-    series: [
-      for (final s in c.series)
-        if (_allowsGroup(s.group, rule)) s,
-    ],
-  );
+  final movies = [
+    for (final m in c.movies)
+      if (_allowsGroup(m.group, rule)) m,
+  ];
+  final series = [
+    for (final s in c.series)
+      if (_allowsGroup(s.group, rule)) s,
+  ];
+  // Nada saiu: mesmo objeto (quem depende dele não recalcula à toa).
+  if (movies.length == c.movies.length && series.length == c.series.length) {
+    return c;
+  }
+  return VodCatalog(movies: movies, series: series);
 }
 
 /// Exatamente 4 dígitos.
