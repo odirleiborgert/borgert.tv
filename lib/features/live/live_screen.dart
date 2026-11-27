@@ -12,15 +12,16 @@ import '../../app/epg_provider.dart';
 import '../../app/providers.dart';
 import '../../core/channel.dart';
 import '../../core/channel_prefs.dart';
+import '../../core/epg/epg_guide.dart';
+import '../../app/ui_scale.dart';
 import '../../widgets/focusable_tile.dart';
-import '../epg/epg_settings_dialog.dart';
-import '../epg/now_next.dart';
 import '../epg/schedule_panel.dart';
 import '../player/player_keys.dart';
 import '../player/player_screen.dart';
 import 'channel_number_overlay.dart';
 import 'channel_search_screen.dart';
 import 'channel_logo.dart';
+import 'live_preview.dart';
 
 const kAllGroups = 'Todos';
 const kFavoritesGroup = '★ Favoritos';
@@ -101,6 +102,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 
   /// Número digitado: abre o canal na lista completa ou avisa.
   void _openNumber(int n) {
+    // Busca, guia ou player por cima (abertos pela barra): ignora o número.
+    if (!mounted || !(ModalRoute.isCurrentOf(context) ?? true)) return;
     final all = ref.read(channelsProvider).value ?? const <Channel>[];
     final c = channelByNumber(all, n);
     if (c == null) {
@@ -132,6 +135,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   }
 
   List<Channel> _visible = const [];
+
+  /// Canal com foco na lista (para a prévia).
+  Channel? _focusedPreview;
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
@@ -169,11 +175,23 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final favKeys = ref.watch(channelFavoritesProvider).value;
     if (!_ready) return const Scaffold();
 
+    // Categorias da lista com a contagem; Todos vai para o fim.
+    final counts = <String, int>{};
+    for (final c in channels) {
+      counts[c.group] = (counts[c.group] ?? 0) + 1;
+    }
     final groups = [
       if (favorites.isNotEmpty) kFavoritesGroup,
       if (recents.isNotEmpty) kRecentsGroup,
-      ...groupsOf(channels),
+      ...counts.keys,
+      kAllGroups,
     ];
+    int countOf(String g) => switch (g) {
+      kAllGroups => channels.length,
+      kFavoritesGroup => favorites.length,
+      kRecentsGroup => recents.length,
+      _ => counts[g] ?? 0,
+    };
     // Categoria que esvaziou (ex.: último favorito desmarcado) volta a Todos.
     if (!groups.contains(_group)) _group = kAllGroups;
     final group = _group;
@@ -190,164 +208,91 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       initialScrollOffset: (focusIndex - 3).clamp(0, 1 << 30) * _rowExtent,
     );
 
+    // Prévia: o canal focado, se está na lista; senão o que ganharia o foco.
+    final focused = _focusedPreview;
+    final previewChannel = focused != null && visible.contains(focused)
+        ? focused
+        : (visible.isEmpty ? null : visible[focusIndex]);
+    final wide =
+        MediaQuery.sizeOf(context).width >= 900 && !UiScale.of(context).isPhone;
+
     return Scaffold(
       body: Focus(
         onKeyEvent: _onKey,
         child: Stack(
           children: [
             SafeArea(
-              child: Column(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-                    child: Row(
-                      children: [
-                        const Spacer(),
-                        IconButton(
-                          tooltip: 'Buscar canais',
-                          onPressed: _openSearch,
-                          icon: const Icon(Icons.search),
-                        ),
-                        TextButton.icon(
-                          onPressed: () {
-                            _number.cancel();
-                            showEpgSettingsDialog(context);
-                          },
-                          icon: const Icon(Icons.event_note),
-                          label: const Text('Guia'),
-                        ),
-                      ],
+                  SizedBox(
+                    width: 230,
+                    child: FocusTraversalGroup(
+                      child: ListView(
+                        padding: const EdgeInsets.all(12),
+                        children: [
+                          for (final g in groups)
+                            FocusableTile(
+                              selected: g == group,
+                              onSelect: () => setState(() => _group = g),
+                              child: _GroupRow(
+                                name: g,
+                                count: countOf(g),
+                                selected: g == group,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          width: 240,
-                          child: FocusTraversalGroup(
-                            child: ListView(
+                    flex: 5,
+                    child: FocusTraversalGroup(
+                      child: visible.isEmpty
+                          ? const Center(
+                              child: Text('Nenhum canal nesta categoria'),
+                            )
+                          : ListView.builder(
+                              key: ValueKey(group),
+                              controller: group == kAllGroups ? _scroll : null,
                               padding: const EdgeInsets.all(12),
-                              children: [
-                                for (final g in groups)
-                                  FocusableTile(
-                                    selected: g == group,
-                                    onSelect: () => setState(() => _group = g),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 12,
-                                      ),
-                                      child: Text(
-                                        g,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                              itemExtent: _rowExtent,
+                              itemCount: visible.length,
+                              itemBuilder: (context, i) {
+                                final c = visible[i];
+                                final fav =
+                                    favKeys?.contains(channelKey(c)) ?? false;
+                                return _ChannelSlot(
+                                  index: i,
+                                  child: GestureDetector(
+                                    onLongPress: () => _toggleFavorite(c),
+                                    child: FocusableTile(
+                                      autofocus: i == focusIndex,
+                                      onFocused: () {
+                                        if (_focusedPreview != c) {
+                                          setState(() => _focusedPreview = c);
+                                        }
+                                      },
+                                      onSelect: () => _open(visible, i),
+                                      child: _ChannelRow(
+                                        channel: c,
+                                        favorite: fav,
                                       ),
                                     ),
                                   ),
-                              ],
+                                );
+                              },
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: FocusTraversalGroup(
-                            child: visible.isEmpty
-                                ? const Center(
-                                    child: Text('Nenhum canal nesta categoria'),
-                                  )
-                                : ListView.builder(
-                                    key: ValueKey(group),
-                                    controller: group == kAllGroups
-                                        ? _scroll
-                                        : null,
-                                    padding: const EdgeInsets.all(12),
-                                    itemExtent: _rowExtent,
-                                    itemCount: visible.length,
-                                    itemBuilder: (context, i) {
-                                      final c = visible[i];
-                                      final fav =
-                                          favKeys?.contains(channelKey(c)) ??
-                                          false;
-                                      return _ChannelSlot(
-                                        index: i,
-                                        child: GestureDetector(
-                                          onLongPress: () => _toggleFavorite(c),
-                                          child: FocusableTile(
-                                            autofocus: i == focusIndex,
-                                            onSelect: () => _open(visible, i),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                  ),
-                                              child: Row(
-                                                children: [
-                                                  SizedBox(
-                                                    width: 48,
-                                                    child: Text(
-                                                      '${c.number}',
-                                                      style: const TextStyle(
-                                                        color:
-                                                            Brand.textSecondary,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  ChannelLogo(channel: c),
-                                                  const SizedBox(width: 14),
-                                                  Expanded(
-                                                    child: Column(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
-                                                      children: [
-                                                        Row(
-                                                          children: [
-                                                            Flexible(
-                                                              child: Text(
-                                                                c.name,
-                                                                maxLines: 1,
-                                                                overflow:
-                                                                    TextOverflow
-                                                                        .ellipsis,
-                                                              ),
-                                                            ),
-                                                            if (fav) ...[
-                                                              const SizedBox(
-                                                                width: 6,
-                                                              ),
-                                                              const Text(
-                                                                '★',
-                                                                style: TextStyle(
-                                                                  color: Brand
-                                                                      .accent,
-                                                                ),
-                                                              ),
-                                                            ],
-                                                          ],
-                                                        ),
-                                                        NowNext(
-                                                          channel: c,
-                                                          compact: true,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
+                  if (wide)
+                    Expanded(
+                      flex: 4,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 28, 12),
+                        child: LivePreview(channel: previewChannel),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -359,6 +304,126 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Categoria com a contagem; a escolhida ganha a barrinha verde-água.
+class _GroupRow extends StatelessWidget {
+  const _GroupRow({
+    required this.name,
+    required this.count,
+    required this.selected,
+  });
+  final String name;
+  final int count;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      border: Border(
+        left: BorderSide(
+          color: selected ? Brand.accent : Colors.transparent,
+          width: 3,
+        ),
+      ),
+    ),
+    padding: const EdgeInsets.fromLTRB(11, 12, 12, 12),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: name == kFavoritesGroup
+                ? const TextStyle(color: Brand.accent)
+                : null,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '$count',
+          style: const TextStyle(color: Brand.textDisabled, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Linha do canal: número, logo, nome, ★ e o programa de agora.
+class _ChannelRow extends ConsumerWidget {
+  const _ChannelRow({required this.channel, required this.favorite});
+  final Channel channel;
+  final bool favorite;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = channel;
+    final guide = ref.watch(epgProvider).value;
+    final now = ref.watch(clockProvider)();
+    final current = guide?.nowFor(c.url, now);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            child: Text(
+              '${c.number}',
+              style: const TextStyle(color: Brand.textSecondary),
+            ),
+          ),
+          ChannelLogo(channel: c),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        c.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (favorite) ...[
+                      const SizedBox(width: 6),
+                      const Text('★', style: TextStyle(color: Brand.accent)),
+                    ],
+                  ],
+                ),
+                if (current != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    current.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Brand.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: 180,
+                    child: LinearProgressIndicator(
+                      value: progressOf(current, now),
+                      minHeight: 3,
+                      color: Brand.accent,
+                      backgroundColor: Colors.white12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

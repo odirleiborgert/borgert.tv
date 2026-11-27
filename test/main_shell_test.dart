@@ -5,6 +5,7 @@ import 'package:bbox/app/vod_providers.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/features/lists/lists_screen.dart';
 import 'package:bbox/features/vod/search_screen.dart';
+import 'package:bbox/features/live/channel_search_screen.dart';
 import 'package:bbox/features/live/live_screen.dart';
 import 'package:bbox/features/onboarding/welcome_screen.dart';
 import 'package:bbox/main.dart';
@@ -137,6 +138,23 @@ void main() {
     await pumpHome(tester, MemoryStorage()..playlist = pl());
     final ctx = tester.element(find.byType(LiveScreen));
     expect(MediaQuery.paddingOf(ctx).top, 0);
+  });
+
+  testWidgets('barra do topo no Ao vivo tem Buscar canais e Guia', (
+    tester,
+  ) async {
+    await pumpHome(tester, MemoryStorage()..playlist = pl());
+    expect(find.byTooltip('Buscar canais'), findsOneWidget);
+    expect(find.text('Guia'), findsOneWidget);
+    await tester.tap(find.byTooltip('Buscar canais'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChannelSearchScreen), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filmes'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Buscar canais'), findsNothing);
+    expect(find.text('Guia'), findsNothing);
   });
 }
 

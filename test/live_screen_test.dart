@@ -1,5 +1,9 @@
 import 'package:bbox/app/epg_provider.dart';
+import 'package:bbox/app/home_gate.dart';
+import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
+import 'package:bbox/app/vod_providers.dart';
+import 'package:bbox/features/live/live_preview.dart';
 import 'package:bbox/features/epg/schedule_panel.dart';
 import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/channel_prefs.dart';
@@ -10,6 +14,7 @@ import 'package:bbox/features/player/player_screen.dart';
 import 'package:bbox/features/live/channel_logo.dart';
 import 'package:bbox/features/live/live_screen.dart';
 import 'package:bbox/main.dart';
+import 'package:bbox/widgets/focusable_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,7 +110,8 @@ void main() {
   testWidgets('← vai para categorias, → volta aos canais', (tester) async {
     await pumpLive(tester);
     await press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(focusedText(), contains('Todos'));
+    // Todos fica no fim: ← cai na categoria da altura do canal.
+    expect(focusedText(), contains('Esportes'));
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedText(), contains('Esporte'));
   });
@@ -128,6 +134,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('J'), findsOneWidget);
   });
+
+  /// Ao vivo dentro das abas (lupa e Guia ficam na barra do topo).
+  Future<void> pumpShellWithGuide(WidgetTester tester) async {
+    final storage = MemoryStorage()
+      ..playlist = SavedPlaylist(
+        source: 's',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+        epgUrl: 'http://g/e.xml',
+      )
+      ..epg = sampleGuide();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageProvider.overrideWith((ref) async => storage),
+          profileStoreProvider.overrideWith(
+            (ref) async => MemoryProfileStore(),
+          ),
+          tmdbTokenProvider.overrideWithValue(''),
+          clockProvider.overrideWithValue(() => epgNow),
+          playChannelsProvider.overrideWithValue(
+            (context, list, i) async => opened.add((list, i)),
+          ),
+        ],
+        child: const BboxApp(home: HomeGate()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 
   Future<void> pumpLiveWithGuide(WidgetTester tester) async {
     final storage = MemoryStorage()
@@ -153,7 +188,9 @@ void main() {
   testWidgets('linha do canal mostra o programa atual', (tester) async {
     await pumpLiveWithGuide(tester);
     expect(find.text('Jornal da Band'), findsOneWidget);
-    expect(find.text('Sem programação'), findsNWidgets(2));
+    // Canal sem dados no guia: a linha mostra só o nome.
+    expect(find.text('Sem programação'), findsNothing);
+    expect(find.textContaining('a seguir'), findsNothing);
   });
 
   testWidgets('G abre a programação do canal focado', (tester) async {
@@ -166,7 +203,7 @@ void main() {
   });
 
   testWidgets('botão Guia abre as configurações do guia', (tester) async {
-    await pumpLiveWithGuide(tester);
+    await pumpShellWithGuide(tester);
     await tester.tap(find.text('Guia'));
     await tester.pumpAndSettle();
     expect(find.text('Guia de programação'), findsOneWidget);
@@ -174,7 +211,7 @@ void main() {
   });
 
   testWidgets('diálogo do guia: seta para baixo sai do campo', (tester) async {
-    await pumpLiveWithGuide(tester);
+    await pumpShellWithGuide(tester);
     await tester.tap(find.text('Guia'));
     await tester.pumpAndSettle();
     expect(
@@ -280,7 +317,7 @@ void main() {
   );
 
   testWidgets('lupa abre a busca', (tester) async {
-    await pumpLive(tester);
+    await pumpShellWithGuide(tester);
     await tester.tap(find.byTooltip('Buscar canais'));
     await tester.pumpAndSettle();
     expect(find.text('Buscar canais'), findsOneWidget);
@@ -301,7 +338,9 @@ void main() {
   testWidgets(
     'número digitado e depois abre outra tela: o número é cancelado',
     (tester) async {
-      await pumpLive(tester);
+      // A lupa fica na barra das abas: o Ao vivo não sabe que ela abriu.
+      await pumpShellWithGuide(tester);
+      opened.clear();
       await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
       await tester.pump();
       await tester.tap(find.byTooltip('Buscar canais'));
@@ -356,5 +395,100 @@ void main() {
     await press(tester, LogicalKeyboardKey.keyS);
     await press(tester, LogicalKeyboardKey.keyS);
     expect(storage.channelFavorites.keys, isEmpty);
+  });
+
+  group('três colunas', () {
+    Future<void> pumpWide(
+      WidgetTester tester, {
+      bool pushPlayer = false,
+    }) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final storage = MemoryStorage()
+        ..playlist = SavedPlaylist(
+          source: 's',
+          channels: sampleChannels,
+          updatedAt: DateTime(2026),
+        );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageProvider.overrideWith((ref) async => storage),
+            livePreviewVideoProvider.overrideWithValue(
+              (c, _) => Text('vídeo ${c.name}'),
+            ),
+            playChannelsProvider.overrideWithValue(
+              (context, list, i) => pushPlayer
+                  ? Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const Scaffold(body: Text('player')),
+                      ),
+                    )
+                  : Future.value(),
+            ),
+          ],
+          child: const BboxApp(home: LiveScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    LivePreview preview(WidgetTester tester) =>
+        tester.widget<LivePreview>(find.byType(LivePreview));
+
+    testWidgets('categorias com contagem e Todos no fim', (tester) async {
+      await pumpWide(tester);
+      double y(String t) => tester.getTopLeft(find.text(t).first).dy;
+      expect(y('Esportes'), lessThan(y('Notícias')));
+      expect(y('Notícias'), lessThan(y('Todos')));
+      Finder countIn(String g) => find.descendant(
+        of: find.ancestor(
+          of: find.text(g),
+          matching: find.byType(FocusableTile),
+        ),
+        matching: find.byType(Text),
+      );
+      String texts(String g) =>
+          [for (final e in countIn(g).evaluate()) (e.widget as Text).data]
+              .join(' ');
+      expect(texts('Esportes'), 'Esportes 2');
+      expect(texts('Notícias'), 'Notícias 1');
+      expect(texts('Todos'), 'Todos 3');
+    });
+
+    testWidgets('canal focado aparece na prévia e acompanha o foco', (
+      tester,
+    ) async {
+      await pumpWide(tester);
+      expect(preview(tester).channel!.name, 'Esporte 1');
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(preview(tester).channel!.name, 'Jornal');
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('vídeo Jornal'), findsOneWidget);
+    });
+
+    testWidgets('trocar de categoria: prévia mostra canal da categoria', (
+      tester,
+    ) async {
+      await pumpWide(tester);
+      await tester.tap(find.text('Notícias'));
+      await tester.pumpAndSettle();
+      expect(preview(tester).channel!.name, 'Jornal');
+    });
+
+    testWidgets('abrir o canal tira a prévia', (tester) async {
+      await pumpWide(tester, pushPlayer: true);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('vídeo Esporte 1'), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.text('player'), findsOneWidget);
+      expect(find.text('vídeo Esporte 1', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('sem prévia em largura estreita', (tester) async {
+      await pumpLive(tester);
+      expect(find.byType(LivePreview), findsNothing);
+    });
   });
 }

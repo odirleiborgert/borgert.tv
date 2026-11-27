@@ -7,6 +7,7 @@ import 'package:bbox/core/parental.dart';
 import 'package:bbox/core/profiles.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/features/lists/lists_screen.dart';
+import 'package:bbox/features/live/live_preview.dart';
 import 'package:bbox/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,6 +53,8 @@ Future<void> pumpApp(
         storageProvider.overrideWith((ref) async => storage),
         profileStoreProvider.overrideWith((ref) async => store),
         tmdbTokenProvider.overrideWithValue(''),
+        // Tela larga mostra a prévia do Ao vivo: sem mpv nos testes.
+        livePreviewVideoProvider.overrideWithValue((c, _) => const SizedBox()),
       ],
       child: BboxApp(home: home),
     ),

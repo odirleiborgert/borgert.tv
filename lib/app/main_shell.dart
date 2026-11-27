@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/storage.dart';
 import '../features/parental/pin_dialog.dart';
+import '../features/epg/epg_settings_dialog.dart';
 import '../features/lists/lists_screen.dart';
+import '../features/live/channel_search_screen.dart';
 import '../features/live/live_screen.dart';
 import '../features/onboarding/welcome_screen.dart';
 import '../features/vod/search_screen.dart';
@@ -160,6 +162,40 @@ class _MainShellState extends ConsumerState<MainShell> {
                             ),
                           ),
                           const Spacer(),
+                          if (_tab == 0 &&
+                              ref.watch(playlistProvider).value != null) ...[
+                            FocusableTile(
+                              onSelect: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const ChannelSearchScreen(),
+                                ),
+                              ),
+                              child: Padding(
+                                padding: EdgeInsets.all(scale(8)),
+                                child: Tooltip(
+                                  message: 'Buscar canais',
+                                  child: Icon(Icons.search, size: scale(26)),
+                                ),
+                              ),
+                            ),
+                            FocusableTile(
+                              onSelect: () => showEpgSettingsDialog(context),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: scale(10),
+                                  vertical: scale(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.event_note, size: scale(22)),
+                                    SizedBox(width: scale(6)),
+                                    const Text('Guia'),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                           if (_vodTab)
                             FocusableTile(
                               onSelect: _openSearch,
