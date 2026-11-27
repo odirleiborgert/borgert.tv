@@ -1,0 +1,268 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+import '../../app/brand.dart';
+import '../../app/epg_provider.dart';
+import '../../core/channel.dart';
+import '../../core/epg/epg_guide.dart';
+import '../epg/epg_format.dart';
+import 'channel_logo.dart';
+
+/// Espera o foco parar antes de abrir o vídeo (rolar a lista não abre streams).
+const kPreviewDelay = Duration(seconds: 1);
+const _previewTimeout = Duration(seconds: 15);
+
+/// Vídeo da prévia (substituível nos testes, onde o mpv não carrega).
+/// Chama `onError` se o canal não abrir.
+final livePreviewVideoProvider =
+    Provider<Widget Function(Channel channel, VoidCallback onError)>(
+      (ref) =>
+          (channel, onError) => _MpvPreview(
+            key: ValueKey(channel.url),
+            channel: channel,
+            onError: onError,
+          ),
+    );
+
+/// "faltam 1h45" / "faltam 25 min".
+String remainingLabel(Duration d) {
+  final min = (d.inSeconds / 60).ceil().clamp(1, 1 << 30);
+  if (min < 60) return 'faltam $min min';
+  return 'faltam ${min ~/ 60}h${(min % 60).toString().padLeft(2, '0')}';
+}
+
+/// Prévia do canal em foco: vídeo pequeno (depois de 1 s parado) e o guia.
+class LivePreview extends ConsumerStatefulWidget {
+  const LivePreview({super.key, required this.channel});
+  final Channel? channel;
+
+  @override
+  ConsumerState<LivePreview> createState() => _LivePreviewState();
+}
+
+class _LivePreviewState extends ConsumerState<LivePreview> {
+  Timer? _wait;
+
+  /// Canal cujo vídeo pode tocar (já esperou o tempo).
+  String? _readyUrl;
+  String? _failedUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _restart();
+  }
+
+  @override
+  void didUpdateWidget(LivePreview old) {
+    super.didUpdateWidget(old);
+    if (old.channel?.url != widget.channel?.url) _restart();
+  }
+
+  void _restart() {
+    _wait?.cancel();
+    _readyUrl = null;
+    final url = widget.channel?.url;
+    if (url == null) return;
+    _wait = Timer(kPreviewDelay, () {
+      if (mounted) setState(() => _readyUrl = url);
+    });
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.channel;
+    if (c == null) return const SizedBox.shrink();
+    // Player, busca ou diálogo por cima: a prévia para.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    final playing = onTop && _readyUrl == c.url && _failedUrl != c.url;
+
+    final guide = ref.watch(epgProvider).value;
+    final now = ref.watch(clockProvider)();
+    final current = guide?.nowFor(c.url, now);
+    final upcoming = guide?.upcomingFor(c.url, now, 3) ?? const [];
+    const dim = TextStyle(color: Brand.textSecondary, fontSize: 13);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AspectRatio(
+          aspectRatio: 16 / 9,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              color: Brand.surface,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (playing)
+                    ref.read(livePreviewVideoProvider)(c, () {
+                      if (mounted) setState(() => _failedUrl = c.url);
+                    })
+                  else
+                    Center(child: ChannelLogo(channel: c, size: 72)),
+                  if (playing)
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE63946),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'AO VIVO',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (current == null) ...[
+          Text(
+            c.name,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          const Text('Sem programação', style: dim),
+        ] else ...[
+          Text(
+            current.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${c.name} · ${hhmm(current.start)}–${hhmm(current.stop)} · '
+            '${remainingLabel(current.stop.difference(now))}',
+            style: dim,
+          ),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+            value: progressOf(current, now),
+            minHeight: 3,
+            color: Brand.accent,
+            backgroundColor: Colors.white12,
+          ),
+          if (current.description case final d?) ...[
+            const SizedBox(height: 10),
+            Text(
+              d,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: dim.copyWith(height: 1.35),
+            ),
+          ],
+        ],
+        if (upcoming.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text(
+            'A seguir',
+            style: TextStyle(
+              color: Brand.textDisabled,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final p in upcoming)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  SizedBox(width: 52, child: Text(hhmm(p.start), style: dim)),
+                  Expanded(
+                    child: Text(
+                      p.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Vídeo mpv do canal; avisa erro se falhar ou não mostrar imagem a tempo.
+class _MpvPreview extends StatefulWidget {
+  const _MpvPreview({super.key, required this.channel, required this.onError});
+  final Channel channel;
+  final VoidCallback onError;
+
+  @override
+  State<_MpvPreview> createState() => _MpvPreviewState();
+}
+
+class _MpvPreviewState extends State<_MpvPreview> {
+  late final Player _player = Player();
+  late final VideoController _video = VideoController(_player);
+  final List<StreamSubscription<Object?>> _subs = [];
+  Timer? _timeout;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _subs.add(
+      _player.stream.width.listen((w) {
+        if ((w ?? 0) > 0) _started = true;
+      }),
+    );
+    _subs.add(_player.stream.error.listen((_) => _fail()));
+    _timeout = Timer(_previewTimeout, () {
+      if (!_started) _fail();
+    });
+    final c = widget.channel;
+    final headers = <String, String>{
+      if (c.userAgent != null) 'User-Agent': c.userAgent!,
+      if (c.referrer != null) 'Referer': c.referrer!,
+    };
+    _player
+        .open(Media(c.url, httpHeaders: headers.isEmpty ? null : headers))
+        .catchError((Object _) => _fail());
+  }
+
+  void _fail() {
+    if (mounted) widget.onError();
+  }
+
+  @override
+  void dispose() {
+    _timeout?.cancel();
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Video(controller: _video, controls: NoVideoControls);
+}

@@ -65,4 +65,16 @@ void main() {
     expect(back.fetchedAt, guide.fetchedAt);
     expect(back.byChannel['u1'], guide.byChannel['u1']);
   });
+
+  test('upcomingFor devolve os próximos n depois do atual', () {
+    expect(guide.upcomingFor('u1', t(20, 40), 3).map((x) => x.title), [
+      'Futebol',
+      'Amanhã',
+    ]);
+    expect(guide.upcomingFor('u1', t(9), 2).map((x) => x.title), [
+      'Jornal',
+      'Especial',
+    ]);
+    expect(guide.upcomingFor('nada', t(9), 3), isEmpty);
+  });
 }

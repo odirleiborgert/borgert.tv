@@ -39,6 +39,12 @@ class EpgGuide {
     return null;
   }
 
+  /// Os próximos [n] programas que começam depois de [now].
+  List<Programme> upcomingFor(String url, DateTime now, int n) => [
+    for (final p in byChannel[url] ?? const <Programme>[])
+      if (p.start.isAfter(now)) p,
+  ].take(n).toList();
+
   /// Programas do dia local de [now], incluindo os que cruzam a meia-noite.
   List<Programme> dayFor(String url, DateTime now) {
     final l = now.toLocal();
