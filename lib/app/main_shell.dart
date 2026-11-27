@@ -20,7 +20,7 @@ import 'providers.dart';
 import 'shell_providers.dart';
 import 'ui_scale.dart';
 
-const kTabs = ['Ao vivo', 'Filmes', 'Séries', 'Listas'];
+const kTabs = ['Ao vivo', 'Filmes', 'Séries', 'Ajustes'];
 
 /// Barra de abas no topo + conteúdo da aba.
 class MainShell extends ConsumerStatefulWidget {
@@ -42,7 +42,7 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   late int _tab = widget.initialTab;
 
-  /// Perfil infantil (com 2+ perfis): sem a aba Listas.
+  /// Perfil infantil (com 2+ perfis): sem a aba Ajustes.
   bool get _kids {
     final many = (ref.watch(profilesProvider).value?.profiles.length ?? 1) > 1;
     return many && ref.watch(activeProfileIsKidsProvider);

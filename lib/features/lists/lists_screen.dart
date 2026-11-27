@@ -1,46 +1,255 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter/services.dart';
+
 import '../../app/brand.dart';
+import '../../app/epg_provider.dart';
+import '../../app/ui_scale.dart';
 import '../../app/providers.dart';
 import '../../app/watch_providers.dart';
 import '../../core/playlist_loader.dart';
 import '../../core/storage.dart';
 import '../../app/profile_providers.dart';
+import '../../widgets/back_on_esc.dart';
 import '../../widgets/focusable_tile.dart';
+import '../epg/epg_settings_dialog.dart';
 import '../onboarding/welcome_screen.dart';
 import '../parental/parental_card.dart';
 import '../parental/pin_dialog.dart';
+import '../profiles/profile_avatar.dart';
 import '../profiles/profiles_manage_screen.dart';
 
-/// As duas listas: canais e filmes e séries.
-class ListsScreen extends StatelessWidget {
+/// Seções da aba Ajustes.
+enum SettingsSection {
+  lists('Minhas listas', Icons.playlist_play),
+  guide('Guia de programação', Icons.event_note),
+  profiles('Perfis', Icons.people_outline),
+  parental('Controle parental', Icons.lock_outline),
+  history('Histórico', Icons.history),
+  about('Sobre', Icons.info_outline);
+
+  const SettingsSection(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+/// Aba Ajustes: menu de seções à esquerda, conteúdo à direita.
+/// No celular o menu ocupa a tela e a seção abre por cima.
+class ListsScreen extends ConsumerStatefulWidget {
   const ListsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(24),
-    children: const [
-      _ListCard(kind: PlaylistKind.channels),
-      SizedBox(height: 16),
-      _ListCard(kind: PlaylistKind.vod),
-      SizedBox(height: 16),
-      _ClearHistory(),
-      SizedBox(height: 16),
-      _ProfilesCard(),
-      SizedBox(height: 16),
-      ParentalCard(),
-      SizedBox(height: 24),
-      Text(
-        'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.',
-        style: TextStyle(color: Brand.textDisabled, fontSize: 12),
-      ),
-    ],
-  );
+  ConsumerState<ListsScreen> createState() => _ListsScreenState();
 }
 
+class _ListsScreenState extends ConsumerState<ListsScreen> {
+  SettingsSection _section = SettingsSection.lists;
+
+  /// Voltando do conteúdo com ←: o menu não troca de seção no caminho.
+  bool _redirecting = false;
+  late final _menuNodes = [
+    for (final s in SettingsSection.values)
+      FocusNode(debugLabel: 'ajustes-${s.name}'),
+  ];
+
+  @override
+  void dispose() {
+    for (final n in _menuNodes) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  void _openPage(SettingsSection s) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => BackOnEsc(
+        // Foco na página: Esc/Voltar chegam mesmo sem botões na seção.
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            appBar: AppBar(title: Text(s.label)),
+            body: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [_SectionBody(section: s)],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// ← no conteúdo: se sair dele, volta para a seção aberta no menu
+  /// (e não para a que estiver na mesma altura).
+  KeyEventResult _onContentKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.arrowLeft) {
+      return KeyEventResult.ignored;
+    }
+    final keep = _section;
+    _redirecting = true;
+    FocusManager.instance.primaryFocus?.focusInDirection(
+      TraversalDirection.left,
+    );
+    // O foco muda num microtask: depois dele, se caiu no menu, vai para a
+    // seção que estava aberta.
+    scheduleMicrotask(() {
+      _redirecting = false;
+      if (!mounted) return;
+      final after = FocusManager.instance.primaryFocus;
+      if (_menuNodes.contains(after) && after != _menuNodes[keep.index]) {
+        _menuNodes[keep.index].requestFocus();
+      }
+    });
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = UiScale.of(context).isPhone;
+    final menu = FocusTraversalGroup(
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          for (final s in SettingsSection.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: FocusableTile(
+                focusNode: _menuNodes[s.index],
+                selected: !phone && s == _section,
+                // Conteúdo acompanha o foco (como os Ajustes da TV).
+                onFocused: phone
+                    ? null
+                    : () {
+                        if (!_redirecting && _section != s) {
+                          setState(() => _section = s);
+                        }
+                      },
+                onSelect: () =>
+                    phone ? _openPage(s) : setState(() => _section = s),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(s.icon, size: 20, color: Brand.textSecondary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          s.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (phone)
+                        const Icon(
+                          Icons.chevron_right,
+                          color: Brand.textDisabled,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (phone) return menu;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(width: 260, child: menu),
+        Expanded(
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _onContentKey,
+            child: FocusTraversalGroup(
+              child: ListView(
+                key: ValueKey(_section),
+                padding: const EdgeInsets.fromLTRB(16, 16, 32, 24),
+                children: [
+                  Text(
+                    _section.label,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _SectionBody(section: _section),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Conteúdo de cada seção.
+class _SectionBody extends ConsumerWidget {
+  const _SectionBody({required this.section});
+  final SettingsSection section;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => switch (section) {
+    SettingsSection.lists => const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ListCard(kind: PlaylistKind.channels),
+        SizedBox(height: 16),
+        _ListCard(kind: PlaylistKind.vod),
+      ],
+    ),
+    SettingsSection.guide =>
+      ref.watch(playlistProvider).value == null
+          ? const Text(
+              'Adicione uma lista de canais para usar o guia.',
+              style: TextStyle(color: Brand.textSecondary),
+            )
+          : const EpgSettingsPanel(),
+    SettingsSection.profiles => const _ProfilesSection(),
+    SettingsSection.parental => const ParentalCard(),
+    SettingsSection.history => const _HistorySection(),
+    SettingsSection.about => const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BrandLogo(size: 40),
+        SizedBox(height: 8),
+        Text('Versão $kAppVersion'),
+        SizedBox(height: 16),
+        Text(
+          'Este produto usa a API do TMDB, mas não é endossado nem '
+          'certificado pelo TMDB.',
+          style: TextStyle(color: Brand.textDisabled, fontSize: 12),
+        ),
+      ],
+    ),
+  };
+}
+
+/// Versão mostrada em Sobre (igual ao pubspec.yaml).
+const kAppVersion = '1.0.0';
+
 String _two(int n) => n.toString().padLeft(2, '0');
+
+/// Selo da lista: em dia (últimas 24 h) ou há quantos dias; arquivo: nada.
+(String, Color)? _freshness(SavedPlaylist p, DateTime now) {
+  if (p.isFile) return null;
+  final age = now.difference(p.updatedAt);
+  if (age < const Duration(hours: 24)) return ('● em dia', Brand.accent);
+  final days = age.inDays;
+  return (
+    '● atualizada há $days ${days == 1 ? 'dia' : 'dias'}',
+    const Color(0xFFFFB703),
+  );
+}
 
 String _origin(SavedPlaylist p) {
   if (p.xtream case final x?) return x.label;
@@ -163,6 +372,11 @@ class _ListCardState extends ConsumerState<_ListCard> {
               overflow: TextOverflow.ellipsis,
             ),
             Text('${p.channels.length} ${_isChannels ? 'canais' : 'títulos'}'),
+            if (_freshness(p, ref.watch(clockProvider)()) case (
+              final label,
+              final color,
+            ))
+              Text(label, style: TextStyle(color: color, fontSize: 13)),
             Text(
               'atualizada ${_two(p.updatedAt.day)}/${_two(p.updatedAt.month)} '
               '${_two(p.updatedAt.hour)}:${_two(p.updatedAt.minute)}',
@@ -216,6 +430,29 @@ class _ListCardState extends ConsumerState<_ListCard> {
   }
 }
 
+/// Quantos itens há no Continuar e o botão de apagar o histórico.
+class _HistorySection extends ConsumerWidget {
+  const _HistorySection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n =
+        (ref.watch(continueMoviesProvider).value?.length ?? 0) +
+        (ref.watch(continueSeriesProvider).value?.length ?? 0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$n no Continuar assistindo',
+          style: const TextStyle(color: Brand.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        const _ClearHistory(),
+      ],
+    );
+  }
+}
+
 /// Apaga onde parou em filmes e episódios (favoritos ficam).
 class _ClearHistory extends ConsumerWidget {
   const _ClearHistory();
@@ -223,7 +460,7 @@ class _ClearHistory extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Align(
     alignment: Alignment.centerLeft,
-    child: TextButton.icon(
+    child: FilledButton.icon(
       icon: const Icon(Icons.history),
       label: const Text('Limpar histórico'),
       onPressed: () async {
@@ -253,51 +490,65 @@ class _ClearHistory extends ConsumerWidget {
   );
 }
 
-/// Entrada para gerenciar os perfis da casa.
-class _ProfilesCard extends ConsumerWidget {
-  const _ProfilesCard();
+/// Perfis da casa e o botão de gerenciar (com senha, se houver).
+class _ProfilesSection extends ConsumerWidget {
+  const _ProfilesSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final n = ref.watch(profilesProvider).value?.profiles.length ?? 1;
-    return FocusableTile(
-      onSelect: () async {
-        if (!await confirmParentalPin(
-              context,
-              ref,
-              title: 'Gerenciar perfis',
-            ) ||
-            !context.mounted) {
-          return;
-        }
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const ProfilesManageScreen()),
-        );
-      },
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            const Icon(Icons.people_outline),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Perfis', style: TextStyle(fontSize: 18)),
-                  Text(
-                    n == 1
-                        ? '1 perfil · crie um para cada pessoa da casa'
-                        : '$n perfis · criar, renomear e apagar',
-                    style: const TextStyle(color: Brand.textSecondary),
+    final profiles = ref.watch(profilesProvider).value?.profiles ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final p in profiles)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                ProfileAvatar(avatar: p.avatar, size: 40),
+                const SizedBox(width: 14),
+                Text(p.name, style: const TextStyle(fontSize: 16)),
+                if (p.kids) ...[
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Brand.accent.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'infantil',
+                      style: TextStyle(color: Brand.accent, fontSize: 12),
+                    ),
                   ),
                 ],
-              ),
+              ],
             ),
-            const Icon(Icons.chevron_right),
-          ],
+          ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          icon: const Icon(Icons.edit),
+          label: const Text('Gerenciar perfis'),
+          onPressed: () async {
+            if (!await confirmParentalPin(
+                  context,
+                  ref,
+                  title: 'Gerenciar perfis',
+                ) ||
+                !context.mounted) {
+              return;
+            }
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ProfilesManageScreen(),
+              ),
+            );
+          },
         ),
-      ),
+      ],
     );
   }
 }

@@ -1,4 +1,10 @@
+import 'package:bbox/app/epg_provider.dart';
+import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
+import 'package:bbox/core/profiles.dart';
+import 'package:bbox/core/vod/watch_history.dart';
+import 'package:flutter/services.dart';
+import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/playlist_loader.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/core/xtream.dart';
@@ -12,6 +18,15 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
+
+var now = DateTime(2026, 11, 26, 12);
+var profiles = MemoryProfileStore();
+
+/// Toca numa seção do menu de Ajustes.
+Future<void> openSection(WidgetTester tester, String name) async {
+  await tester.tap(find.text(name).first);
+  await tester.pumpAndSettle();
+}
 
 Future<MemoryStorage> pumpLists(WidgetTester tester, {int status = 200}) async {
   final storage = MemoryStorage()
@@ -29,6 +44,8 @@ Future<MemoryStorage> pumpLists(WidgetTester tester, {int status = 200}) async {
     ProviderScope(
       overrides: [
         storageProvider.overrideWith((ref) async => storage),
+        profileStoreProvider.overrideWith((ref) async => profiles),
+        clockProvider.overrideWithValue(() => now),
         playlistLoaderProvider.overrideWithValue(
           PlaylistLoader(
             MockClient((_) async => http.Response('erro', status)),
@@ -91,7 +108,7 @@ void main() {
     tester,
   ) async {
     final storage = await pumpLists(tester);
-    await tester.scrollUntilVisible(find.text('Limpar histórico'), 200);
+    await openSection(tester, 'Histórico');
     await tester.tap(find.text('Limpar histórico'));
     await tester.pumpAndSettle();
     expect(find.text('Apagar o histórico de filmes e séries?'), findsOneWidget);
@@ -157,4 +174,182 @@ void main() {
     expect(field.controller!.text.contains('segredo'), isFalse);
     expect(find.textContaining('segredo'), findsNothing);
   });
+
+  group('Ajustes', () {
+    setUp(() {
+      now = DateTime(2026, 11, 26, 12);
+      profiles = MemoryProfileStore();
+    });
+
+    testWidgets('menu com as seções e Minhas listas aberta', (tester) async {
+      await pumpLists(tester);
+      for (final t in [
+        'Minhas listas',
+        'Guia de programação',
+        'Perfis',
+        'Controle parental',
+        'Histórico',
+        'Sobre',
+      ]) {
+        expect(find.text(t), findsWidgets, reason: t);
+      }
+      expect(find.text('3 canais'), findsOneWidget);
+      expect(find.text('Ligar'), findsNothing);
+    });
+
+    testWidgets('foco no menu troca a seção, → entra e ← volta', (
+      tester,
+    ) async {
+      await pumpLists(tester);
+      Focus.of(tester.element(find.text('Minhas listas').first)).requestFocus();
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 5; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Versão 1.0.0'), findsOneWidget);
+      expect(find.text('3 canais'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('no Continuar assistindo'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(focusedLabel(), 'Limpar histórico');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(focusedLabel(), 'Histórico');
+    });
+
+    testWidgets('selo em dia e atualizada há N dias', (tester) async {
+      now = DateTime(2026, 11, 26, 20);
+      await pumpLists(tester);
+      // Canais é link (selo); filmes é arquivo (sem selo).
+      expect(find.text('● em dia'), findsOneWidget);
+      now = DateTime(2026, 11, 29, 10);
+      await pumpLists(tester);
+      expect(find.text('● atualizada há 3 dias'), findsOneWidget);
+      now = DateTime(2026, 11, 27, 10);
+      await pumpLists(tester);
+      expect(find.text('● atualizada há 1 dia'), findsOneWidget);
+    });
+
+    testWidgets('Guia na seção mostra o endereço e os botões', (tester) async {
+      final storage = await pumpLists(tester);
+      storage.playlist = storage.playlist!.copyWith(epgUrl: 'http://g/e.xml');
+      await pumpListsWith(tester, storage);
+      await openSection(tester, 'Guia de programação');
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'http://g/e.xml');
+      expect(find.text('Salvar e atualizar'), findsOneWidget);
+    });
+
+    testWidgets('Guia sem lista de canais avisa', (tester) async {
+      final storage = await pumpLists(tester);
+      storage.playlist = null;
+      await pumpListsWith(tester, storage);
+      await openSection(tester, 'Guia de programação');
+      expect(
+        find.text('Adicione uma lista de canais para usar o guia.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Perfis mostra os perfis e o selo infantil', (tester) async {
+      profiles = MemoryProfileStore(
+        const ProfileList([
+          Profile(id: kMainProfileId, name: 'Principal', avatar: 0),
+          Profile(id: 'k', name: 'Bia', avatar: 2, kids: true),
+        ]),
+      );
+      await pumpLists(tester);
+      await openSection(tester, 'Perfis');
+      expect(find.text('Principal'), findsOneWidget);
+      expect(find.text('Bia'), findsOneWidget);
+      expect(find.text('infantil'), findsOneWidget);
+      expect(find.text('Gerenciar perfis'), findsOneWidget);
+    });
+
+    testWidgets('Histórico conta o Continuar', (tester) async {
+      final storage = await pumpLists(tester);
+      storage
+        ..vod = SavedPlaylist(
+          source: 'v',
+          channels: const [
+            Channel(
+              number: 1,
+              name: 'Matrix (1999)',
+              url: 'http://m',
+              group: 'A',
+            ),
+          ],
+          updatedAt: DateTime(2026, 11, 26),
+        )
+        ..history = WatchHistory.empty.record(
+          WatchEntry(
+            key: 'matrix|1999',
+            position: const Duration(minutes: 10),
+            duration: const Duration(minutes: 120),
+            updatedAt: DateTime(2026, 11, 26),
+            url: 'http://m',
+          ),
+        );
+      await pumpListsWith(tester, storage);
+      await openSection(tester, 'Histórico');
+      expect(find.text('1 no Continuar assistindo'), findsOneWidget);
+    });
+
+    testWidgets('Sobre mostra a versão e o aviso do TMDB', (tester) async {
+      await pumpLists(tester);
+      await openSection(tester, 'Sobre');
+      expect(find.text('Versão 1.0.0'), findsOneWidget);
+      expect(find.textContaining('API do TMDB'), findsOneWidget);
+    });
+
+    testWidgets('celular: menu em tela cheia e seção abre por cima', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpLists(tester);
+      expect(find.text('3 canais'), findsNothing);
+      await openSection(tester, 'Sobre');
+      expect(find.text('Versão 1.0.0'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Versão 1.0.0'), findsNothing);
+      expect(find.text('Minhas listas'), findsOneWidget);
+    });
+  });
+}
+
+/// Texto do item com foco.
+String focusedLabel() {
+  final ctx = FocusManager.instance.primaryFocus?.context;
+  if (ctx == null) return '';
+  final texts = <String>[];
+  void visit(Element e) {
+    final w = e.widget;
+    if (w is Text && w.data != null) texts.add(w.data!);
+    e.visitChildren(visit);
+  }
+
+  (ctx as Element).visitChildren(visit);
+  return texts.join(' ');
+}
+
+/// Monta Ajustes de novo com um storage já preparado.
+Future<void> pumpListsWith(WidgetTester tester, MemoryStorage storage) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        profileStoreProvider.overrideWith((ref) async => profiles),
+        clockProvider.overrideWithValue(() => now),
+      ],
+      child: const BboxApp(home: Scaffold(body: ListsScreen())),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

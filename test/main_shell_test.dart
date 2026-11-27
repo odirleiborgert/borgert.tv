@@ -47,7 +47,7 @@ void main() {
 
   testWidgets('com canais → abas e Ao vivo', (tester) async {
     await pumpHome(tester, MemoryStorage()..playlist = pl());
-    for (final t in ['Ao vivo', 'Filmes', 'Séries', 'Listas']) {
+    for (final t in ['Ao vivo', 'Filmes', 'Séries', 'Ajustes']) {
       expect(find.text(t), findsWidgets, reason: t);
     }
     expect(find.byType(LiveScreen), findsOneWidget);
@@ -75,12 +75,12 @@ void main() {
   ) async {
     await pumpHome(tester, MemoryStorage()..vod = pl());
     await pressKey(tester, LogicalKeyboardKey.arrowUp);
-    expect(['Ao vivo', 'Filmes', 'Séries', 'Listas'], contains(focusedText()));
+    expect(['Ao vivo', 'Filmes', 'Séries', 'Ajustes'], contains(focusedText()));
     // anda até "Listas" e entra
-    for (var i = 0; i < 4 && focusedText() != 'Listas'; i++) {
+    for (var i = 0; i < 4 && focusedText() != 'Ajustes'; i++) {
       await pressKey(tester, LogicalKeyboardKey.arrowRight);
     }
-    expect(focusedText(), 'Listas');
+    expect(focusedText(), 'Ajustes');
     await pressKey(tester, LogicalKeyboardKey.enter);
     expect(find.byType(ListsScreen), findsOneWidget);
   });

@@ -122,11 +122,13 @@ void main() {
     expect(find.byTooltip('Apagar perfil'), findsNothing);
   });
 
-  testWidgets('aba Listas tem Perfis', (tester) async {
+  testWidgets('aba Ajustes tem Perfis', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Listas'));
+    await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Perfis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gerenciar perfis'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfilesManageScreen), findsOneWidget);
     expect(find.text('Adicionar perfil'), findsOneWidget);

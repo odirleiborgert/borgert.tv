@@ -74,10 +74,15 @@ Future<void> confirm(WidgetTester tester) async {
 
 const lists = Scaffold(body: ListsScreen());
 
+Future<void> openParental(WidgetTester tester) async {
+  await tester.tap(find.text('Controle parental').first);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('ligar cria senha e mostra categorias ocultas', (tester) async {
     await pumpApp(tester, home: lists);
-    expect(find.text('Controle parental'), findsOneWidget);
+    await openParental(tester);
     await tester.ensureVisible(find.text('Ligar'));
     await tester.tap(find.text('Ligar'));
     await tester.pumpAndSettle();
@@ -96,6 +101,7 @@ void main() {
 
   testWidgets('senhas diferentes avisam', (tester) async {
     await pumpApp(tester, home: lists);
+    await openParental(tester);
     await tester.ensureVisible(find.text('Ligar'));
     await tester.tap(find.text('Ligar'));
     await tester.pumpAndSettle();
@@ -108,6 +114,7 @@ void main() {
 
   testWidgets('mostrar conteúdo adulto pede senha', (tester) async {
     await pumpApp(tester, home: lists, pin: '1234');
+    await openParental(tester);
     await tester.ensureVisible(find.text('Mostrar conteúdo adulto'));
     await tester.tap(find.text('Mostrar conteúdo adulto'));
     await tester.pumpAndSettle();
@@ -126,6 +133,7 @@ void main() {
 
   testWidgets('desligar pede a senha', (tester) async {
     await pumpApp(tester, home: lists, pin: '1234');
+    await openParental(tester);
     await tester.ensureVisible(find.text('Desligar'));
     await tester.tap(find.text('Desligar'));
     await tester.pumpAndSettle();
@@ -154,7 +162,7 @@ void main() {
     await pumpApp(tester, pin: '1234', profiles: kidsList);
     await tester.tap(find.text('Bia'));
     await tester.pumpAndSettle();
-    expect(find.text('Listas'), findsNothing);
+    expect(find.text('Ajustes'), findsNothing);
     expect(find.text('Gloob'), findsWidgets);
     expect(find.text('ESPN'), findsNothing);
     await tester.tap(find.byTooltip('Trocar perfil'));
@@ -173,8 +181,9 @@ void main() {
 
   testWidgets('diálogo de perfil marca Perfil infantil', (tester) async {
     await pumpApp(tester, home: lists);
-    await tester.ensureVisible(find.text('Perfis'));
     await tester.tap(find.text('Perfis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gerenciar perfis'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Adicionar perfil'));
     await tester.pumpAndSettle();
@@ -209,6 +218,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, home: lists);
+    await openParental(tester);
     await tester.ensureVisible(find.text('Ligar'));
     await tester.tap(find.text('Ligar'));
     await tester.pumpAndSettle();
