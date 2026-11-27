@@ -168,7 +168,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
         .read(playbackPrefsProvider.future)
         .then((p) async {
           if (mounted) setState(() => _prefs = p);
-          await applyMpvOptions(_player, mpvOptions(p, live: false));
+          await applyPlayback(_player, p, live: false);
         })
         .catchError((Object _) {})
         .then(

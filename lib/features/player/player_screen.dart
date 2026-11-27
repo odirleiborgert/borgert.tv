@@ -107,7 +107,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         .read(playbackPrefsProvider.future)
         .then((p) async {
           if (mounted) setState(() => _prefs = p);
-          await applyMpvOptions(_player, mpvOptions(p, live: true));
+          await applyPlayback(_player, p, live: true);
         })
         .catchError((Object _) {});
     _tune(_index);

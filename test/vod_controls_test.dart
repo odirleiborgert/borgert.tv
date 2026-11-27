@@ -1,4 +1,5 @@
 import 'package:bbox/features/player/vod_controls.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,5 +76,27 @@ void main() {
     await tester.tap(find.text('1,5×'));
     await tester.pumpAndSettle();
     expect(speed, 1.5);
+  });
+
+  testWidgets('Velocidade abre com o foco na velocidade atual', (tester) async {
+    double? speed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VodControls(
+            position: Duration.zero,
+            duration: const Duration(minutes: 10),
+            onSeek: (_) {},
+            speed: 1.25,
+            onSpeed: (s) => speed = s,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Velocidade 1,25×'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(speed, 1.25);
   });
 }

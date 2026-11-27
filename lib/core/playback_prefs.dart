@@ -89,13 +89,19 @@ Map<String, String> mpvOptions(PlaybackPrefs p, {required bool live}) => {
     'demuxer-readahead-secs': '4',
   },
   if (live && p.latency == LiveLatency.aggressive) ...{
-    'profile': 'low-latency',
     'cache-secs': '1',
     'demuxer-readahead-secs': '1',
-    'demuxer-lavf-o': 'fflags=+nobuffer',
   },
   if (p.normalizeAudio) 'af': 'lavfi=[dynaudnorm=f=250:g=9]',
 };
+
+/// Comandos do mpv antes das opções. O perfil low-latency do próprio mpv
+/// só se aplica como comando (como propriedade é ignorado) e acrescenta o
+/// nobuffer sem apagar o demuxer-lavf-o que o media_kit configura.
+List<List<String>> mpvCommands(PlaybackPrefs p, {required bool live}) => [
+  if (live && p.latency == LiveLatency.aggressive)
+    ['apply-profile', 'low-latency'],
+];
 
 const _black = Color(0xFF000000);
 
@@ -127,15 +133,24 @@ TextStyle subtitleStyle(PlaybackPrefs p) => TextStyle(
 
 BoxFit videoFit(PlaybackPrefs p) => p.fill ? BoxFit.cover : BoxFit.contain;
 
-/// Aplica as opções antes de abrir; opção recusada pelo mpv é ignorada.
-Future<void> applyMpvOptions(Player player, Map<String, String> options) async {
+/// Aplica os ajustes antes de abrir. O media_kit não avisa quando o mpv
+/// recusa algo: opção inválida simplesmente não tem efeito. Erros (player já
+/// fechado) são ignorados.
+Future<void> applyPlayback(
+  Player player,
+  PlaybackPrefs p, {
+  required bool live,
+}) async {
   final native = player.platform;
   if (native is! NativePlayer) return;
-  for (final MapEntry(:key, :value) in options.entries) {
-    try {
-      await native.setProperty(key, value);
-    } catch (_) {
-      // Versão do mpv sem essa opção: segue sem ela.
+  try {
+    for (final c in mpvCommands(p, live: live)) {
+      await native.command(c);
     }
+    for (final MapEntry(:key, :value) in mpvOptions(p, live: live).entries) {
+      await native.setProperty(key, value);
+    }
+  } catch (_) {
+    // Player fechado enquanto aplicava: nada a fazer.
   }
 }

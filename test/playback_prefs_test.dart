@@ -54,12 +54,16 @@ void main() {
     });
     expect(mpvOptions(bal, live: false), isEmpty, reason: 'só ao vivo');
     final agg = d.copyWith(latency: LiveLatency.aggressive);
+    // Não troca a lista demuxer-lavf-o do media_kit; perfil é comando.
     expect(mpvOptions(agg, live: true), {
-      'profile': 'low-latency',
       'cache-secs': '1',
       'demuxer-readahead-secs': '1',
-      'demuxer-lavf-o': 'fflags=+nobuffer',
     });
+    expect(mpvCommands(agg, live: true), [
+      ['apply-profile', 'low-latency'],
+    ]);
+    expect(mpvCommands(agg, live: false), isEmpty);
+    expect(mpvCommands(bal, live: true), isEmpty);
     final vol = d.copyWith(normalizeAudio: true);
     expect(mpvOptions(vol, live: false), {
       'af': 'lavfi=[dynaudnorm=f=250:g=9]',

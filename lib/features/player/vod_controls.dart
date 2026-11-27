@@ -58,8 +58,12 @@ class VodControls extends StatelessWidget {
     BuildContext context,
     String title,
     List<TrackOption> options,
-    ValueChanged<String>? onPick,
-  ) async {
+    ValueChanged<String>? onPick, {
+    String? current,
+  }) async {
+    // Foco na opção atual: OK sem mexer não troca nada.
+    final at = options.indexWhere((o) => o.id == current);
+    final focusIndex = at < 0 ? 0 : at;
     final id = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -68,7 +72,8 @@ class VodControls extends StatelessWidget {
           for (var i = 0; i < options.length; i++)
             SimpleDialogOption(
               child: FocusableTile(
-                autofocus: i == 0,
+                autofocus: i == focusIndex,
+                selected: i == at,
                 onSelect: () => Navigator.pop(ctx, options[i].id),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -120,9 +125,13 @@ class VodControls extends StatelessWidget {
                 ),
               if (onSpeed != null)
                 TextButton.icon(
-                  onPressed: () => _pick(context, 'Velocidade', [
-                    for (final v in kSpeeds) TrackOption('$v', speedLabel(v)),
-                  ], (id) => onSpeed!(double.parse(id))),
+                  onPressed: () => _pick(
+                    context,
+                    'Velocidade',
+                    [for (final v in kSpeeds) TrackOption('$v', speedLabel(v))],
+                    (id) => onSpeed!(double.parse(id)),
+                    current: '$speed',
+                  ),
                   icon: const Icon(Icons.speed),
                   label: Text('Velocidade ${speedLabel(speed)}'),
                 ),
