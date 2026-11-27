@@ -1,7 +1,12 @@
 import 'package:bbox/app/epg_provider.dart';
 import 'package:bbox/app/providers.dart';
 import 'package:bbox/features/epg/schedule_panel.dart';
+import 'package:bbox/core/channel.dart';
+import 'package:bbox/core/channel_prefs.dart';
 import 'package:bbox/core/storage.dart';
+import 'package:bbox/core/vod/favorites.dart';
+import 'package:bbox/features/live/channel_search_screen.dart';
+import 'package:bbox/features/player/player_screen.dart';
 import 'package:bbox/features/live/channel_logo.dart';
 import 'package:bbox/features/live/live_screen.dart';
 import 'package:bbox/main.dart';
@@ -28,8 +33,18 @@ String focusedText() {
   return texts.join(' ');
 }
 
-Future<MemoryStorage> pumpLive(WidgetTester tester, {String? last}) async {
+final opened = <(List<Channel>, int)>[];
+
+Future<MemoryStorage> pumpLive(
+  WidgetTester tester, {
+  String? last,
+  Favorites favorites = Favorites.empty,
+  RecentChannels recents = RecentChannels.empty,
+}) async {
+  opened.clear();
   final storage = MemoryStorage()
+    ..channelFavorites = favorites
+    ..recentChannels = recents
     ..playlist = SavedPlaylist(
       source: 's',
       channels: sampleChannels,
@@ -38,7 +53,12 @@ Future<MemoryStorage> pumpLive(WidgetTester tester, {String? last}) async {
     ..lastChannelUrl = last;
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [storageProvider.overrideWith((ref) async => storage)],
+      overrides: [
+        storageProvider.overrideWith((ref) async => storage),
+        playChannelsProvider.overrideWithValue(
+          (context, list, i) async => opened.add((list, i)),
+        ),
+      ],
       child: const BboxApp(home: LiveScreen()),
     ),
   );
@@ -167,5 +187,102 @@ void main() {
       focusedText(),
       anyOf('Cancelar', 'Atualizar agora', 'Salvar e atualizar'),
     );
+  });
+
+  testWidgets(
+    'S favorita o canal focado; categoria Favoritos aparece e filtra',
+    (tester) async {
+      final storage = await pumpLive(tester);
+      expect(find.text('★ Favoritos'), findsNothing);
+      await press(tester, LogicalKeyboardKey.keyS); // foco no Esporte 1
+      expect(storage.channelFavorites.keys, [channelKey(sampleChannels[0])]);
+      expect(find.text('★ Favoritos'), findsOneWidget);
+      expect(find.text('★'), findsOneWidget);
+      await tester.tap(find.text('★ Favoritos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Jornal'), findsNothing);
+      await tester.tap(find.text('Esporte 1'));
+      await tester.pumpAndSettle();
+      expect(opened.single.$1.map((c) => c.name), [
+        'Esporte 1',
+      ], reason: 'player só com favoritos');
+    },
+  );
+
+  testWidgets('desmarcar o último favorito volta para Todos', (tester) async {
+    await pumpLive(
+      tester,
+      favorites: Favorites.empty.toggle(channelKey(sampleChannels[1])),
+    );
+    await tester.tap(find.text('★ Favoritos'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Jornal'));
+    await tester.pumpAndSettle();
+    expect(find.text('★ Favoritos'), findsNothing);
+    expect(find.text('Esporte 2'), findsOneWidget, reason: 'voltou a Todos');
+  });
+
+  testWidgets('Recentes aparece com os assistidos, mais recente primeiro', (
+    tester,
+  ) async {
+    await pumpLive(
+      tester,
+      recents: RecentChannels.empty
+          .touch(channelKey(sampleChannels[0]))
+          .touch(channelKey(sampleChannels[2])),
+    );
+    await tester.tap(find.text('Recentes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Esporte 2'));
+    await tester.pumpAndSettle();
+    expect(opened.single.$1.map((c) => c.name), ['Esporte 2', 'Esporte 1']);
+  });
+
+  testWidgets('número: 3 abre o canal 3 depois de 1,5 s; inexistente avisa', (
+    tester,
+  ) async {
+    await pumpLive(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.pump();
+    expect(find.text('3'), findsWidgets);
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+    expect(opened.single.$1[opened.single.$2].name, 'Esporte 2');
+    opened.clear();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit9);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit9);
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump();
+    expect(find.text('Canal 99 não existe'), findsOneWidget);
+    expect(opened, isEmpty);
+  });
+
+  testWidgets(
+    'Ctrl+F abre a busca; filtra; Enter abre; S no campo não favorita',
+    (tester) async {
+      final storage = await pumpLive(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChannelSearchScreen), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'esporte');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pump();
+      expect(storage.channelFavorites.keys, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(opened.single.$1.map((c) => c.name), ['Esporte 1', 'Esporte 2']);
+    },
+  );
+
+  testWidgets('lupa abre a busca', (tester) async {
+    await pumpLive(tester);
+    await tester.tap(find.byTooltip('Buscar canais'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buscar canais'), findsOneWidget);
   });
 }

@@ -59,3 +59,34 @@ final _vodMap = <LogicalKeyboardKey, PlayerAction>{
 
 /// Teclas no player de filmes e séries (setas andam no tempo, não trocam canal).
 PlayerAction? actionForVod(LogicalKeyboardKey key) => _vodMap[key];
+
+/// Dígito da tecla (números do teclado, numpad e controle); senão null.
+String? digitOf(LogicalKeyboardKey key) {
+  const digits = [
+    LogicalKeyboardKey.digit0,
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+    LogicalKeyboardKey.digit9,
+  ];
+  const numpad = [
+    LogicalKeyboardKey.numpad0,
+    LogicalKeyboardKey.numpad1,
+    LogicalKeyboardKey.numpad2,
+    LogicalKeyboardKey.numpad3,
+    LogicalKeyboardKey.numpad4,
+    LogicalKeyboardKey.numpad5,
+    LogicalKeyboardKey.numpad6,
+    LogicalKeyboardKey.numpad7,
+    LogicalKeyboardKey.numpad8,
+    LogicalKeyboardKey.numpad9,
+  ];
+  var i = digits.indexOf(key);
+  if (i < 0) i = numpad.indexOf(key);
+  return i < 0 ? null : '$i';
+}

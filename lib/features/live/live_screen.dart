@@ -6,17 +6,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
 
+import '../../app/channel_providers.dart';
 import '../../app/epg_provider.dart';
 import '../../app/providers.dart';
 import '../../core/channel.dart';
+import '../../core/channel_prefs.dart';
 import '../../widgets/focusable_tile.dart';
 import '../epg/epg_settings_dialog.dart';
 import '../epg/now_next.dart';
 import '../epg/schedule_panel.dart';
+import '../player/player_keys.dart';
 import '../player/player_screen.dart';
+import 'channel_number_overlay.dart';
+import 'channel_search_screen.dart';
 import 'channel_logo.dart';
 
 const kAllGroups = 'Todos';
+const kFavoritesGroup = '★ Favoritos';
+const kRecentsGroup = 'Recentes';
 const _rowExtent = 84.0;
 
 /// "Todos" + grupos na ordem em que aparecem na lista.
@@ -43,6 +50,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   ScrollController? _scroll;
   Channel? _focused;
   Timer? _tick;
+  late final _number = NumberEntryController(onNumber: _openNumber)
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
 
   @override
   void initState() {
@@ -70,32 +81,87 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    _number.dispose();
     _scroll?.dispose();
     super.dispose();
   }
 
   void _open(List<Channel> visible, int index) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PlayerScreen(channels: visible, initialIndex: index),
-      ),
-    );
+    await ref.read(playChannelsProvider)(context, visible, index);
     // Ao voltar do player, o último canal pode ter mudado.
     final storage = await ref.read(storageProvider.future);
     final last = await storage.loadLastChannelUrl();
     if (mounted) setState(() => _lastUrl = last);
   }
 
+  /// Número digitado: abre o canal na lista completa ou avisa.
+  void _openNumber(int n) {
+    final all = ref.read(playlistProvider).value?.channels ?? const <Channel>[];
+    final c = channelByNumber(all, n);
+    if (c == null) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text('Canal $n não existe')));
+      return;
+    }
+    _open(all, all.indexOf(c));
+  }
+
+  void _toggleFavorite(Channel? c) {
+    if (c != null) ref.read(channelFavoritesProvider.notifier).toggle(c);
+  }
+
+  void _openSearch() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const ChannelSearchScreen()));
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final ctrl = HardwareKeyboard.instance.isControlPressed;
+    if (ctrl && key == LogicalKeyboardKey.keyF) {
+      _openSearch();
+      return KeyEventResult.handled;
+    }
+    if (ctrl) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.keyG && _focused != null) {
+      showSchedule(context, _focused!);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyS ||
+        key == LogicalKeyboardKey.contextMenu) {
+      _toggleFavorite(_focused);
+      return KeyEventResult.handled;
+    }
+    final d = digitOf(key);
+    if (d != null) {
+      _number.add(d);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final playlist = ref.watch(playlistProvider).value;
     final channels = playlist?.channels ?? const <Channel>[];
+    final favorites = ref.watch(favoriteChannelsProvider).value ?? const [];
+    final recents = ref.watch(recentChannelListProvider).value ?? const [];
+    final favKeys = ref.watch(channelFavoritesProvider).value;
     if (!_ready) return const Scaffold();
 
-    final groups = groupsOf(channels);
-    final visible = _group == kAllGroups
-        ? channels
-        : channels.where((c) => c.group == _group).toList();
+    final groups = [
+      if (favorites.isNotEmpty) kFavoritesGroup,
+      if (recents.isNotEmpty) kRecentsGroup,
+      ...groupsOf(channels),
+    ];
+    // Categoria que esvaziou (ex.: último favorito desmarcado) volta a Todos.
+    final group = groups.contains(_group) ? _group : kAllGroups;
+    final visible = switch (group) {
+      kAllGroups => channels,
+      kFavoritesGroup => favorites,
+      kRecentsGroup => recents,
+      _ => channels.where((c) => c.group == group).toList(),
+    };
     var focusIndex = visible.indexWhere((c) => c.url == _lastUrl);
     if (focusIndex < 0) focusIndex = 0;
     _scroll ??= ScrollController(
@@ -104,131 +170,166 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 
     return Scaffold(
       body: Focus(
-        onKeyEvent: (node, event) {
-          if (event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.keyG &&
-              _focused != null) {
-            showSchedule(context, _focused!);
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-                child: Row(
-                  children: [
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () => showEpgSettingsDialog(context),
-                      icon: const Icon(Icons.event_note),
-                      label: const Text('Guia'),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: 240,
-                      child: FocusTraversalGroup(
-                        child: ListView(
-                          padding: const EdgeInsets.all(12),
-                          children: [
-                            for (final g in groups)
-                              FocusableTile(
-                                selected: g == _group,
-                                onSelect: () => setState(() => _group = g),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  child: Text(
-                                    g,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                          ],
+        onKeyEvent: _onKey,
+        child: Stack(
+          children: [
+            SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                    child: Row(
+                      children: [
+                        const Spacer(),
+                        IconButton(
+                          tooltip: 'Buscar canais',
+                          onPressed: _openSearch,
+                          icon: const Icon(Icons.search),
                         ),
-                      ),
+                        TextButton.icon(
+                          onPressed: () => showEpgSettingsDialog(context),
+                          icon: const Icon(Icons.event_note),
+                          label: const Text('Guia'),
+                        ),
+                      ],
                     ),
-                    Expanded(
-                      child: FocusTraversalGroup(
-                        child: visible.isEmpty
-                            ? const Center(
-                                child: Text('Nenhum canal nesta categoria'),
-                              )
-                            : ListView.builder(
-                                key: ValueKey(_group),
-                                controller: _group == kAllGroups
-                                    ? _scroll
-                                    : null,
-                                padding: const EdgeInsets.all(12),
-                                itemExtent: _rowExtent,
-                                itemCount: visible.length,
-                                itemBuilder: (context, i) {
-                                  final c = visible[i];
-                                  return FocusableTile(
-                                    autofocus: i == focusIndex,
-                                    onFocused: () => _focused = c,
-                                    onSelect: () => _open(visible, i),
+                  ),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: 240,
+                          child: FocusTraversalGroup(
+                            child: ListView(
+                              padding: const EdgeInsets.all(12),
+                              children: [
+                                for (final g in groups)
+                                  FocusableTile(
+                                    selected: g == group,
+                                    onSelect: () => setState(() => _group = g),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
+                                        horizontal: 14,
+                                        vertical: 12,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          SizedBox(
-                                            width: 48,
-                                            child: Text(
-                                              '${c.number}',
-                                              style: const TextStyle(
-                                                color: Brand.textSecondary,
-                                              ),
+                                      child: Text(
+                                        g,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: FocusTraversalGroup(
+                            child: visible.isEmpty
+                                ? const Center(
+                                    child: Text('Nenhum canal nesta categoria'),
+                                  )
+                                : ListView.builder(
+                                    key: ValueKey(group),
+                                    controller: group == kAllGroups
+                                        ? _scroll
+                                        : null,
+                                    padding: const EdgeInsets.all(12),
+                                    itemExtent: _rowExtent,
+                                    itemCount: visible.length,
+                                    itemBuilder: (context, i) {
+                                      final c = visible[i];
+                                      final fav =
+                                          favKeys?.contains(channelKey(c)) ??
+                                          false;
+                                      return GestureDetector(
+                                        onLongPress: () => _toggleFavorite(c),
+                                        child: FocusableTile(
+                                          autofocus: i == focusIndex,
+                                          onFocused: () => _focused = c,
+                                          onSelect: () => _open(visible, i),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
                                             ),
-                                          ),
-                                          ChannelLogo(channel: c),
-                                          const SizedBox(width: 14),
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
+                                            child: Row(
                                               children: [
-                                                Text(
-                                                  c.name,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
+                                                SizedBox(
+                                                  width: 48,
+                                                  child: Text(
+                                                    '${c.number}',
+                                                    style: const TextStyle(
+                                                      color:
+                                                          Brand.textSecondary,
+                                                    ),
+                                                  ),
                                                 ),
-                                                NowNext(
-                                                  channel: c,
-                                                  compact: true,
+                                                ChannelLogo(channel: c),
+                                                const SizedBox(width: 14),
+                                                Expanded(
+                                                  child: Column(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          Flexible(
+                                                            child: Text(
+                                                              c.name,
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                            ),
+                                                          ),
+                                                          if (fav) ...[
+                                                            const SizedBox(
+                                                              width: 6,
+                                                            ),
+                                                            const Text(
+                                                              '★',
+                                                              style: TextStyle(
+                                                                color: Brand
+                                                                    .accent,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ],
+                                                      ),
+                                                      NowNext(
+                                                        channel: c,
+                                                        compact: true,
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                               ],
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            if (_number.active)
+              Positioned(
+                top: 24,
+                right: 32,
+                child: ChannelNumberOverlay(digits: _number.digits),
+              ),
+          ],
         ),
       ),
     );

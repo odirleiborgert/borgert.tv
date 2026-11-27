@@ -21,6 +21,18 @@ import 'tune_tracker.dart';
 const _openTimeout = Duration(seconds: 15);
 const _bannerDuration = Duration(seconds: 3);
 
+/// Abre o player de canais (substituível nos testes, onde o mpv não carrega).
+final playChannelsProvider =
+    Provider<Future<void> Function(BuildContext, List<Channel>, int)>(
+      (ref) =>
+          (context, channels, index) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  PlayerScreen(channels: channels, initialIndex: index),
+            ),
+          ),
+    );
+
 class PlayerScreen extends ConsumerStatefulWidget {
   const PlayerScreen({
     super.key,
