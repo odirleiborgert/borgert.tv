@@ -3,6 +3,7 @@ import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
 import 'package:bbox/app/vod_providers.dart';
 import 'package:bbox/core/storage.dart';
+import 'package:bbox/features/home/home_screen.dart';
 import 'package:bbox/features/lists/lists_screen.dart';
 import 'package:bbox/features/vod/search_screen.dart';
 import 'package:bbox/features/live/channel_search_screen.dart';
@@ -53,11 +54,12 @@ void main() {
     expect(find.byType(LiveScreen), findsOneWidget);
   });
 
-  testWidgets('só filmes → abre em Filmes; Ao vivo pede lista de canais', (
+  testWidgets('com filmes → abre no Início; Ao vivo pede lista de canais', (
     tester,
   ) async {
     await pumpHome(tester, MemoryStorage()..vod = pl());
-    expect(find.text('Esportes'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('Início'), findsOneWidget);
     await tester.tap(find.text('Ao vivo'));
     await tester.pumpAndSettle();
     expect(find.text('Adicione uma lista de canais'), findsOneWidget);
@@ -75,9 +77,15 @@ void main() {
   ) async {
     await pumpHome(tester, MemoryStorage()..vod = pl());
     await pressKey(tester, LogicalKeyboardKey.arrowUp);
-    expect(['Ao vivo', 'Filmes', 'Séries', 'Ajustes'], contains(focusedText()));
-    // anda até "Listas" e entra
-    for (var i = 0; i < 4 && focusedText() != 'Ajustes'; i++) {
+    expect([
+      'Início',
+      'Ao vivo',
+      'Filmes',
+      'Séries',
+      'Ajustes',
+    ], contains(focusedText()));
+    // anda até "Ajustes" e entra
+    for (var i = 0; i < 5 && focusedText() != 'Ajustes'; i++) {
       await pressKey(tester, LogicalKeyboardKey.arrowRight);
     }
     expect(focusedText(), 'Ajustes');
@@ -85,7 +93,7 @@ void main() {
     expect(find.byType(ListsScreen), findsOneWidget);
   });
 
-  testWidgets('lupa só em Filmes/Séries; abre a busca e Esc volta', (
+  testWidgets('lupa no Início/Filmes/Séries; abre a busca e Esc volta', (
     tester,
   ) async {
     await pumpHome(
@@ -94,6 +102,17 @@ void main() {
         ..playlist = pl()
         ..vod = pl(),
     );
+    await tester.tap(find.byTooltip('Buscar'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Buscar filmes e séries'),
+      findsOneWidget,
+      reason: 'Início',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ao vivo'));
+    await tester.pumpAndSettle();
     expect(find.byTooltip('Buscar'), findsNothing, reason: 'Ao vivo');
     await tester.tap(find.text('Filmes'));
     await tester.pumpAndSettle();
@@ -185,6 +204,8 @@ void main() {
         ..vod = pl()
         ..playlist = pl(),
     );
+    await tester.tap(find.text('Ao vivo'));
+    await tester.pumpAndSettle();
     final guia = tester.getRect(find.text('Guia'));
     expect(guia.right, greaterThan(1280 - 120), reason: 'Guia à direita');
   });

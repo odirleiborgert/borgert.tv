@@ -164,3 +164,20 @@ final favoriteSeriesProvider = FutureProvider<List<VodSeries>>((ref) async {
   if (c == null) return const [];
   return [for (final k in f.keys) ?c.seriesByKey(k)];
 });
+
+/// Início: Continuar assistindo de filmes e séries juntos, mais recente 1º.
+final continueAllProvider = FutureProvider<List<ContinueItem>>((ref) async {
+  final m = await ref.watch(continueMoviesProvider.future);
+  final s = await ref.watch(continueSeriesProvider.future);
+  return <ContinueItem>[...m, ...s]
+    ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+});
+
+/// Início: filmes e séries favoritos ([VodMovie] ou [VodSeries]), na ordem
+/// em que foram marcados (mais recente primeiro).
+final favoriteVodProvider = FutureProvider<List<Object>>((ref) async {
+  final c = await ref.watch(vodCatalogProvider.future);
+  final f = await ref.watch(favoritesProvider.future);
+  if (c == null) return const [];
+  return [for (final k in f.keys) ?(c.movieByKey(k) ?? c.seriesByKey(k))];
+});

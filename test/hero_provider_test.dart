@@ -164,4 +164,58 @@ void main() {
     expect(pick!.info, isNull);
     expect(sw.elapsedMilliseconds, lessThan(2000));
   });
+
+  List<Channel> series(int n) => [
+    for (var i = 0; i < n; i++)
+      Channel(
+        number: 500 + i,
+        name: 'Serie$i S01E01',
+        url: 'http://s/$i',
+        group: 'S',
+      ),
+  ];
+
+  group('Início: 5 destaques', () {
+    test('3 filmes e 2 séries, alternados (filme, série, filme…)', () async {
+      final (c, _) = make([...movies(8), ...series(6)]);
+      final picks = await c.read(homeHeroProvider.future);
+      expect(picks.length, 5);
+      expect(
+        [for (final p in picks) p.movie != null ? 'f' : 's'],
+        ['f', 's', 'f', 's', 'f'],
+      );
+      expect({for (final p in picks) p.key}.length, 5, reason: 'sem repetir');
+    });
+
+    test('poucas séries: completa com filmes', () async {
+      final (c, _) = make([...movies(8), ...series(1)]);
+      final picks = await c.read(homeHeroProvider.future);
+      expect(picks.length, 5);
+      expect(picks.where((p) => p.series != null).length, 1);
+    });
+
+    test('só séries: 5 séries; lista pequena: o que houver', () async {
+      final (a, _) = make(series(7));
+      expect((await a.read(homeHeroProvider.future)).length, 5);
+      final (b, _) = make([...movies(1), ...series(1)]);
+      expect((await b.read(homeHeroProvider.future)).length, 2);
+    });
+
+    test('prefere quem já tem fundo no cache', () async {
+      final (c, calls) = make(
+        [...movies(30), ...series(3)],
+        cache: {
+          'movie:filme 3|2003': info(3),
+          'movie:filme 7|2007': info(7),
+          'movie:filme 9|2009': info(9),
+        },
+      );
+      final picks = await c.read(homeHeroProvider.future);
+      final names = [
+        for (final p in picks)
+          if (p.movie != null) p.movie!.name,
+      ];
+      expect(names.toSet(), {'Filme 3', 'Filme 7', 'Filme 9'});
+    });
+  });
 }

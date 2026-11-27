@@ -32,8 +32,10 @@ class HomeGate extends ConsumerWidget {
     if (channels.isLoading || vod.isLoading) {
       return const Scaffold(body: Center(child: BrandLogo(size: 48)));
     }
-    final hasChannels = channels.value != null;
-    if (!hasChannels && vod.value == null) return const WelcomeScreen();
-    return MainShell(initialTab: hasChannels ? 0 : 1);
+    if (channels.value == null && vod.value == null) {
+      return const WelcomeScreen();
+    }
+    // Sem filmes e séries o Início fica quase vazio: abre no Ao vivo.
+    return MainShell(initialTab: vod.value == null ? 1 : 0);
   }
 }

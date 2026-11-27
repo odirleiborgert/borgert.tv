@@ -4,6 +4,7 @@ import 'package:bbox/app/providers.dart';
 import 'package:bbox/core/playlist_loader.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/core/xtream.dart';
+import 'package:bbox/features/home/home_screen.dart';
 import 'package:bbox/features/live/live_screen.dart';
 import 'package:bbox/features/onboarding/add_playlist_screen.dart';
 import 'package:bbox/main.dart';
@@ -318,7 +319,7 @@ void main() {
       await tester.pumpWidget(xApp(storage));
       await tester.pumpAndSettle();
       await fill(tester);
-      expect(find.byType(LiveScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(storage.playlist!.xtream!.server, 'http://tv.com:8080');
       expect(storage.playlist!.channels.single.name, 'Canal X');
       expect(storage.vod!.xtream, isNotNull);

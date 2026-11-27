@@ -10,7 +10,9 @@ import 'vod_browse_screen.dart';
 /// Busca de filmes ou séries (aberta pela lupa da barra de abas).
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key, required this.section});
-  final VodSection section;
+
+  /// Null (Início): filmes e séries juntos.
+  final VodSection? section;
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -20,7 +22,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _search = TextEditingController();
   String _query = '';
 
-  bool get _movies => widget.section == VodSection.movies;
+  bool get _movies => widget.section != VodSection.series;
+  bool get _series => widget.section != VodSection.movies;
 
   @override
   void dispose() {
@@ -33,22 +36,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final c = ref.watch(vodCatalogProvider).value;
     final cards = c == null || _query.trim().isEmpty
         ? const <Widget>[]
-        : _movies
-        ? [
-            for (final m in c.searchMovies(_query))
-              PosterCard.movie(
-                key: ValueKey(m.key),
-                movie: m,
-                onSelect: () => openMovie(context, m),
-              ),
-          ]
         : [
-            for (final s in c.searchSeries(_query))
-              PosterCard.series(
-                key: ValueKey(s.key),
-                series: s,
-                onSelect: () => openSeries(context, s),
-              ),
+            if (_movies)
+              for (final m in c.searchMovies(_query))
+                PosterCard.movie(
+                  key: ValueKey('m:${m.key}'),
+                  movie: m,
+                  onSelect: () => openMovie(context, m),
+                ),
+            if (_series)
+              for (final s in c.searchSeries(_query))
+                PosterCard.series(
+                  key: ValueKey('s:${s.key}'),
+                  series: s,
+                  onSelect: () => openSeries(context, s),
+                ),
           ];
 
     return BackOnEsc(
@@ -81,9 +83,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           onChanged: (v) => setState(() => _query = v),
                           style: const TextStyle(fontSize: 18),
                           decoration: InputDecoration(
-                            hintText: _movies
-                                ? 'Buscar filmes'
-                                : 'Buscar séries',
+                            hintText: switch (widget.section) {
+                              VodSection.movies => 'Buscar filmes',
+                              VodSection.series => 'Buscar séries',
+                              null => 'Buscar filmes e séries',
+                            },
                             prefixIcon: const Icon(Icons.search),
                           ),
                         ),

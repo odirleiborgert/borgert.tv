@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,8 +27,27 @@ double heroHeight(BuildContext context) {
 
 /// Destaque grande no topo de Filmes e Séries (estilo cinema).
 class HeroBanner extends ConsumerWidget {
-  const HeroBanner({super.key, required this.pick});
+  const HeroBanner({
+    super.key,
+    required this.pick,
+    this.autofocus = true,
+    this.focusNode,
+    this.onPrev,
+    this.onNext,
+    this.bottomInset = 0,
+  });
   final HeroPick pick;
+  final bool autofocus;
+
+  /// Foco do botão Assistir (o carrossel move o foco para o novo destaque).
+  final FocusNode? focusNode;
+
+  /// Carrossel: ← em Assistir e → em "Mais informações".
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
+
+  /// Espaço extra embaixo (pontinhos do carrossel).
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,7 +101,7 @@ class HeroBanner extends ConsumerWidget {
           Positioned(
             left: scale(40),
             right: scale(40),
-            bottom: scale(36),
+            bottom: scale(36) + bottomInset,
             child: Align(
               alignment: Alignment.bottomLeft,
               child: ConstrainedBox(
@@ -145,18 +165,27 @@ class HeroBanner extends ConsumerWidget {
                         spacing: scale(12),
                         runSpacing: scale(8),
                         children: [
-                          FilledButton.icon(
-                            autofocus: true,
-                            onPressed: () => m != null
-                                ? playMovie(context, ref, m, title: title)
-                                : playSeries(context, ref, s!, title: title),
-                            icon: const Icon(Icons.play_arrow),
-                            label: Text(resuming ? 'Continuar' : 'Assistir'),
+                          _Edge(
+                            arrow: LogicalKeyboardKey.arrowLeft,
+                            onArrow: onPrev,
+                            child: FilledButton.icon(
+                              autofocus: autofocus,
+                              focusNode: focusNode,
+                              onPressed: () => m != null
+                                  ? playMovie(context, ref, m, title: title)
+                                  : playSeries(context, ref, s!, title: title),
+                              icon: const Icon(Icons.play_arrow),
+                              label: Text(resuming ? 'Continuar' : 'Assistir'),
+                            ),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: openDetails,
-                            icon: const Icon(Icons.info_outline),
-                            label: const Text('Mais informações'),
+                          _Edge(
+                            arrow: LogicalKeyboardKey.arrowRight,
+                            onArrow: onNext,
+                            child: OutlinedButton.icon(
+                              onPressed: openDetails,
+                              icon: const Icon(Icons.info_outline),
+                              label: const Text('Mais informações'),
+                            ),
                           ),
                         ],
                       ),
@@ -168,6 +197,36 @@ class HeroBanner extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Seta para fora do botão (sem vizinho daquele lado) troca o destaque.
+class _Edge extends StatelessWidget {
+  const _Edge({
+    required this.arrow,
+    required this.onArrow,
+    required this.child,
+  });
+  final LogicalKeyboardKey arrow;
+  final VoidCallback? onArrow;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = onArrow;
+    if (f == null) return child;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, e) {
+        if (e is KeyDownEvent && e.logicalKey == arrow) {
+          f();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: child,
     );
   }
 }

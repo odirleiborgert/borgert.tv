@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/storage.dart';
 import '../features/parental/pin_dialog.dart';
 import '../features/epg/epg_settings_dialog.dart';
+import '../features/home/home_screen.dart';
 import '../features/lists/lists_screen.dart';
 import '../features/live/channel_search_screen.dart';
 import '../features/live/live_screen.dart';
@@ -20,7 +21,7 @@ import 'providers.dart';
 import 'shell_providers.dart';
 import 'ui_scale.dart';
 
-const kTabs = ['Ao vivo', 'Filmes', 'Séries', 'Ajustes'];
+const kTabs = ['Início', 'Ao vivo', 'Filmes', 'Séries', 'Ajustes'];
 
 /// Barra de abas no topo + conteúdo da aba.
 class MainShell extends ConsumerStatefulWidget {
@@ -48,7 +49,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     return many && ref.watch(activeProfileIsKidsProvider);
   }
 
-  List<String> get _tabs => _kids ? kTabs.sublist(0, 3) : kTabs;
+  List<String> get _tabs => _kids ? kTabs.sublist(0, 4) : kTabs;
 
   Future<void> _switchProfile() async {
     if (_kids &&
@@ -59,28 +60,35 @@ class _MainShellState extends ConsumerState<MainShell> {
   }
 
   Widget _content() {
-    // Aba que sumiu (perfil infantil) volta para Ao vivo.
+    // Aba que sumiu (perfil infantil) volta para o Início.
     if (_tab >= _tabs.length) _tab = 0;
     switch (_tab) {
       case 0:
+        return const HomeScreen();
+      case 1:
         final channels = ref.watch(playlistProvider).value;
         if (channels == null) return const _NoChannels();
         return LiveScreen(key: ValueKey(channels.updatedAt));
-      case 1:
-        return const VodBrowseScreen(section: VodSection.movies);
       case 2:
+        return const VodBrowseScreen(section: VodSection.movies);
+      case 3:
         return const VodBrowseScreen(section: VodSection.series);
       default:
         return const ListsScreen();
     }
   }
 
-  bool get _vodTab => _tab == 1 || _tab == 2;
+  /// Início, Filmes e Séries: destaque no topo e lupa de filmes/séries.
+  bool get _vodTab => _tab == 0 || _tab == 2 || _tab == 3;
 
   void _openSearch() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => SearchScreen(
-        section: _tab == 1 ? VodSection.movies : VodSection.series,
+        section: switch (_tab) {
+          2 => VodSection.movies,
+          3 => VodSection.series,
+          _ => null, // Início: os dois
+        },
       ),
     ),
   );
@@ -95,7 +103,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final scale = UiScale.of(context);
     final barHeight = kTopBarHeight * scale.factor;
-    // Filmes/Séries: barra transparente sobre o destaque até rolar.
+    // Início/Filmes/Séries: barra transparente sobre o destaque até rolar.
     final solid = !_vodTab || ref.watch(topBarSolidProvider);
     return Scaffold(
       body: Stack(
@@ -174,7 +182,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                               ],
                             ),
                           ),
-                          if (_tab == 0 &&
+                          if (_tab == 1 &&
                               ref.watch(playlistProvider).value != null) ...[
                             FocusableTile(
                               onSelect: () => Navigator.of(context).push(

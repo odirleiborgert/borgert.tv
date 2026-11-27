@@ -8,7 +8,6 @@ import '../../app/ui_scale.dart';
 import '../../app/vod_providers.dart';
 import '../../app/watch_providers.dart';
 import '../../core/vod/watch_history.dart';
-import '../player/playable.dart';
 import '../../core/storage.dart';
 import '../../core/vod/vod_catalog.dart';
 import '../../widgets/back_on_esc.dart';
@@ -17,7 +16,7 @@ import '../../widgets/focusable_tile.dart';
 import '../onboarding/welcome_screen.dart';
 import 'details_screen.dart';
 import 'hero_banner.dart';
-import 'play.dart';
+import 'vod_rows.dart';
 import 'poster_card.dart';
 
 enum VodSection { movies, series }
@@ -48,7 +47,7 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
   Widget build(BuildContext context) {
     final catalog = ref.watch(vodCatalogProvider);
     return switch (catalog) {
-      AsyncData(value: null) => const _NoVodList(),
+      AsyncData(value: null) => const NoVodList(),
       AsyncData(value: final c?) => _content(c),
       AsyncError() => const Center(
         child: Text('Não consegui ler a lista de filmes e séries'),
@@ -78,135 +77,27 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
     );
   }
 
-  /// Remover do Continuar: confirma e dispensa.
-  Future<void> _confirmRemove(String key) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remover de Continuar assistindo?'),
-        content: const Text('O progresso fica guardado.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Remover'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) ref.read(watchHistoryProvider.notifier).dismiss(key);
-  }
-
-  Future<void> _resumeMovie(ContinueMovie item) async {
-    final c = ProviderScope.containerOf(context);
-    final src = await preferredSource(c, item.movie.key, item.movie.sources);
-    if (!mounted) return;
-    await ref.read(playVodProvider)(
-      context,
-      moviePlayable(item.movie, src, startAt: item.entry.position),
-    );
-  }
-
-  Future<void> _resumeSeries(ContinueSeries item) async {
-    final c = ProviderScope.containerOf(context);
-    final src = await preferredSource(c, item.series.key, item.episode.sources);
-    if (!mounted) return;
-    await ref.read(playVodProvider)(
-      context,
-      episodePlayable(
-        c,
-        item.series,
-        item.episode,
-        src,
-        startAt: item.resume?.position ?? Duration.zero,
-      ),
-    );
-  }
-
   /// Continuar assistindo + Favoritos (só aparecem se houver itens).
   List<Widget> _topRows() {
-    final rows = <Widget>[];
-    if (_movies) {
-      final cont = ref.watch(continueMoviesProvider).value ?? const [];
-      final favs = ref.watch(favoriteMoviesProvider).value ?? const [];
-      if (cont.isNotEmpty) {
-        rows.add(
-          _Row(
-            title: 'Continuar assistindo',
-            wide: true,
-            children: [
-              for (final item in cont)
-                PosterCard.movie(
-                  wide: true,
-                  key: ValueKey('c:${item.movie.key}'),
-                  movie: item.movie,
-                  progress: item.entry.fraction,
-                  onSelect: () => _resumeMovie(item),
-                  onRemove: () => _confirmRemove(item.movie.key),
-                ),
-            ],
-          ),
-        );
-      }
-      if (favs.isNotEmpty) {
-        rows.add(
-          _Row(
-            title: 'Favoritos',
-            children: [
-              for (final m in favs)
-                PosterCard.movie(
-                  key: ValueKey('f:${m.key}'),
-                  movie: m,
-                  onSelect: () => openMovie(context, m),
-                ),
-            ],
-          ),
-        );
-      }
-    } else {
-      final cont = ref.watch(continueSeriesProvider).value ?? const [];
-      final favs = ref.watch(favoriteSeriesProvider).value ?? const [];
-      if (cont.isNotEmpty) {
-        rows.add(
-          _Row(
-            title: 'Continuar assistindo',
-            wide: true,
-            children: [
-              for (final item in cont)
-                PosterCard.series(
-                  wide: true,
-                  key: ValueKey('c:${item.series.key}'),
-                  series: item.series,
-                  progress: item.resume?.fraction,
-                  caption: episodeLabel(item.episode),
-                  onSelect: () => _resumeSeries(item),
-                  onRemove: () => _confirmRemove(item.series.key),
-                ),
-            ],
-          ),
-        );
-      }
-      if (favs.isNotEmpty) {
-        rows.add(
-          _Row(
-            title: 'Favoritos',
-            children: [
-              for (final s in favs)
-                PosterCard.series(
-                  key: ValueKey('f:${s.key}'),
-                  series: s,
-                  onSelect: () => openSeries(context, s),
-                ),
-            ],
-          ),
-        );
-      }
-    }
-    return rows;
+    final List<ContinueItem> cont = _movies
+        ? ref.watch(continueMoviesProvider).value ?? const []
+        : ref.watch(continueSeriesProvider).value ?? const [];
+    final List<Object> favs = _movies
+        ? ref.watch(favoriteMoviesProvider).value ?? const []
+        : ref.watch(favoriteSeriesProvider).value ?? const [];
+    return [
+      if (cont.isNotEmpty)
+        PosterRow(
+          title: 'Continuar assistindo',
+          wide: true,
+          children: [for (final i in cont) continueCard(context, ref, i)],
+        ),
+      if (favs.isNotEmpty)
+        PosterRow(
+          title: 'Favoritos',
+          children: [for (final f in favs) favoriteCard(context, f)],
+        ),
+    ];
   }
 
   Widget _rows(VodCatalog c) {
@@ -250,7 +141,7 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
     final cards = _movies
         ? [for (final m in c.moviesIn(g)) _movieCard(m)]
         : [for (final s in c.seriesIn(g)) _seriesCard(s)];
-    return _Row(
+    return PosterRow(
       title: g,
       children: [
         ...cards.take(_rowLimit),
@@ -277,43 +168,6 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
     series: s,
     onSelect: () => openSeries(context, s),
   );
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.children, this.wide = false});
-  final String title;
-  final List<Widget> children;
-
-  /// Cartões 16:9 (Continuar assistindo).
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = UiScale.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(scale(40), scale(14), scale(40), 0),
-          child: Text(
-            title,
-            style: TextStyle(fontSize: scale(19), fontWeight: FontWeight.w800),
-          ),
-        ),
-        SizedBox(
-          height: posterRowHeight(context, wide: wide),
-          child: FocusTraversalGroup(
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              padding: EdgeInsets.symmetric(horizontal: scale(34)),
-              children: children,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _SeeAll extends StatelessWidget {
@@ -362,8 +216,8 @@ class _GroupScreen extends StatelessWidget {
   );
 }
 
-class _NoVodList extends StatelessWidget {
-  const _NoVodList();
+class NoVodList extends StatelessWidget {
+  const NoVodList({super.key});
 
   @override
   Widget build(BuildContext context) => Center(
