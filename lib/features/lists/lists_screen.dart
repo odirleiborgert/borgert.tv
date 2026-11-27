@@ -58,6 +58,8 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_onFocusMoved);
+    _contentNode.dispose();
     for (final n in _menuNodes) {
       n.dispose();
     }
@@ -82,25 +84,79 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
     ),
   );
 
-  /// ← no conteúdo: se sair dele, volta para a seção aberta no menu
-  /// (e não para a que estiver na mesma altura).
+  final _contentNode = FocusNode(
+    debugLabel: 'ajustes-conteudo',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+  FocusNode? _lastFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_onFocusMoved);
+  }
+
+  bool _inContent(FocusNode? n) =>
+      n != null && n.ancestors.contains(_contentNode);
+
+  /// Chegando ao conteúdo de fora (↓ da barra de abas), o foco vai para o
+  /// menu — não para um botão como Remover.
+  void _onFocusMoved() {
+    final now = FocusManager.instance.primaryFocus;
+    final prev = _lastFocus;
+    _lastFocus = now;
+    if (!mounted || !_inContent(now) || _redirecting) return;
+    if (prev == null || _inContent(prev) || _menuNodes.contains(prev)) return;
+    // Só quando chegou com a seta (↓ da barra de abas); clique ou toque
+    // ficam onde estão.
+    final keys = HardwareKeyboard.instance.logicalKeysPressed;
+    if (!keys.contains(LogicalKeyboardKey.arrowDown) &&
+        !keys.contains(LogicalKeyboardKey.arrowUp)) {
+      return;
+    }
+    // Voltando de um diálogo (Remover, Limpar…): fica no botão.
+    final here = ModalRoute.of(context);
+    final prevRoute = prev.context == null
+        ? null
+        : ModalRoute.of(prev.context!);
+    if (prevRoute != null && prevRoute != here) return;
+    _menuNodes[_section.index].requestFocus();
+  }
+
+  /// Setas no conteúdo: ← sai para a seção aberta no menu; ↑/↓ não caem no
+  /// menu (trocariam de seção); ← num campo de texto move o cursor.
   KeyEventResult _onContentKey(FocusNode node, KeyEvent e) {
-    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.arrowLeft) {
-      return KeyEventResult.ignored;
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final dir = switch (e.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
+      LogicalKeyboardKey.arrowUp => TraversalDirection.up,
+      LogicalKeyboardKey.arrowDown => TraversalDirection.down,
+      _ => null,
+    };
+    if (dir == null) return KeyEventResult.ignored;
+    final before = FocusManager.instance.primaryFocus;
+    final editing = before?.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (dir == TraversalDirection.left && editing != null) {
+      final sel = editing.textEditingValue.selection;
+      if (!sel.isCollapsed || sel.baseOffset > 0) return KeyEventResult.ignored;
     }
     final keep = _section;
     _redirecting = true;
-    FocusManager.instance.primaryFocus?.focusInDirection(
-      TraversalDirection.left,
-    );
-    // O foco muda num microtask: depois dele, se caiu no menu, vai para a
-    // seção que estava aberta.
+    before?.focusInDirection(dir);
+    // O foco muda num microtask: depois dele, corrige se caiu no menu.
     scheduleMicrotask(() {
       _redirecting = false;
       if (!mounted) return;
       final after = FocusManager.instance.primaryFocus;
-      if (_menuNodes.contains(after) && after != _menuNodes[keep.index]) {
-        _menuNodes[keep.index].requestFocus();
+      if (!_menuNodes.contains(after)) return;
+      if (dir == TraversalDirection.left) {
+        if (after != _menuNodes[keep.index]) {
+          _menuNodes[keep.index].requestFocus();
+        }
+      } else {
+        before?.requestFocus();
       }
     });
     return KeyEventResult.handled;
@@ -165,8 +221,7 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
         SizedBox(width: 260, child: menu),
         Expanded(
           child: Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
+            focusNode: _contentNode,
             onKeyEvent: _onContentKey,
             child: FocusTraversalGroup(
               child: ListView(
@@ -213,7 +268,7 @@ class _SectionBody extends ConsumerWidget {
               'Adicione uma lista de canais para usar o guia.',
               style: TextStyle(color: Brand.textSecondary),
             )
-          : const EpgSettingsPanel(),
+          : const EpgSettingsPanel(arrowShortcuts: false),
     SettingsSection.profiles => const _ProfilesSection(),
     SettingsSection.parental => const ParentalCard(),
     SettingsSection.history => const _HistorySection(),
@@ -378,8 +433,10 @@ class _ListCardState extends ConsumerState<_ListCard> {
             ))
               Text(label, style: TextStyle(color: color, fontSize: 13)),
             Text(
-              'atualizada ${_two(p.updatedAt.day)}/${_two(p.updatedAt.month)} '
-              '${_two(p.updatedAt.hour)}:${_two(p.updatedAt.minute)}',
+              'atualizada ${_two(p.updatedAt.toLocal().day)}/'
+              '${_two(p.updatedAt.toLocal().month)} '
+              '${_two(p.updatedAt.toLocal().hour)}:'
+              '${_two(p.updatedAt.toLocal().minute)}',
               style: dim,
             ),
             if (_error != null) ...[

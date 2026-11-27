@@ -156,6 +156,24 @@ void main() {
     expect(find.byTooltip('Buscar canais'), findsNothing);
     expect(find.text('Guia'), findsNothing);
   });
+
+  testWidgets('↓ da aba Ajustes cai no menu, não num botão', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpHome(
+      tester,
+      MemoryStorage()
+        ..vod = pl()
+        ..playlist = pl(),
+    );
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(find.text('Ajustes'))).requestFocus();
+    await tester.pumpAndSettle();
+    await pressKey(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedText(), 'Minhas listas');
+  });
 }
 
 /// Tooltip do item focado (ícones).

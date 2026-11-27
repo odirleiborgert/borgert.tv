@@ -321,6 +321,72 @@ void main() {
       expect(find.text('Minhas listas'), findsOneWidget);
     });
   });
+
+  group('Ajustes: foco nas bordas', () {
+    setUp(() {
+      now = DateTime(2026, 11, 26, 12);
+      profiles = MemoryProfileStore();
+    });
+
+    Future<MemoryStorage> pumpGuide(WidgetTester tester) async {
+      final storage = await pumpLists(tester);
+      storage.playlist = storage.playlist!.copyWith(epgUrl: 'http://abc');
+      await pumpListsWith(tester, storage);
+      await openSection(tester, 'Guia de programação');
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      return storage;
+    }
+
+    testWidgets('↑ no campo do Guia não troca de seção', (tester) async {
+      await pumpGuide(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Versão 1.0.0'), findsNothing);
+    });
+
+    testWidgets('← no campo do Guia move o cursor', (tester) async {
+      await pumpGuide(tester);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      field.controller!.selection = const TextSelection.collapsed(offset: 10);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(field.controller!.selection.baseOffset, 9);
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testWidgets('↓ no último botão não cai no menu', (tester) async {
+      await pumpLists(tester);
+      await openSection(tester, 'Histórico');
+      Focus.of(tester.element(find.text('Limpar histórico'))).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('no Continuar assistindo'), findsOneWidget);
+      expect(focusedLabel(), 'Limpar histórico');
+    });
+
+    testWidgets('hora de atualização no fuso local', (tester) async {
+      final storage = await pumpLists(tester);
+      final utc = DateTime.utc(2026, 11, 26, 12, 10);
+      storage.playlist = SavedPlaylist(
+        source: 'http://lista/canais.m3u',
+        channels: sampleChannels,
+        updatedAt: utc,
+      );
+      await pumpListsWith(tester, storage);
+      final l = utc.toLocal();
+      String two(int n) => n.toString().padLeft(2, '0');
+      expect(
+        find.text(
+          'atualizada ${two(l.day)}/${two(l.month)} ${two(l.hour)}:${two(l.minute)}',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
 }
 
 /// Texto do item com foco.

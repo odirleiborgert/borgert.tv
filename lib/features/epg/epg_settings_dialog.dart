@@ -34,8 +34,15 @@ class EpgSettingsDialog extends StatelessWidget {
 
 /// Endereço do guia, estado e botões (no diálogo e na seção de Ajustes).
 class EpgSettingsPanel extends ConsumerStatefulWidget {
-  const EpgSettingsPanel({super.key, this.autofocus = false});
+  const EpgSettingsPanel({
+    super.key,
+    this.autofocus = false,
+    this.arrowShortcuts = true,
+  });
   final bool autofocus;
+
+  /// ↑/↓ saem do campo (no diálogo). Em Ajustes quem cuida das setas é a tela.
+  final bool arrowShortcuts;
 
   @override
   ConsumerState<EpgSettingsPanel> createState() => _EpgSettingsPanelState();
@@ -103,10 +110,14 @@ class _EpgSettingsPanelState extends ConsumerState<EpgSettingsPanel> {
         const SizedBox(height: 12),
         // Setas saem do campo (controle remoto); Enter salva.
         Shortcuts(
-          shortcuts: const {
-            SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
-            SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
-          },
+          shortcuts: widget.arrowShortcuts
+              ? const {
+                  SingleActivator(LogicalKeyboardKey.arrowDown):
+                      NextFocusIntent(),
+                  SingleActivator(LogicalKeyboardKey.arrowUp):
+                      PreviousFocusIntent(),
+                }
+              : const {},
           child: TextField(
             controller: _url,
             autofocus: widget.autofocus,
