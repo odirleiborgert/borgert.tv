@@ -43,6 +43,21 @@ class NumberEntryController extends ChangeNotifier {
   String get digits => _entry.digits;
   bool get active => _entry.digits.isNotEmpty;
 
+  /// Descarta o número sem abrir nada (outra tela foi aberta).
+  void cancel() {
+    if (!active) return;
+    _timer?.cancel();
+    _entry = const NumberEntry();
+    notifyListeners();
+  }
+
+  /// Abre já o número digitado (Enter/OK), sem esperar.
+  void confirm() {
+    final n = _entry.number;
+    cancel();
+    if (n != null) onNumber(n);
+  }
+
   void add(String digit) {
     _entry = _entry.add(digit);
     _timer?.cancel();

@@ -56,6 +56,16 @@ void main() {
     expect(list.map((c) => c.name), ['C', 'A']);
   });
 
+  test('mesmo nome em dois canais: os dois aparecem (não toca o errado)', () {
+    final all = [
+      ch(1, 'Globo', url: 'http://sp'),
+      ch(2, 'B'),
+      ch(3, 'Globo', url: 'http://rj'),
+    ];
+    final list = channelsForKeys(all, [channelKey(all[2])]);
+    expect(list.map((c) => c.url), ['http://sp', 'http://rj']);
+  });
+
   test('número digitado: até 4 dígitos', () {
     var n = const NumberEntry();
     for (final d in ['1', '2', '3', '4', '5']) {

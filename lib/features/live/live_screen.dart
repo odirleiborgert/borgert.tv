@@ -48,7 +48,6 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   String? _lastUrl;
   bool _ready = false;
   ScrollController? _scroll;
-  Channel? _focused;
   Timer? _tick;
   late final _number = NumberEntryController(onNumber: _openNumber)
     ..addListener(() {
@@ -87,6 +86,11 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   }
 
   void _open(List<Channel> visible, int index) async {
+    // Número na tela + Enter/OK (ou clique): vale o número digitado.
+    if (_number.active) {
+      _number.confirm();
+      return;
+    }
     await ref.read(playChannelsProvider)(context, visible, index);
     // Ao voltar do player, o último canal pode ter mudado.
     final storage = await ref.read(storageProvider.future);
@@ -110,9 +114,23 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     if (c != null) ref.read(channelFavoritesProvider.notifier).toggle(c);
   }
 
-  void _openSearch() => Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => const ChannelSearchScreen()));
+  void _openSearch() {
+    _number.cancel();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ChannelSearchScreen()),
+    );
+  }
+
+  /// Canal que tem o foco agora (null se o foco está nas categorias,
+  /// na lupa ou nos botões).
+  Channel? _focusedChannel() {
+    final slot = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<_ChannelSlot>();
+    if (slot == null || slot.index >= _visible.length) return null;
+    return _visible[slot.index];
+  }
+
+  List<Channel> _visible = const [];
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
@@ -123,13 +141,15 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       return KeyEventResult.handled;
     }
     if (ctrl) return KeyEventResult.ignored;
-    if (key == LogicalKeyboardKey.keyG && _focused != null) {
-      showSchedule(context, _focused!);
+    final focused = _focusedChannel();
+    if (key == LogicalKeyboardKey.keyG && focused != null) {
+      _number.cancel();
+      showSchedule(context, focused);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.keyS ||
         key == LogicalKeyboardKey.contextMenu) {
-      _toggleFavorite(_focused);
+      _toggleFavorite(focused);
       return KeyEventResult.handled;
     }
     final d = digitOf(key);
@@ -155,13 +175,15 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       ...groupsOf(channels),
     ];
     // Categoria que esvaziou (ex.: último favorito desmarcado) volta a Todos.
-    final group = groups.contains(_group) ? _group : kAllGroups;
+    if (!groups.contains(_group)) _group = kAllGroups;
+    final group = _group;
     final visible = switch (group) {
       kAllGroups => channels,
       kFavoritesGroup => favorites,
       kRecentsGroup => recents,
       _ => channels.where((c) => c.group == group).toList(),
     };
+    _visible = visible;
     var focusIndex = visible.indexWhere((c) => c.url == _lastUrl);
     if (focusIndex < 0) focusIndex = 0;
     _scroll ??= ScrollController(
@@ -187,7 +209,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                           icon: const Icon(Icons.search),
                         ),
                         TextButton.icon(
-                          onPressed: () => showEpgSettingsDialog(context),
+                          onPressed: () {
+                            _number.cancel();
+                            showEpgSettingsDialog(context);
+                          },
                           icon: const Icon(Icons.event_note),
                           label: const Text('Guia'),
                         ),
@@ -243,72 +268,75 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                                       final fav =
                                           favKeys?.contains(channelKey(c)) ??
                                           false;
-                                      return GestureDetector(
-                                        onLongPress: () => _toggleFavorite(c),
-                                        child: FocusableTile(
-                                          autofocus: i == focusIndex,
-                                          onFocused: () => _focused = c,
-                                          onSelect: () => _open(visible, i),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                SizedBox(
-                                                  width: 48,
-                                                  child: Text(
-                                                    '${c.number}',
-                                                    style: const TextStyle(
-                                                      color:
-                                                          Brand.textSecondary,
+                                      return _ChannelSlot(
+                                        index: i,
+                                        child: GestureDetector(
+                                          onLongPress: () => _toggleFavorite(c),
+                                          child: FocusableTile(
+                                            autofocus: i == focusIndex,
+                                            onSelect: () => _open(visible, i),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                  ),
+                                              child: Row(
+                                                children: [
+                                                  SizedBox(
+                                                    width: 48,
+                                                    child: Text(
+                                                      '${c.number}',
+                                                      style: const TextStyle(
+                                                        color:
+                                                            Brand.textSecondary,
+                                                      ),
                                                     ),
                                                   ),
-                                                ),
-                                                ChannelLogo(channel: c),
-                                                const SizedBox(width: 14),
-                                                Expanded(
-                                                  child: Column(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .center,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      Row(
-                                                        children: [
-                                                          Flexible(
-                                                            child: Text(
-                                                              c.name,
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                            ),
-                                                          ),
-                                                          if (fav) ...[
-                                                            const SizedBox(
-                                                              width: 6,
-                                                            ),
-                                                            const Text(
-                                                              '★',
-                                                              style: TextStyle(
-                                                                color: Brand
-                                                                    .accent,
+                                                  ChannelLogo(channel: c),
+                                                  const SizedBox(width: 14),
+                                                  Expanded(
+                                                    child: Column(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .center,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Flexible(
+                                                              child: Text(
+                                                                c.name,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
                                                               ),
                                                             ),
+                                                            if (fav) ...[
+                                                              const SizedBox(
+                                                                width: 6,
+                                                              ),
+                                                              const Text(
+                                                                '★',
+                                                                style: TextStyle(
+                                                                  color: Brand
+                                                                      .accent,
+                                                                ),
+                                                              ),
+                                                            ],
                                                           ],
-                                                        ],
-                                                      ),
-                                                      NowNext(
-                                                        channel: c,
-                                                        compact: true,
-                                                      ),
-                                                    ],
+                                                        ),
+                                                        NowNext(
+                                                          channel: c,
+                                                          compact: true,
+                                                        ),
+                                                      ],
+                                                    ),
                                                   ),
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -334,4 +362,15 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       ),
     );
   }
+}
+
+/// Marca a linha do canal (índice na lista visível) para achar o canal
+/// com foco na hora da tecla — a lista muda e o foco fica na mesma posição.
+class _ChannelSlot extends StatelessWidget {
+  const _ChannelSlot({required this.index, required this.child});
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }

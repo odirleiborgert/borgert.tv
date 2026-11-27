@@ -285,4 +285,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Buscar canais'), findsOneWidget);
   });
+
+  testWidgets('número + Enter: confirma na hora e abre um só', (tester) async {
+    await pumpLive(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(opened.length, 1);
+    expect(opened.single.$1[opened.single.$2].name, 'Jornal');
+  });
+
+  testWidgets(
+    'número digitado e depois abre outra tela: o número é cancelado',
+    (tester) async {
+      await pumpLive(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Buscar canais'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'depois de voltar a Todos, favoritar outro canal não pula para Favoritos',
+    (tester) async {
+      await pumpLive(
+        tester,
+        favorites: Favorites.empty.toggle(channelKey(sampleChannels[1])),
+      );
+      await tester.tap(find.text('★ Favoritos'));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Jornal'));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Esporte 2'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Esporte 1'),
+        findsOneWidget,
+        reason: 'continua em Todos',
+      );
+      expect(find.text('Jornal'), findsOneWidget);
+    },
+  );
+
+  testWidgets('S com foco nas categorias não favorita nada', (tester) async {
+    final storage = await pumpLive(tester);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.keyS);
+    expect(storage.channelFavorites.keys, isEmpty);
+  });
+
+  testWidgets('em Favoritos, S duas vezes tira os dois canais focados', (
+    tester,
+  ) async {
+    final storage = await pumpLive(
+      tester,
+      favorites: Favorites.empty
+          .toggle(channelKey(sampleChannels[2]))
+          .toggle(channelKey(sampleChannels[0])),
+    );
+    await tester.tap(find.text('★ Favoritos'));
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.keyS);
+    await press(tester, LogicalKeyboardKey.keyS);
+    expect(storage.channelFavorites.keys, isEmpty);
+  });
 }

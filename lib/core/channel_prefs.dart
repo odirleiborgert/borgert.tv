@@ -39,14 +39,15 @@ List<Channel> searchChannels(List<Channel> all, String q) {
   ];
 }
 
-/// Canais na ordem das chaves (primeiro de cada chave); chaves sem canal
-/// na lista atual ficam de fora.
+/// Canais na ordem das chaves; chaves sem canal na lista atual ficam de
+/// fora. Canais com o mesmo nome (ex.: Globo SP e RJ) aparecem todos, na
+/// ordem da lista — assim nunca toca um diferente do escolhido.
 List<Channel> channelsForKeys(List<Channel> all, List<String> keys) {
-  final byKey = <String, Channel>{};
+  final byKey = <String, List<Channel>>{};
   for (final c in all) {
-    byKey.putIfAbsent(channelKey(c), () => c);
+    (byKey[channelKey(c)] ??= []).add(c);
   }
-  return [for (final k in keys) ?byKey[k]];
+  return [for (final k in keys) ...?byKey[k]];
 }
 
 /// Número sendo digitado no controle (até 4 dígitos).
