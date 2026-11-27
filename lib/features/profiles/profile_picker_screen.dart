@@ -5,6 +5,7 @@ import '../../app/brand.dart';
 import '../../app/profile_providers.dart';
 import '../../app/ui_scale.dart';
 import '../../widgets/focusable_tile.dart';
+import '../parental/pin_dialog.dart';
 import 'profile_avatar.dart';
 import 'profiles_manage_screen.dart';
 
@@ -75,11 +76,21 @@ class ProfilePickerScreen extends ConsumerWidget {
                   ),
                   SizedBox(height: scale(36)),
                   OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ProfilesManageScreen(),
-                      ),
-                    ),
+                    onPressed: () async {
+                      if (!await confirmParentalPin(
+                            context,
+                            ref,
+                            title: 'Gerenciar perfis',
+                          ) ||
+                          !context.mounted) {
+                        return;
+                      }
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ProfilesManageScreen(),
+                        ),
+                      );
+                    },
                     icon: const Icon(Icons.edit),
                     label: const Text('Gerenciar perfis'),
                   ),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/storage.dart';
+import '../features/parental/pin_dialog.dart';
 import '../features/lists/lists_screen.dart';
 import '../features/live/live_screen.dart';
 import '../features/onboarding/welcome_screen.dart';
@@ -11,6 +12,7 @@ import '../widgets/focusable_tile.dart';
 import '../core/profiles.dart';
 import '../features/profiles/profile_avatar.dart';
 import 'brand.dart';
+import 'parental_providers.dart';
 import 'profile_providers.dart';
 import 'providers.dart';
 import 'shell_providers.dart';
@@ -38,7 +40,25 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   late int _tab = widget.initialTab;
 
+  /// Perfil infantil (com 2+ perfis): sem a aba Listas.
+  bool get _kids {
+    final many = (ref.watch(profilesProvider).value?.profiles.length ?? 1) > 1;
+    return many && ref.watch(activeProfileIsKidsProvider);
+  }
+
+  List<String> get _tabs => _kids ? kTabs.sublist(0, 3) : kTabs;
+
+  Future<void> _switchProfile() async {
+    if (_kids &&
+        !await confirmParentalPin(context, ref, title: 'Trocar perfil')) {
+      return;
+    }
+    ref.read(activeProfileProvider.notifier).signOut();
+  }
+
   Widget _content() {
+    // Aba que sumiu (perfil infantil) volta para Ao vivo.
+    if (_tab >= _tabs.length) _tab = 0;
     switch (_tab) {
       case 0:
         final channels = ref.watch(playlistProvider).value;
@@ -129,9 +149,9 @@ class _MainShellState extends ConsumerState<MainShell> {
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 children: [
-                                  for (var i = 0; i < kTabs.length; i++)
+                                  for (var i = 0; i < _tabs.length; i++)
                                     _TabLabel(
-                                      text: kTabs[i],
+                                      text: _tabs[i],
                                       active: i == _tab,
                                       onSelect: () => _select(i),
                                     ),
@@ -153,9 +173,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                             ),
                           if (_activeProfile case final p?)
                             FocusableTile(
-                              onSelect: () => ref
-                                  .read(activeProfileProvider.notifier)
-                                  .signOut(),
+                              onSelect: _switchProfile,
                               child: Padding(
                                 padding: EdgeInsets.all(scale(8)),
                                 child: Tooltip(

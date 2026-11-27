@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/parental_providers.dart';
 import '../../app/brand.dart';
 
 import '../../app/channel_providers.dart';
@@ -100,7 +101,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 
   /// Número digitado: abre o canal na lista completa ou avisa.
   void _openNumber(int n) {
-    final all = ref.read(playlistProvider).value?.channels ?? const <Channel>[];
+    final all = ref.read(channelsProvider).value ?? const <Channel>[];
     final c = channelByNumber(all, n);
     if (c == null) {
       ScaffoldMessenger.maybeOf(context)
@@ -162,8 +163,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final playlist = ref.watch(playlistProvider).value;
-    final channels = playlist?.channels ?? const <Channel>[];
+    final channels = ref.watch(channelsProvider).value ?? const <Channel>[];
     final favorites = ref.watch(favoriteChannelsProvider).value ?? const [];
     final recents = ref.watch(recentChannelListProvider).value ?? const [];
     final favKeys = ref.watch(channelFavoritesProvider).value;

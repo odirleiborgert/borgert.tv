@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
-import '../../app/providers.dart';
+import '../../app/parental_providers.dart';
 import '../../core/channel_prefs.dart';
 import '../../widgets/back_on_esc.dart';
 import '../../widgets/focusable_tile.dart';
@@ -31,7 +31,7 @@ class _ChannelSearchScreenState extends ConsumerState<ChannelSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final all = ref.watch(playlistProvider).value?.channels ?? const [];
+    final all = ref.watch(channelsProvider).value ?? const [];
     final results = searchChannels(all, _query);
     return BackOnEsc(
       child: Scaffold(

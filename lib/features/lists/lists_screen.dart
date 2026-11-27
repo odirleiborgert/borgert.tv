@@ -10,6 +10,8 @@ import '../../core/storage.dart';
 import '../../app/profile_providers.dart';
 import '../../widgets/focusable_tile.dart';
 import '../onboarding/welcome_screen.dart';
+import '../parental/parental_card.dart';
+import '../parental/pin_dialog.dart';
 import '../profiles/profiles_manage_screen.dart';
 
 /// As duas listas: canais e filmes e séries.
@@ -27,6 +29,8 @@ class ListsScreen extends StatelessWidget {
       _ClearHistory(),
       SizedBox(height: 16),
       _ProfilesCard(),
+      SizedBox(height: 16),
+      ParentalCard(),
       SizedBox(height: 24),
       Text(
         'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.',
@@ -257,9 +261,19 @@ class _ProfilesCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final n = ref.watch(profilesProvider).value?.profiles.length ?? 1;
     return FocusableTile(
-      onSelect: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const ProfilesManageScreen()),
-      ),
+      onSelect: () async {
+        if (!await confirmParentalPin(
+              context,
+              ref,
+              title: 'Gerenciar perfis',
+            ) ||
+            !context.mounted) {
+          return;
+        }
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const ProfilesManageScreen()),
+        );
+      },
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../app/parental_providers.dart';
 import '../../app/brand.dart';
 import '../../app/providers.dart';
 import '../../core/channel.dart';
@@ -238,7 +239,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _tune(here);
       return;
     }
-    final all = ref.read(playlistProvider).value?.channels ?? const <Channel>[];
+    final all = ref.read(channelsProvider).value ?? const <Channel>[];
     final c = channelByNumber(all, n);
     if (c == null) {
       ScaffoldMessenger.maybeOf(context)

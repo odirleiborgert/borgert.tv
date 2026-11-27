@@ -15,7 +15,7 @@ class ProfilesManageScreen extends ConsumerWidget {
   Future<void> _add(BuildContext context, WidgetRef ref, int count) async {
     final r = await showProfileDialog(context, avatar: count % kAvatarCount);
     if (r == null) return;
-    await ref.read(profilesProvider.notifier).add(r.$1, r.$2);
+    await ref.read(profilesProvider.notifier).add(r.$1, r.$2, kids: r.$3);
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref, Profile p) async {
@@ -23,7 +23,7 @@ class ProfilesManageScreen extends ConsumerWidget {
     if (r == null) return;
     await ref
         .read(profilesProvider.notifier)
-        .edit(p.id, name: r.$1, avatar: r.$2);
+        .edit(p.id, name: r.$1, avatar: r.$2, kids: r.$3);
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, Profile p) async {
@@ -130,11 +130,12 @@ class ProfilesManageScreen extends ConsumerWidget {
 }
 
 /// Nome e desenho; null = cancelado.
-Future<(String, int)?> showProfileDialog(
+/// Nome, desenho e se é infantil; null se cancelou.
+Future<(String, int, bool)?> showProfileDialog(
   BuildContext context, {
   Profile? profile,
   required int avatar,
-}) => showDialog<(String, int)>(
+}) => showDialog<(String, int, bool)>(
   context: context,
   builder: (_) => _ProfileDialog(profile: profile, avatar: avatar),
 );
@@ -151,6 +152,7 @@ class _ProfileDialog extends StatefulWidget {
 class _ProfileDialogState extends State<_ProfileDialog> {
   late final _name = TextEditingController(text: widget.profile?.name ?? '');
   late int _avatar = widget.avatar;
+  late bool _kids = widget.profile?.kids ?? false;
 
   @override
   void dispose() {
@@ -160,7 +162,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
 
   void _save() {
     if (_name.text.trim().isEmpty) return;
-    Navigator.pop(context, (_name.text, _avatar));
+    Navigator.pop(context, (_name.text, _avatar, _kids));
   }
 
   @override
@@ -200,6 +202,15 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              value: _kids,
+              onChanged: (v) => setState(() => _kids = v ?? false),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Perfil infantil'),
+              subtitle: const Text('Só mostra desenhos e conteúdo infantil'),
             ),
           ],
         ),
