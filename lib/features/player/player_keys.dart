@@ -12,6 +12,7 @@ enum PlayerAction {
   seekBack,
   seekForward,
   nextEpisode,
+  favorite,
 }
 
 final _map = <LogicalKeyboardKey, PlayerAction>{
@@ -32,6 +33,8 @@ final _map = <LogicalKeyboardKey, PlayerAction>{
   LogicalKeyboardKey.mediaPlayPause: PlayerAction.togglePause,
   LogicalKeyboardKey.keyM: PlayerAction.mute,
   LogicalKeyboardKey.keyG: PlayerAction.guide,
+  LogicalKeyboardKey.keyS: PlayerAction.favorite,
+  LogicalKeyboardKey.contextMenu: PlayerAction.favorite,
 };
 
 /// Ação do player para uma tecla (teclado ou controle remoto), ou null.

@@ -13,7 +13,10 @@ import '../../core/storage.dart';
 import '../../widgets/focusable_tile.dart';
 import '../epg/now_next.dart';
 import '../epg/schedule_panel.dart';
+import '../../app/channel_providers.dart';
+import '../../core/channel_prefs.dart';
 import '../live/channel_logo.dart';
+import '../live/channel_number_overlay.dart';
 import 'player_controls.dart';
 import 'player_keys.dart';
 import 'tune_tracker.dart';
@@ -53,6 +56,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   final List<StreamSubscription<Object?>> _subs = [];
 
   late int _index = widget.initialIndex;
+
+  /// Lista em uso (muda para a completa se o número digitado estiver fora).
+  late List<Channel> _channels = widget.channels;
+  late final _number = NumberEntryController(onNumber: _tuneNumber)
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
   bool _showList = false;
   bool _showBanner = true;
   bool _fullscreen = false;
@@ -66,7 +76,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   String? get _error =>
       _tracker.status == TuneStatus.failed ? 'Este canal não abriu' : null;
 
-  Channel get _channel => widget.channels[_index];
+  Channel get _channel => _channels[_index];
 
   @override
   void initState() {
@@ -114,6 +124,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       if (c.referrer != null) 'Referer': c.referrer!,
     };
     _storage.then((s) => s.saveLastChannelUrl(c.url)).catchError((Object _) {});
+    ref
+        .read(recentChannelsProvider.notifier)
+        .touch(c)
+        .catchError((Object _) {});
     try {
       await _player.open(
         Media(c.url, httpHeaders: headers.isEmpty ? null : headers),
@@ -153,6 +167,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final digit = _showList ? null : digitOf(event.logicalKey);
+    if (digit != null) {
+      _number.add(digit);
+      return KeyEventResult.handled;
+    }
     final action = actionFor(event.logicalKey);
     if (action == null) return KeyEventResult.ignored;
     // Com a lista aberta, as setas e o Enter navegam na lista.
@@ -163,9 +182,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     }
     switch (action) {
       case PlayerAction.next:
-        _tune(wrapIndex(_index + 1, widget.channels.length));
+        _tune(wrapIndex(_index + 1, _channels.length));
       case PlayerAction.previous:
-        _tune(wrapIndex(_index - 1, widget.channels.length));
+        _tune(wrapIndex(_index - 1, _channels.length));
       case PlayerAction.toggleList:
         _toggleList();
       case PlayerAction.toggleFullscreen:
@@ -182,6 +201,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           PlayerAction.seekForward ||
           PlayerAction.nextEpisode:
         break; // só no modo filme
+      case PlayerAction.favorite:
+        _toggleFavorite();
       case PlayerAction.mute:
         setState(() => _muted = !_muted);
         _player.setVolume(_muted ? 0 : 100);
@@ -189,8 +210,48 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return KeyEventResult.handled;
   }
 
+  Future<void> _toggleFavorite() async {
+    final c = _channel;
+    final key = channelKey(c);
+    await ref.read(channelFavoritesProvider.notifier).toggle(c);
+    if (!mounted) return;
+    final on = ref.read(channelFavoritesProvider).value?.contains(key) ?? false;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            on
+                ? '★ ${c.name} adicionado aos favoritos'
+                : '${c.name} removido dos favoritos',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  /// Número digitado: sintoniza na lista atual ou, se não estiver nela,
+  /// passa para a lista completa.
+  void _tuneNumber(int n) {
+    final here = _channels.indexWhere((c) => c.number == n);
+    if (here >= 0) {
+      _tune(here);
+      return;
+    }
+    final all = ref.read(playlistProvider).value?.channels ?? const <Channel>[];
+    final c = channelByNumber(all, n);
+    if (c == null) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text('Canal $n não existe')));
+      return;
+    }
+    setState(() => _channels = all);
+    _tune(all.indexOf(c));
+  }
+
   @override
   void dispose() {
+    _number.dispose();
     _bannerTimer?.cancel();
     _openTimer?.cancel();
     _tracker.removeListener(_onTrackerChange);
@@ -227,6 +288,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 if (!_opened && _error == null)
                   const Center(child: CircularProgressIndicator()),
                 if (_error != null) _ErrorBox(message: _error!),
+                if (_number.active)
+                  Positioned(
+                    top: 24,
+                    left: 24,
+                    child: ChannelNumberOverlay(digits: _number.digits),
+                  ),
                 if (_showBanner || _error != null)
                   Positioned(
                     left: 24,
@@ -241,9 +308,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     child: PlayerControls(
                       onBack: _back,
                       onPrevious: () =>
-                          _tune(wrapIndex(_index - 1, widget.channels.length)),
+                          _tune(wrapIndex(_index - 1, _channels.length)),
                       onNext: () =>
-                          _tune(wrapIndex(_index + 1, widget.channels.length)),
+                          _tune(wrapIndex(_index + 1, _channels.length)),
                       onList: _toggleList,
                       onFullscreen: () => _setFullscreen(!_fullscreen),
                     ),
@@ -255,7 +322,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     left: 0,
                     width: 360,
                     child: _ChannelList(
-                      channels: widget.channels,
+                      channels: _channels,
                       current: _index,
                       onSelect: (i) {
                         setState(() => _showList = false);

@@ -65,4 +65,12 @@ void main() {
   test('modo filme: N vai para o próximo episódio', () {
     expect(actionForVod(LogicalKeyboardKey.keyN), PlayerAction.nextEpisode);
   });
+
+  test('canais: S e menu favoritam; dígitos do teclado e numpad', () {
+    expect(actionFor(LogicalKeyboardKey.keyS), PlayerAction.favorite);
+    expect(actionFor(LogicalKeyboardKey.contextMenu), PlayerAction.favorite);
+    expect(digitOf(LogicalKeyboardKey.digit7), '7');
+    expect(digitOf(LogicalKeyboardKey.numpad0), '0');
+    expect(digitOf(LogicalKeyboardKey.keyA), isNull);
+  });
 }
