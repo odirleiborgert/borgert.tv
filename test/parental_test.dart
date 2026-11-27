@@ -93,4 +93,22 @@ void main() {
     expect(back.check('4321'), isTrue);
     expect(ParentalSettings.fromJson(const {}).enabled, isFalse);
   });
+
+  test('desempenho: 200 000 canais em 40 grupos filtram rápido', () {
+    final all = [
+      for (var i = 0; i < 200000; i++)
+        Channel(
+          number: i,
+          name: 'Canal Número $i',
+          url: 'u$i',
+          group: i % 40 == 0 ? 'Adultos ${i % 7}' : 'Categoria Ação ${i % 39}',
+        ),
+    ];
+    final sw = Stopwatch()..start();
+    final out = filterChannels(all, ContentRule.noAdult);
+    filterChannels(all, ContentRule.kidsOnly);
+    sw.stop();
+    expect(out.length, 195000);
+    expect(sw.elapsedMilliseconds, lessThan(150));
+  });
 }

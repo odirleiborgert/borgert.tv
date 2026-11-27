@@ -80,41 +80,55 @@ bool isAdultGroup(String group) {
 bool isKidsGroup(String group) => _words(group).any(_kidsWords.contains);
 
 /// Canal infantil: grupo infantil ou nome de canal infantil conhecido.
-bool isKidsChannel(Channel c) {
-  if (isKidsGroup(c.group)) return true;
-  final name = ' ${normalizeKey(c.name)} ';
-  return _kidsChannels.any((k) => name.contains(' $k '));
+bool isKidsChannel(Channel c) =>
+    isKidsGroup(c.group) || _isKidsChannelName(c.name);
+
+List<Channel> filterChannels(List<Channel> all, ContentRule rule) {
+  if (rule == ContentRule.all) return all;
+  // Grupos são poucos (centenas): decide uma vez por grupo.
+  final adult = <String, bool>{};
+  final kids = <String, bool>{};
+  return [
+    for (final c in all)
+      if (!adult.putIfAbsent(c.group, () => isAdultGroup(c.group)) &&
+          (rule == ContentRule.noAdult ||
+              kids.putIfAbsent(c.group, () => isKidsGroup(c.group)) ||
+              _isKidsChannelName(c.name)))
+        c,
+  ];
 }
 
-List<Channel> filterChannels(List<Channel> all, ContentRule rule) =>
-    switch (rule) {
-      ContentRule.all => all,
-      ContentRule.noAdult => [
-        for (final c in all)
-          if (!isAdultGroup(c.group)) c,
-      ],
-      ContentRule.kidsOnly => [
-        for (final c in all)
-          if (!isAdultGroup(c.group) && isKidsChannel(c)) c,
-      ],
-    };
+final _kidsChannelRe = RegExp(
+  '(?<![a-z0-9])(${_kidsChannels.join('|')})(?![a-z0-9])',
+);
 
-bool _allowsGroup(String group, ContentRule rule) => switch (rule) {
-  ContentRule.all => true,
-  ContentRule.noAdult => !isAdultGroup(group),
-  ContentRule.kidsOnly => !isAdultGroup(group) && isKidsGroup(group),
-};
+bool _isKidsChannelName(String name) =>
+    _kidsChannelRe.hasMatch(name.toLowerCase());
+
+/// Decide uma vez por grupo se a regra permite.
+bool Function(String) _groupFilter(ContentRule rule) {
+  final memo = <String, bool>{};
+  return (g) => memo.putIfAbsent(
+    g,
+    () => switch (rule) {
+      ContentRule.all => true,
+      ContentRule.noAdult => !isAdultGroup(g),
+      ContentRule.kidsOnly => !isAdultGroup(g) && isKidsGroup(g),
+    },
+  );
+}
 
 /// Catálogo só com o que a regra permite (o mesmo objeto se [ContentRule.all]).
 VodCatalog filterCatalog(VodCatalog c, ContentRule rule) {
   if (rule == ContentRule.all) return c;
+  final allows = _groupFilter(rule);
   final movies = [
     for (final m in c.movies)
-      if (_allowsGroup(m.group, rule)) m,
+      if (allows(m.group)) m,
   ];
   final series = [
     for (final s in c.series)
-      if (_allowsGroup(s.group, rule)) s,
+      if (allows(s.group)) s,
   ];
   // Nada saiu: mesmo objeto (quem depende dele não recalcula à toa).
   if (movies.length == c.movies.length && series.length == c.series.length) {

@@ -201,4 +201,24 @@ void main() {
     await confirm(tester);
     expect(find.text('Adicionar perfil'), findsOneWidget);
   });
+
+  testWidgets('criar senha: OK no primeiro campo vai para o segundo', (
+    tester,
+  ) async {
+    await pumpApp(tester, home: lists);
+    await tester.ensureVisible(find.text('Ligar'));
+    await tester.tap(find.text('Ligar'));
+    await tester.pumpAndSettle();
+    await typePin(tester, 'Nova senha', '1234');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(find.text('As senhas não conferem'), findsNothing);
+    final second = tester.widget<EditableText>(
+      find.descendant(
+        of: find.widgetWithText(TextField, 'Confirme a senha'),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(second.focusNode.hasFocus, isTrue);
+  });
 }

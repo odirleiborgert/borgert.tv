@@ -59,7 +59,9 @@ final adultUnlockedProvider = NotifierProvider<AdultUnlockedNotifier, bool>(
 class AdultUnlockedNotifier extends Notifier<bool> {
   @override
   bool build() {
+    // Qualquer troca (inclusive Principal → escolha → Principal) bloqueia.
     ref.watch(effectiveProfileIdProvider);
+    ref.watch(activeProfileProvider);
     return false;
   }
 

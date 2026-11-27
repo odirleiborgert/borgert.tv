@@ -222,4 +222,18 @@ void main() {
     await n.edit(p.id, kids: false);
     expect(e.store.list.byId(p.id)!.kids, isFalse);
   });
+
+  test('Principal → trocar perfil → Principal volta a bloquear', () async {
+    final e = PEnv();
+    addTearDown(e.container.dispose);
+    await e.ready();
+    final active = e.container.read(activeProfileProvider.notifier);
+    await active.select(kMainProfileId);
+    e.container.read(adultUnlockedProvider.notifier).unlock('1234');
+    expect(e.container.read(contentRuleProvider), ContentRule.all);
+    active.signOut();
+    await active.select(kMainProfileId);
+    expect(e.container.read(adultUnlockedProvider), isFalse);
+    expect(e.container.read(contentRuleProvider), ContentRule.noAdult);
+  });
 }

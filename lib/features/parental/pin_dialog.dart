@@ -74,26 +74,32 @@ class _PinDialogState extends State<_PinDialog> {
     Navigator.pop(context, _pin.text);
   }
 
-  Widget _field(TextEditingController c, String label, {bool first = false}) =>
-      Shortcuts(
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
-          SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
-        },
-        child: TextField(
-          controller: c,
-          autofocus: first,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          maxLength: 4,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _confirm(),
-          decoration: InputDecoration(labelText: label, counterText: ''),
-        ),
-      );
+  Widget _field(
+    TextEditingController c,
+    String label, {
+    bool first = false,
+    bool next = false,
+  }) => Shortcuts(
+    shortcuts: const {
+      SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
+      SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+    },
+    child: TextField(
+      controller: c,
+      autofocus: first,
+      obscureText: true,
+      autocorrect: false,
+      enableSuggestions: false,
+      maxLength: 4,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      // Criando: OK no primeiro campo vai para a confirmação.
+      textInputAction: next ? TextInputAction.next : TextInputAction.done,
+      // (com .next o próprio campo já passa o foco adiante)
+      onSubmitted: next ? null : (_) => _confirm(),
+      decoration: InputDecoration(labelText: label, counterText: ''),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -105,7 +111,7 @@ class _PinDialogState extends State<_PinDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.create) ...[
-            _field(_pin, 'Nova senha', first: true),
+            _field(_pin, 'Nova senha', first: true, next: true),
             const SizedBox(height: 8),
             _field(_again, 'Confirme a senha'),
           ] else

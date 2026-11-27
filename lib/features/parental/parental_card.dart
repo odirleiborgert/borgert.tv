@@ -19,7 +19,7 @@ final adultGroupsProvider = FutureProvider<List<String>>((ref) async {
       ...?vod?.movieGroups,
       ...?vod?.seriesGroups,
     ])
-      if (isAdultGroup(g) && seen.add(g)) g,
+      if (seen.add(g) && isAdultGroup(g)) g,
   ];
 });
 
