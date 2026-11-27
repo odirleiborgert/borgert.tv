@@ -130,10 +130,19 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Text(label),
     );
+    // Mesmo tipo de botão nos dois estados: o foco do controle não se perde.
     return Expanded(
-      child: on
-          ? FilledButton(onPressed: () => _setMode(xtream), child: child)
-          : OutlinedButton(onPressed: () => _setMode(xtream), child: child),
+      child: FilledButton(
+        onPressed: () => _setMode(xtream),
+        style: on
+            ? null
+            : FilledButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                foregroundColor: Brand.textPrimary,
+                side: const BorderSide(color: Brand.textDisabled),
+              ),
+        child: child,
+      ),
     );
   }
 

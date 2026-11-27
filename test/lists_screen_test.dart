@@ -3,6 +3,7 @@ import 'package:bbox/core/playlist_loader.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/core/xtream.dart';
 import 'package:bbox/features/lists/lists_screen.dart';
+import 'package:bbox/features/epg/epg_settings_dialog.dart';
 import 'package:bbox/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,5 +123,38 @@ void main() {
     expect(find.text('Xtream: s:8080 · u'), findsOneWidget);
     expect(find.textContaining('segredo'), findsNothing);
     expect(find.text('Atualizar'), findsOneWidget);
+  });
+
+  testWidgets('diálogo do guia não mostra a senha do Xtream', (tester) async {
+    const x = XtreamLogin(
+      server: 'http://s:8080',
+      username: 'u',
+      password: 'segredo',
+    );
+    final storage = MemoryStorage()
+      ..playlist = SavedPlaylist(
+        source: 'http://s:8080',
+        channels: sampleChannels,
+        updatedAt: DateTime(2026),
+        xtream: x,
+        epgUrl: x.epgUrl,
+      );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [storageProvider.overrideWith((ref) async => storage)],
+        child: const BboxApp(home: Scaffold(body: SizedBox())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await ProviderScope.containerOf(
+        tester.element(find.byType(SizedBox).first),
+      ).read(playlistProvider.future);
+    });
+    showEpgSettingsDialog(tester.element(find.byType(SizedBox).first));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text.contains('segredo'), isFalse);
+    expect(find.textContaining('segredo'), findsNothing);
   });
 }

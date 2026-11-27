@@ -68,7 +68,7 @@ class VodSeries {
     required this.group,
     required this.logo,
     required this.seasons,
-    this.xtreamId,
+    this.xtreamSources = const {},
   }) : searchKey = normalizeKey(name);
 
   final String key;
@@ -77,8 +77,13 @@ class VodSeries {
   final String group;
   final String? logo;
 
-  /// Id da série no Xtream: episódios são buscados ao abrir a ficha.
-  final String? xtreamId;
+  /// Séries do Xtream que formam este título (id → nome na lista; uma por
+  /// versão, ex.: Dublado/Legendado). Episódios são buscados ao abrir a ficha.
+  final Map<String, String> xtreamSources;
+
+  /// Primeiro id do Xtream; null se não veio do Xtream.
+  String? get xtreamId =>
+      xtreamSources.isEmpty ? null : xtreamSources.keys.first;
 
   /// Temporada → episódios, ambos em ordem crescente.
   final Map<int, List<VodEpisode>> seasons;
@@ -162,8 +167,8 @@ VodCatalog buildCatalog(List<Channel> items) {
         key,
         () => _SeriesAcc(t.name, t.year, c.group),
       );
+      acc.xtream[c.url.substring(kXtreamSeriesScheme.length)] = c.name;
       acc
-        ..xtreamId = c.url.substring(kXtreamSeriesScheme.length)
         ..group = c.group
         ..logo = c.logo ?? acc.logo
         ..year ??= t.year;
@@ -238,7 +243,7 @@ VodSeries _buildSeries(String key, _SeriesAcc acc) {
     group: acc.group,
     logo: acc.logo,
     seasons: seasons,
-    xtreamId: acc.xtreamId,
+    xtreamSources: acc.xtream,
   );
 }
 
@@ -262,7 +267,7 @@ class _SeriesAcc {
   int? year;
   String group;
   String? logo;
-  String? xtreamId;
+  final xtream = <String, String>{};
   final episodes = <String, _EpisodeAcc>{};
 }
 

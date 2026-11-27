@@ -149,4 +149,29 @@ void main() {
       expect(c.series.single.xtreamId, isNull);
     });
   });
+
+  test('xtream: mesma série dublada e legendada vira uma com duas versões', () {
+    Channel m(String name, String id) => Channel(
+      number: 0,
+      name: name,
+      url: '$kXtreamSeriesScheme$id',
+      group: 'Drama',
+    );
+    final c = buildCatalog([
+      m('Round 6 [Dublado]', '1'),
+      m('Round 6 [Legendado]', '2'),
+      item('Round 6 S01E01 [Dublado]', ''),
+      item('Round 6 S01E01 [Legendado]', ''),
+    ]);
+    final s = c.series.single;
+    expect(s.xtreamSources, {
+      '1': 'Round 6 [Dublado]',
+      '2': 'Round 6 [Legendado]',
+    });
+    expect(s.xtreamId, '1');
+    expect(s.seasons[1]!.single.sources.map((x) => x.label), [
+      'Dublado',
+      'Legendado',
+    ]);
+  });
 }

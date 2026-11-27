@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'fakes.dart';
 
@@ -347,5 +348,43 @@ void main() {
       );
       expect(find.widgetWithText(TextField, 'Senha'), findsNothing);
     });
+  });
+
+  testWidgets('trocar o modo pelo controle mantém o foco no botão', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(MemoryStorage(), MockClient((_) async => http.Response('', 404))),
+    );
+    await tester.pumpAndSettle();
+    await openAdd(tester);
+    final xtream = find.ancestor(
+      of: find.text('Login Xtream'),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+    );
+    Focus.of(tester.element(find.text('Login Xtream'))).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Servidor'), findsOneWidget);
+    final focused = FocusManager.instance.primaryFocus?.context;
+    expect(focused, isNotNull);
+    expect(
+      find
+              .descendant(
+                of: xtream,
+                matching: find.byElementPredicate((e) => e == focused),
+              )
+              .evaluate()
+              .isNotEmpty ||
+          find
+              .ancestor(
+                of: find.text('Login Xtream'),
+                matching: find.byElementPredicate((e) => e == focused),
+              )
+              .evaluate()
+              .isNotEmpty,
+      isTrue,
+    );
   });
 }

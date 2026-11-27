@@ -239,4 +239,60 @@ void main() {
       expect(e.message.contains('a@b'), isFalse);
     }
   });
+
+  test(
+    'episodes: grupos como mapa, lista solta e temporada pela chave',
+    () async {
+      for (final episodes in <Object>[
+        {
+          '1': {
+            '0': {'id': '100', 'episode_num': '1'},
+            '2': {'id': '101', 'episode_num': '2'},
+          },
+        },
+        [
+          {'id': '100', 'episode_num': 1, 'season': 1},
+          {'id': '101', 'episode_num': 2, 'season': 1},
+        ],
+        {
+          '1': [
+            {'id': '100', 'episode_num': 1},
+            {'id': '101', 'episode_num': 2},
+          ],
+        },
+      ]) {
+        final c = fakeServer({
+          'get_series_info': {'episodes': episodes},
+        });
+        final list = await c.episodes(login, '40', 'Série X');
+        expect(list.map((e) => e.name), [
+          'Série X S01E01',
+          'Série X S01E02',
+        ], reason: '$episodes');
+      }
+    },
+  );
+
+  test('episodes com sufixo de versão', () async {
+    final c = fakeServer({
+      'get_series_info': {
+        'episodes': {
+          '1': [
+            {'id': '100', 'episode_num': 1, 'season': 1},
+          ],
+        },
+      },
+    });
+    final list = await c.episodes(
+      login,
+      '40',
+      'Série X',
+      suffix: ' [Legendado]',
+    );
+    expect(list.single.name, 'Série X S01E01 [Legendado]');
+  });
+
+  test('epgUrl do login', () {
+    expect(login.epgUrl, 'http://s:8080/xmltv.php?username=u&password=p');
+  });
 }

@@ -32,6 +32,14 @@ class XtreamLogin {
   /// Para mostrar na tela: nunca inclui a senha.
   String get label => 'Xtream: ${Uri.parse(server).authority} · $username';
 
+  /// Guia XMLTV do próprio servidor (leva a senha: nunca exibir).
+  String get epgUrl => Uri.parse(server)
+      .replace(
+        path: '/xmltv.php',
+        queryParameters: {'username': username, 'password': password},
+      )
+      .toString();
+
   Map<String, dynamic> toJson() => {
     'server': server,
     'username': username,
@@ -87,11 +95,7 @@ class XtreamClient {
         ),
       );
     }
-    final epg = Uri.parse(l.server).replace(
-      path: '/xmltv.php',
-      queryParameters: {'username': l.username, 'password': l.password},
-    );
-    return LoadedPlaylist(channels: channels, epgUrl: epg.toString());
+    return LoadedPlaylist(channels: channels, epgUrl: l.epgUrl);
   }
 
   /// Filmes + marcadores de série (episódios vêm depois, por [episodes]).
@@ -133,29 +137,48 @@ class XtreamClient {
     return LoadedPlaylist(channels: items);
   }
 
-  /// Episódios de uma série, já com o nome `<série> S01E02`.
+  /// Episódios de uma série, já com o nome `<série> S01E02<suffix>`
+  /// ([suffix] leva a versão, ex.: ` [Legendado]`).
   Future<List<Channel>> episodes(
     XtreamLogin l,
     String seriesId,
-    String seriesName,
-  ) async {
+    String seriesName, {
+    String suffix = '',
+  }) async {
     final info = await _get(l, 'get_series_info', _short, {
       'series_id': seriesId,
     });
     if (info is! Map) throw const PlaylistLoadException(_notXtream);
+    // Formas vistas: {"1": [eps]}, {"1": {"0": ep}}, [[eps]], [eps].
     final raw = info['episodes'];
-    final groups = raw is Map
-        ? raw.values
-        : raw is List
-        ? raw
-        : const [];
+    final groups = <(int?, Iterable<Object?>)>[];
+    void addGroup(int? season, Object? g) {
+      if (g is List) {
+        groups.add((season, g));
+      } else if (g is Map) {
+        groups.add((season, g.values));
+      }
+    }
+
+    if (raw is Map) {
+      for (final e in raw.entries) {
+        addGroup(_int(e.key), e.value);
+      }
+    } else if (raw is List) {
+      if (raw.isNotEmpty && raw.every((x) => x is Map && x['id'] != null)) {
+        groups.add((null, raw));
+      } else {
+        for (final g in raw) {
+          addGroup(null, g);
+        }
+      }
+    }
     final found = <(int, int, Channel)>[];
-    for (final group in groups) {
-      if (group is! List) continue;
+    for (final (groupSeason, group) in groups) {
       for (final e in group) {
         if (e is! Map) continue;
         final id = _str(e['id']);
-        final season = _int(e['season']);
+        final season = _int(e['season']) ?? groupSeason;
         final number = _int(e['episode_num']);
         if (id == null || season == null || number == null) continue;
         final code =
@@ -166,7 +189,7 @@ class XtreamClient {
           number,
           Channel(
             number: 0,
-            name: '$seriesName $code',
+            name: '$seriesName $code$suffix',
             url: _stream(
               l,
               'series',

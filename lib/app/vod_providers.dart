@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../core/channel.dart';
 import '../core/playlist_loader.dart';
 import '../core/storage.dart';
+import '../core/vod/title_parser.dart';
 import '../core/vod/tmdb.dart';
 import '../core/vod/vod_catalog.dart';
 import '../core/xtream.dart';
@@ -65,19 +66,27 @@ class XtreamEpisodesNotifier extends AsyncNotifier<Map<String, List<Channel>>> {
   /// Baixa de novo os episódios da série e guarda.
   /// Lança [PlaylistLoadException] se não conseguir.
   Future<void> refresh(VodSeries s) async {
-    final id = s.xtreamId;
-    if (id == null) return;
+    if (s.xtreamSources.isEmpty) return;
     final login = (await ref.read(vodPlaylistProvider.future))?.xtream;
     if (login == null) throw const PlaylistLoadException(_episodesFailed);
-    final List<Channel> episodes;
-    try {
-      episodes = await ref
-          .read(xtreamClientProvider)
-          .episodes(login, id, s.name);
-    } on PlaylistLoadException {
-      throw const PlaylistLoadException(_episodesFailed);
+    final client = ref.read(xtreamClientProvider);
+    final got = <String, List<Channel>>{};
+    // Uma série do Xtream por versão: todas viram fontes do mesmo episódio.
+    for (final MapEntry(key: id, value: raw) in s.xtreamSources.entries) {
+      final tags = parseTitle(raw).tags;
+      try {
+        got[id] = await client.episodes(
+          login,
+          id,
+          s.name,
+          suffix: tags.isEmpty ? '' : ' [${tags.join('] [')}]',
+        );
+      } on PlaylistLoadException {
+        // Outra versão pode ter vindo.
+      }
     }
-    final next = {...(state.value ?? await future), id: episodes};
+    if (got.isEmpty) throw const PlaylistLoadException(_episodesFailed);
+    final next = {...(state.value ?? await future), ...got};
     state = AsyncData(next);
     await (await ref.read(storageProvider.future)).saveXtreamEpisodes(next);
   }

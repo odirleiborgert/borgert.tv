@@ -21,9 +21,16 @@ class EpgSettingsDialog extends ConsumerStatefulWidget {
 }
 
 class _EpgSettingsDialogState extends ConsumerState<EpgSettingsDialog> {
-  late final _url = TextEditingController(
-    text: ref.read(playlistProvider).value?.epgUrl ?? '',
-  );
+  late final _url = TextEditingController(text: _initialUrl());
+
+  /// O guia do servidor Xtream leva a senha: o campo fica vazio.
+  String _initialUrl() {
+    final p = ref.read(playlistProvider).value;
+    final x = p?.xtream;
+    if (x != null && p?.epgUrl == x.epgUrl) return '';
+    return p?.epgUrl ?? '';
+  }
+
   bool _working = false;
 
   @override
@@ -37,7 +44,8 @@ class _EpgSettingsDialogState extends ConsumerState<EpgSettingsDialog> {
     final playlist = ref.read(playlistProvider.notifier);
     final epg = ref.read(epgProvider.notifier);
     await playlist.setEpgUrl(_url.text);
-    if (_url.text.trim().isNotEmpty) await epg.refresh();
+    final usesServer = ref.read(playlistProvider).value?.xtream != null;
+    if (_url.text.trim().isNotEmpty || usesServer) await epg.refresh();
     if (mounted) setState(() => _working = false);
   }
 

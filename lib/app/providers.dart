@@ -124,8 +124,12 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
     final current = state.value;
     if (current == null) return;
     final clean = url?.trim();
+    final x = current.xtream;
     final p = (clean == null || clean.isEmpty)
-        ? current.copyWith(clearEpgUrl: true)
+        ? (x != null && kind == PlaylistKind.channels
+              // Lista Xtream: vazio = guia do próprio servidor.
+              ? current.copyWith(epgUrl: x.epgUrl)
+              : current.copyWith(clearEpgUrl: true))
         : current.copyWith(epgUrl: clean);
     await (await ref.read(storageProvider.future)).savePlaylist(p, kind);
     state = AsyncData(p);
@@ -155,7 +159,13 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
           : loaded.epgUrl,
       xtream: xtream,
     );
-    await (await ref.read(storageProvider.future)).savePlaylist(p, kind);
+    final storage = await ref.read(storageProvider.future);
+    await storage.savePlaylist(p, kind);
+    if (kind == PlaylistKind.vod) {
+      // Lista nova: episódios guardados eram de outra conta/servidor.
+      await storage.saveXtreamEpisodes(const {});
+      ref.invalidate(xtreamEpisodesProvider);
+    }
     state = AsyncData(p);
   }
 }
