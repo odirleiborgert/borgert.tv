@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+
+import '../../app/open_players.dart';
+
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app/playback_providers.dart';
@@ -267,7 +270,7 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
   late final ActivePreview _active = ref.read(activePreviewProvider);
   bool _released = false;
   PlaybackPrefs _prefs = PlaybackPrefs.defaults;
-  late final Player _player = Player();
+  late final Player _player = _openPlayer();
   late final VideoController _video = VideoController(_player);
   final List<StreamSubscription<Object?>> _subs = [];
   Timer? _timeout;
@@ -281,8 +284,11 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
     for (final s in _subs) {
       s.cancel();
     }
-    await _player.stop();
-    await _player.dispose();
+    // Já liberado (app fechando): stop num player solto falharia.
+    try {
+      await _player.stop();
+    } catch (_) {}
+    await OpenPlayers.instance.release(_player);
   }
 
   @override
@@ -336,4 +342,11 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
     controls: NoVideoControls,
     fit: videoFit(_prefs),
   );
+}
+
+/// Player novo, registrado para ser liberado antes de o app fechar.
+Player _openPlayer() {
+  final p = Player();
+  OpenPlayers.instance.add(p, p.dispose);
+  return p;
 }

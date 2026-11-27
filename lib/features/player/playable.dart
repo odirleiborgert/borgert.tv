@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+
+import '../../app/open_players.dart';
+
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app/fullscreen.dart';
@@ -86,7 +89,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   Timer? _saveTimer;
   bool _showNext = false;
   bool _handingOver = false;
-  late final Player _player = Player();
+  late final Player _player = _openPlayer();
   late final VideoController _video = VideoController(_player);
   final _keys = FocusNode(debugLabel: 'vod-keys');
   final _tracker = TuneTracker();
@@ -324,7 +327,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
     _saveTimer?.cancel();
     // Primeiro solta o vídeo (nada pode impedir isso).
     if (_fullscreen && !_handingOver) WindowFullscreen.player(false);
-    _player.dispose();
+    OpenPlayers.instance.release(_player);
     _keys.dispose();
     // Gravar mexe no estado do app: fora do desmontar da tela.
     final session = _session, history = _history;
@@ -516,4 +519,11 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       ),
     );
   }
+}
+
+/// Player novo, registrado para ser liberado antes de o app fechar.
+Player _openPlayer() {
+  final p = Player();
+  OpenPlayers.instance.add(p, p.dispose);
+  return p;
 }

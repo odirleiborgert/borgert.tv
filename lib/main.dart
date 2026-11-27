@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'app/brand.dart';
 import 'app/fullscreen.dart';
+import 'app/open_players.dart';
 import 'app/home_gate.dart';
 import 'app/theme.dart';
 import 'app/ui_scale.dart';
@@ -16,6 +17,9 @@ Future<void> main() async {
   runApp(ProviderScope(child: BboxApp(tvDevice: tv)));
 }
 
+/// Navigator raiz (o ExitGuard sabe se o voltar fecha o app).
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 class BboxApp extends StatelessWidget {
   const BboxApp({super.key, this.home, this.tvDevice = false});
 
@@ -26,7 +30,11 @@ class BboxApp extends StatelessWidget {
   final bool tvDevice;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) =>
+      ExitGuard(navigatorKey: rootNavigatorKey, child: _app());
+
+  Widget _app() => MaterialApp(
+    navigatorKey: rootNavigatorKey,
     title: Brand.name,
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),

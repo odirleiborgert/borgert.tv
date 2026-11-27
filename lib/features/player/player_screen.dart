@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+
+import '../../app/open_players.dart';
+
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app/fullscreen.dart';
@@ -54,7 +57,7 @@ class PlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
-  late final Player _player = Player();
+  late final Player _player = _openPlayer();
   late final VideoController _video = VideoController(_player);
   final _keysFocus = FocusNode(debugLabel: 'player-keys');
   final List<StreamSubscription<Object?>> _subs = [];
@@ -272,7 +275,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       s.cancel();
     }
     if (_fullscreen) WindowFullscreen.player(false);
-    _player.dispose();
+    OpenPlayers.instance.release(_player);
     _keysFocus.dispose();
     super.dispose();
   }
@@ -523,4 +526,11 @@ class _ChannelListState extends State<_ChannelList> {
       ),
     ),
   );
+}
+
+/// Player novo, registrado para ser liberado antes de o app fechar.
+Player _openPlayer() {
+  final p = Player();
+  OpenPlayers.instance.add(p, p.dispose);
+  return p;
 }
