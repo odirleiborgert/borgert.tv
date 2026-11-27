@@ -38,6 +38,7 @@ class MemoryStorage extends Storage {
   Future<void> removePlaylist(PlaylistKind kind) async {
     if (kind == PlaylistKind.vod) {
       vod = null;
+      xtreamEpisodes = {};
       return;
     }
     playlist = null;
@@ -89,6 +90,14 @@ class MemoryStorage extends Storage {
   @override
   Future<void> saveTmdbCache(Map<String, dynamic> cache) async =>
       tmdbCache = cache;
+  Map<String, List<Channel>> xtreamEpisodes = {};
+  @override
+  Future<Map<String, List<Channel>>> loadXtreamEpisodes() async => {
+    ...xtreamEpisodes,
+  };
+  @override
+  Future<void> saveXtreamEpisodes(Map<String, List<Channel>> e) async =>
+      xtreamEpisodes = {...e};
   @override
   Future<EpgGuide?> loadEpg() async => epg;
   @override

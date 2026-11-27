@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../channel.dart';
+import '../xtream.dart';
 import 'title_parser.dart';
 
 /// Uma versão tocável de um filme ou episódio.
@@ -67,6 +68,7 @@ class VodSeries {
     required this.group,
     required this.logo,
     required this.seasons,
+    this.xtreamId,
   }) : searchKey = normalizeKey(name);
 
   final String key;
@@ -74,6 +76,9 @@ class VodSeries {
   final int? year;
   final String group;
   final String? logo;
+
+  /// Id da série no Xtream: episódios são buscados ao abrir a ficha.
+  final String? xtreamId;
 
   /// Temporada → episódios, ambos em ordem crescente.
   final Map<int, List<VodEpisode>> seasons;
@@ -150,6 +155,20 @@ VodCatalog buildCatalog(List<Channel> items) {
   final series = <String, _SeriesAcc>{};
 
   for (final c in items) {
+    if (c.url.startsWith(kXtreamSeriesScheme)) {
+      final t = parseTitle(c.name);
+      final key = normalizeKey(t.name);
+      final acc = series.putIfAbsent(
+        key,
+        () => _SeriesAcc(t.name, t.year, c.group),
+      );
+      acc
+        ..xtreamId = c.url.substring(kXtreamSeriesScheme.length)
+        ..group = c.group
+        ..logo = c.logo ?? acc.logo
+        ..year ??= t.year;
+      continue;
+    }
     final t = parseTitle(c.name);
     final source = VodSource(
       url: c.url,
@@ -219,6 +238,7 @@ VodSeries _buildSeries(String key, _SeriesAcc acc) {
     group: acc.group,
     logo: acc.logo,
     seasons: seasons,
+    xtreamId: acc.xtreamId,
   );
 }
 
@@ -240,8 +260,9 @@ class _SeriesAcc {
   _SeriesAcc(this.name, this.year, this.group);
   final String name;
   int? year;
-  final String group;
+  String group;
   String? logo;
+  String? xtreamId;
   final episodes = <String, _EpisodeAcc>{};
 }
 

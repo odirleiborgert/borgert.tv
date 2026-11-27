@@ -1,5 +1,6 @@
 import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/vod/vod_catalog.dart';
+import 'package:bbox/core/xtream.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 var _n = 0;
@@ -92,5 +93,60 @@ void main() {
     final items = [for (var i = 0; i < 4000; i++) item('Filme $i (2000)', 'G')];
     final c = await buildCatalogAsync(items);
     expect(c.movies.length, 4000);
+  });
+
+  group('xtream', () {
+    Channel marker(String name, String id, {String group = 'Drama'}) => Channel(
+      number: 0,
+      name: name,
+      url: '$kXtreamSeriesScheme$id',
+      group: group,
+      logo: 'http://capa/$id',
+    );
+
+    test('marcador vira série sem episódios com xtreamId', () {
+      final c = buildCatalog([marker('Série X', '40')]);
+      expect(c.movies, isEmpty);
+      final s = c.series.single;
+      expect(s.name, 'Série X');
+      expect(s.xtreamId, '40');
+      expect(s.group, 'Drama');
+      expect(s.logo, 'http://capa/40');
+      expect(s.seasons, isEmpty);
+      expect(c.seriesGroups, ['Drama']);
+    });
+
+    test('marcador + episódios formam uma série com temporadas', () {
+      final c = buildCatalog([
+        marker('Série X', '40'),
+        item('Série X S01E02', ''),
+        item('Série X S01E01', ''),
+        item('Série X S02E01', ''),
+      ]);
+      final s = c.series.single;
+      expect(s.xtreamId, '40');
+      expect(s.group, 'Drama');
+      expect(s.logo, 'http://capa/40');
+      expect(s.seasons.keys, [1, 2]);
+      expect(s.seasons[1]!.map((e) => e.episode), [1, 2]);
+      expect(c.seriesGroups, ['Drama']);
+    });
+
+    test('episódios antes do marcador também usam grupo e capa dele', () {
+      final c = buildCatalog([
+        item('Série X S01E01', ''),
+        marker('Série X', '40'),
+      ]);
+      final s = c.series.single;
+      expect(s.xtreamId, '40');
+      expect(s.group, 'Drama');
+      expect(s.logo, 'http://capa/40');
+      expect(c.seriesGroups, ['Drama']);
+    });
+
+    test('série normal não tem xtreamId', () {
+      final c = buildCatalog([item('Outra S01E01', 'G')]);
+      expect(c.series.single.xtreamId, isNull);
+    });
   });
 }

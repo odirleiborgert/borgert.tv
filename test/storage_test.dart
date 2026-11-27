@@ -4,6 +4,7 @@ import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/epg/epg_guide.dart';
 import 'package:bbox/core/epg/programme.dart';
 import 'package:bbox/core/storage.dart';
+import 'package:bbox/core/xtream.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -199,5 +200,49 @@ void main() {
     final back = await storage.loadPlaylist(PlaylistKind.vod);
     expect(back!.channels.length, 20000);
     expect(back.channels[12345], big.channels[12345]);
+  });
+
+  group('xtream', () {
+    const login = XtreamLogin(
+      server: 'http://s:8080',
+      username: 'u',
+      password: 'p',
+    );
+
+    test('SavedPlaylist com xtream ida e volta', () async {
+      final p = SavedPlaylist(
+        source: 'http://s:8080',
+        channels: playlist.channels,
+        updatedAt: DateTime.utc(2026),
+        xtream: login,
+      );
+      expect(p.isFile, isFalse);
+      expect(p.copyWith(epgUrl: 'http://g').xtream!.username, 'u');
+      await storage.savePlaylist(p, PlaylistKind.vod);
+      final back = await storage.loadPlaylist(PlaylistKind.vod);
+      expect(back!.xtream!.server, 'http://s:8080');
+      expect(back.xtream!.password, 'p');
+      // Arquivo antigo, sem o campo.
+      expect(SavedPlaylist.fromJson(playlist.toJson()).xtream, isNull);
+    });
+
+    test('episódios xtream ida e volta', () async {
+      expect(await storage.loadXtreamEpisodes(), isEmpty);
+      await storage.saveXtreamEpisodes({
+        '40': [playlist.channels.first],
+      });
+      final back = await storage.loadXtreamEpisodes();
+      expect(back['40'], [playlist.channels.first]);
+    });
+
+    test('remover vod apaga episódios; remover canais não', () async {
+      await storage.saveXtreamEpisodes({
+        '40': [playlist.channels.first],
+      });
+      await storage.removePlaylist(PlaylistKind.channels);
+      expect(await storage.loadXtreamEpisodes(), isNotEmpty);
+      await storage.removePlaylist(PlaylistKind.vod);
+      expect(await storage.loadXtreamEpisodes(), isEmpty);
+    });
   });
 }

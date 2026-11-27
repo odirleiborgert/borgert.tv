@@ -8,6 +8,7 @@ import 'channel_prefs.dart';
 import 'epg/epg_guide.dart';
 import 'vod/favorites.dart';
 import 'vod/watch_history.dart';
+import 'xtream.dart';
 
 class SavedPlaylist {
   const SavedPlaylist({
@@ -15,6 +16,7 @@ class SavedPlaylist {
     required this.channels,
     required this.updatedAt,
     this.epgUrl,
+    this.xtream,
   });
 
   /// URL ou caminho do arquivo de onde a lista veio.
@@ -25,8 +27,12 @@ class SavedPlaylist {
   /// Endereço do guia XMLTV (da lista ou digitado), se houver.
   final String? epgUrl;
 
+  /// Login Xtream de onde a lista veio (null = M3U).
+  final XtreamLogin? xtream;
+
   /// Veio de um arquivo (não dá para baixar de novo).
   bool get isFile {
+    if (xtream != null) return false;
     final s = source.toLowerCase();
     return !(s.startsWith('http://') || s.startsWith('https://'));
   }
@@ -37,11 +43,13 @@ class SavedPlaylist {
         channels: channels,
         updatedAt: updatedAt,
         epgUrl: clearEpgUrl ? null : (epgUrl ?? this.epgUrl),
+        xtream: xtream,
       );
 
   Map<String, dynamic> toJson() => {
     'source': source,
     if (epgUrl != null) 'epgUrl': epgUrl,
+    if (xtream != null) 'xtream': xtream!.toJson(),
     'updatedAt': updatedAt.toUtc().toIso8601String(),
     'channels': [for (final c in channels) c.toJson()],
   };
@@ -50,6 +58,9 @@ class SavedPlaylist {
     source: j['source'] as String,
     updatedAt: DateTime.parse(j['updatedAt'] as String),
     epgUrl: j['epgUrl'] as String?,
+    xtream: j['xtream'] == null
+        ? null
+        : XtreamLogin.fromJson(j['xtream'] as Map<String, dynamic>),
     channels: [
       for (final c in j['channels'] as List)
         Channel.fromJson(c as Map<String, dynamic>),
@@ -123,6 +134,7 @@ class Storage {
         _epg,
         _lastChannel,
       ],
+      if (kind == PlaylistKind.vod) _xtreamEpisodes,
     ];
     for (final f in files) {
       if (await f.exists()) await f.delete();
@@ -237,6 +249,34 @@ class Storage {
 
   Future<void> saveTmdbCache(Map<String, dynamic> cache) =>
       _writeAtomic(_tmdbCache, jsonEncode(cache));
+
+  File get _xtreamEpisodes => File('${dir.path}/xtream_episodes.json');
+
+  /// Episódios já baixados das séries Xtream (id da série → episódios).
+  Future<Map<String, List<Channel>>> loadXtreamEpisodes() async {
+    try {
+      if (!await _xtreamEpisodes.exists()) return {};
+      final j = _decodeMap(await _xtreamEpisodes.readAsString());
+      return {
+        for (final e in j.entries)
+          e.key: [
+            for (final c in e.value as List)
+              Channel.fromJson(c as Map<String, dynamic>),
+          ],
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveXtreamEpisodes(Map<String, List<Channel>> episodes) =>
+      _writeAtomic(
+        _xtreamEpisodes,
+        jsonEncode({
+          for (final e in episodes.entries)
+            e.key: [for (final c in e.value) c.toJson()],
+        }),
+      );
 
   Future<EpgGuide?> loadEpg() async {
     try {
