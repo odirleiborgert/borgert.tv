@@ -116,4 +116,20 @@ void main() {
       'filme-main',
     ]);
   });
+
+  test('perfil infantil: JSON antigo, add e update', () {
+    expect(
+      Profile.fromJson(const {'id': 'a', 'name': 'A', 'avatar': 1}).kids,
+      isFalse,
+    );
+    final l = ProfileList.initial.add('Bia', 2, kids: true)!;
+    final bia = l.profiles.last;
+    expect(bia.kids, isTrue);
+    expect(Profile.fromJson(bia.toJson()).kids, isTrue);
+    final off = l.update(bia.id, kids: false);
+    expect(off.byId(bia.id)!.kids, isFalse);
+    expect(off.update(bia.id, name: 'B').byId(bia.id)!.kids, isFalse);
+    expect(l.update(bia.id, name: 'B').byId(bia.id)!.kids, isTrue);
+    expect(ProfileList.initial.add('C', 0)!.profiles.last.kids, isFalse);
+  });
 }

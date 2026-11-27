@@ -11,19 +11,33 @@ const kAvatarCount = 12;
 const kMaxProfileName = 20;
 
 class Profile {
-  const Profile({required this.id, required this.name, required this.avatar});
+  const Profile({
+    required this.id,
+    required this.name,
+    required this.avatar,
+    this.kids = false,
+  });
   final String id;
   final String name;
+
+  /// Perfil infantil: só vê conteúdo infantil.
+  final bool kids;
 
   /// Índice do desenho (0..kAvatarCount-1).
   final int avatar;
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'avatar': avatar};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'avatar': avatar,
+    if (kids) 'kids': true,
+  };
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
     id: j['id'] as String,
     name: j['name'] as String,
     avatar: ((j['avatar'] as num?)?.toInt() ?? 0) % kAvatarCount,
+    kids: j['kids'] == true,
   );
 }
 
@@ -49,7 +63,7 @@ class ProfileList {
   }
 
   /// Novo perfil; null se o nome é vazio ou já há [kMaxProfiles].
-  ProfileList? add(String name, int avatar) {
+  ProfileList? add(String name, int avatar, {bool kids = false}) {
     final n = _cleanName(name);
     if (n == null || profiles.length >= kMaxProfiles) return null;
     final rnd = Random();
@@ -61,22 +75,24 @@ class ProfileList {
     } while (byId(id) != null);
     return ProfileList([
       ...profiles,
-      Profile(id: id, name: n, avatar: avatar % kAvatarCount),
+      Profile(id: id, name: n, avatar: avatar % kAvatarCount, kids: kids),
     ]);
   }
 
-  /// Muda nome/avatar; nome vazio mantém o anterior.
-  ProfileList update(String id, {String? name, int? avatar}) => ProfileList([
-    for (final p in profiles)
-      if (p.id == id)
-        Profile(
-          id: p.id,
-          name: (name == null ? null : _cleanName(name)) ?? p.name,
-          avatar: (avatar ?? p.avatar) % kAvatarCount,
-        )
-      else
-        p,
-  ]);
+  /// Muda nome/avatar/infantil; nome vazio mantém o anterior.
+  ProfileList update(String id, {String? name, int? avatar, bool? kids}) =>
+      ProfileList([
+        for (final p in profiles)
+          if (p.id == id)
+            Profile(
+              id: p.id,
+              name: (name == null ? null : _cleanName(name)) ?? p.name,
+              avatar: (avatar ?? p.avatar) % kAvatarCount,
+              kids: kids ?? p.kids,
+            )
+          else
+            p,
+      ]);
 
   /// Apaga; o último perfil nunca sai.
   ProfileList remove(String id) => profiles.length <= 1

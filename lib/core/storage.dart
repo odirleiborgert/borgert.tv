@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'channel.dart';
 import 'channel_prefs.dart';
 import 'epg/epg_guide.dart';
+import 'parental.dart';
 import 'vod/favorites.dart';
 import 'vod/watch_history.dart';
 import 'xtream.dart';
@@ -249,6 +250,23 @@ class Storage {
 
   Future<void> saveTmdbCache(Map<String, dynamic> cache) =>
       _writeAtomic(_tmdbCache, jsonEncode(cache));
+
+  File get _parental => File('${dir.path}/parental.json');
+
+  /// Controle parental da casa (sem arquivo = desligado).
+  Future<ParentalSettings> loadParental() async {
+    try {
+      if (!await _parental.exists()) return ParentalSettings.off;
+      return ParentalSettings.fromJson(
+        _decodeMap(await _parental.readAsString()),
+      );
+    } catch (_) {
+      return ParentalSettings.off;
+    }
+  }
+
+  Future<void> saveParental(ParentalSettings p) =>
+      _writeAtomic(_parental, jsonEncode(p.toJson()));
 
   File get _xtreamEpisodes => File('${dir.path}/xtream_episodes.json');
 

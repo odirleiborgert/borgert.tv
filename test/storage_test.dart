@@ -4,6 +4,7 @@ import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/epg/epg_guide.dart';
 import 'package:bbox/core/epg/programme.dart';
 import 'package:bbox/core/storage.dart';
+import 'package:bbox/core/parental.dart';
 import 'package:bbox/core/xtream.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -244,5 +245,13 @@ void main() {
       await storage.removePlaylist(PlaylistKind.vod);
       expect(await storage.loadXtreamEpisodes(), isEmpty);
     });
+  });
+
+  test('parental ida e volta; sem arquivo = desligado', () async {
+    expect((await storage.loadParental()).enabled, isFalse);
+    await storage.saveParental(ParentalSettings.off.withPin('1234'));
+    expect((await storage.loadParental()).check('1234'), isTrue);
+    await storage.saveParental(ParentalSettings.off);
+    expect((await storage.loadParental()).enabled, isFalse);
   });
 }

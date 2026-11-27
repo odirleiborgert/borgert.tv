@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/channel_prefs.dart';
+import 'package:bbox/core/parental.dart';
 import 'package:bbox/core/profiles.dart';
 import 'package:bbox/core/epg/epg_guide.dart';
 import 'package:bbox/core/vod/favorites.dart';
@@ -90,6 +91,12 @@ class MemoryStorage extends Storage {
   @override
   Future<void> saveTmdbCache(Map<String, dynamic> cache) async =>
       tmdbCache = cache;
+  ParentalSettings parental = ParentalSettings.off;
+  @override
+  Future<ParentalSettings> loadParental() async => parental;
+  @override
+  Future<void> saveParental(ParentalSettings p) async => parental = p;
+
   Map<String, List<Channel>> xtreamEpisodes = {};
   @override
   Future<Map<String, List<Channel>>> loadXtreamEpisodes() async => {
