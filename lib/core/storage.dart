@@ -61,8 +61,13 @@ enum PlaylistKind { channels, vod }
 
 /// Guarda as listas, o último canal e o guia em arquivos dentro de [dir].
 class Storage {
-  Storage(this.dir);
+  Storage(this.dir, {Directory? profileDir}) : profileDir = profileDir ?? dir;
+
+  /// Pasta principal: listas, guia e cache do TMDB (compartilhados).
   final Directory dir;
+
+  /// Pasta do perfil: progresso, favoritos, recentes, último canal.
+  final Directory profileDir;
 
   File get _legacyPlaylist => File('${dir.path}/playlist.json');
   File _playlistFile(PlaylistKind k) => File(
@@ -71,7 +76,7 @@ class Storage {
 
   /// Completa quando todas as gravações pendentes terminaram.
   Future<void> get idle => _queue;
-  File get _lastChannel => File('${dir.path}/last_channel.txt');
+  File get _lastChannel => File('${profileDir.path}/last_channel.txt');
   File get _epg => File('${dir.path}/epg.json');
 
   Future<SavedPlaylist?> loadPlaylist([
@@ -137,9 +142,10 @@ class Storage {
   Future<void> saveLastChannelUrl(String url) =>
       _writeAtomic(_lastChannel, url);
 
-  File get _progress => File('${dir.path}/progress.json');
-  File get _channelFavorites => File('${dir.path}/favorites_channels.json');
-  File get _recentChannels => File('${dir.path}/recent_channels.json');
+  File get _progress => File('${profileDir.path}/progress.json');
+  File get _channelFavorites =>
+      File('${profileDir.path}/favorites_channels.json');
+  File get _recentChannels => File('${profileDir.path}/recent_channels.json');
 
   Future<Favorites> loadChannelFavorites() async {
     try {
@@ -169,7 +175,7 @@ class Storage {
   Future<void> saveRecentChannels(RecentChannels r) =>
       _writeAtomic(_recentChannels, jsonEncode(r.toJson()));
 
-  File get _favorites => File('${dir.path}/favorites_vod.json');
+  File get _favorites => File('${profileDir.path}/favorites_vod.json');
 
   /// Onde parou em cada filme/episódio.
   Future<WatchHistory> loadWatchHistory() async {
@@ -199,7 +205,7 @@ class Storage {
       _writeAtomic(_favorites, jsonEncode(f.toJson()));
 
   File get _tmdbCache => File('${dir.path}/tmdb_cache.json');
-  File get _vodPrefs => File('${dir.path}/vod_prefs.json');
+  File get _vodPrefs => File('${profileDir.path}/vod_prefs.json');
 
   /// Versão preferida por título (chave → rótulo).
   Future<Map<String, String>> loadVodPrefs() async {
@@ -245,6 +251,26 @@ class Storage {
   Future<void> saveEpg(EpgGuide g) async =>
       _writeAtomic(_epg, await compute(_encodeEpg, g));
 
+  List<File> get _personal => [
+    _progress,
+    _favorites,
+    _channelFavorites,
+    _recentChannels,
+    _lastChannel,
+    _vodPrefs,
+  ];
+
+  /// Apaga só os dados pessoais deste perfil (e a pasta, se for própria).
+  Future<void> deleteProfileData() async {
+    await idle;
+    for (final f in _personal) {
+      if (await f.exists()) await f.delete();
+    }
+    if (profileDir.path != dir.path && await profileDir.exists()) {
+      await profileDir.delete(recursive: true);
+    }
+  }
+
   Future<void> clear() async {
     await idle;
     for (final f in [
@@ -267,7 +293,7 @@ class Storage {
 
   Future<void> _writeAtomic(File target, String content) {
     final next = _queue.then((_) async {
-      await dir.create(recursive: true);
+      await target.parent.create(recursive: true);
       final tmp = File('${target.path}.tmp');
       await tmp.writeAsString(content, flush: true);
       await tmp.rename(target.path);
