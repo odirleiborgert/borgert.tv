@@ -68,7 +68,7 @@ void main() {
     expect(find.text('Canais'), findsOneWidget);
     expect(find.text('Filmes e séries'), findsOneWidget);
     expect(find.text('3 canais'), findsOneWidget);
-    expect(find.text('2 títulos'), findsOneWidget);
+    expect(find.text('2 itens'), findsOneWidget);
     expect(find.textContaining('link:'), findsOneWidget);
     expect(find.textContaining('arquivo: filmes.m3u'), findsOneWidget);
     expect(find.text('atualizada 26/11 09:10'), findsOneWidget);

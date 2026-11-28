@@ -598,7 +598,7 @@ class _ListCardState extends ConsumerState<_ListCard> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            Text('${p.channels.length} ${_isChannels ? 'canais' : 'títulos'}'),
+            Text('${p.channels.length} ${_isChannels ? 'canais' : 'itens'}'),
             if (_freshness(p, ref.watch(clockProvider)()) case (
               final label,
               final color,
