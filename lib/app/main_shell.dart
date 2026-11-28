@@ -12,6 +12,7 @@ import '../features/live/channel_search_screen.dart';
 import '../features/live/live_screen.dart';
 import '../features/onboarding/welcome_screen.dart';
 import '../features/vod/search_screen.dart';
+import '../features/vod/explore_screen.dart';
 import '../features/vod/vod_browse_screen.dart';
 import '../widgets/focusable_tile.dart';
 import '../core/profiles.dart';
@@ -258,6 +259,22 @@ class _MainShellState extends ConsumerState<MainShell> {
                                 ),
                               ),
                             ],
+                            if (_tab == 2 || _tab == 3)
+                              FocusableTile(
+                                onSelect: () => openExplore(
+                                  context,
+                                  _tab == 2
+                                      ? VodSection.movies
+                                      : VodSection.series,
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.all(scale(8)),
+                                  child: Tooltip(
+                                    message: 'Filtrar e ordenar',
+                                    child: Icon(Icons.tune, size: scale(26)),
+                                  ),
+                                ),
+                              ),
                             if (_vodTab)
                               FocusableTile(
                                 onSelect: _openSearch,
