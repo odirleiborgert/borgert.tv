@@ -82,8 +82,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Timer? _openTimer;
 
   bool get _opened => _tracker.status == TuneStatus.playing;
-  String? get _error =>
-      _tracker.status == TuneStatus.failed ? 'Este canal não abriu' : null;
+  String? get _error => tuneMessage(_tracker.status);
 
   Channel get _channel => _channels[_index];
 
@@ -147,6 +146,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         .catchError((Object _) {});
     await _prefsReady;
     if (!mounted || _channel != c) return;
+    // Vídeo protegido (DRM) derruba o mpv: nem tenta abrir.
+    final unsupported = await ref.read(streamCheckProvider).isUnsupported(c);
+    if (!mounted || _channel != c) return;
+    if (unsupported) {
+      _tracker.onUnsupported();
+      await _player.stop().catchError((Object _) {});
+      return;
+    }
     try {
       await _player.open(
         Media(c.url, httpHeaders: headers.isEmpty ? null : headers),
@@ -309,7 +316,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 ),
                 if (!_opened && _error == null)
                   const Center(child: CircularProgressIndicator()),
-                if (_error != null) _ErrorBox(message: _error!),
+                if (_error != null)
+                  _ErrorBox(
+                    message: _error!,
+                    detail: _tracker.status == TuneStatus.unsupported
+                        ? 'O vídeo deste canal é protegido (DRM) e o player não consegue abrir'
+                        : null,
+                  ),
                 if (_number.active)
                   Positioned(
                     top: 24,
@@ -426,8 +439,9 @@ class _Banner extends StatelessWidget {
 }
 
 class _ErrorBox extends StatelessWidget {
-  const _ErrorBox({required this.message});
+  const _ErrorBox({required this.message, this.detail});
   final String message;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -437,6 +451,10 @@ class _ErrorBox extends StatelessWidget {
         const Icon(Icons.signal_wifi_bad, size: 48, color: Brand.textSecondary),
         const SizedBox(height: 12),
         Text(message, style: const TextStyle(fontSize: 20)),
+        if (detail != null) ...[
+          const SizedBox(height: 4),
+          Text(detail!, style: const TextStyle(color: Brand.textSecondary)),
+        ],
         const SizedBox(height: 4),
         const Text(
           'Use ↑ ↓ para trocar de canal',

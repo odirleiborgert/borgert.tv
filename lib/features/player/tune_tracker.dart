@@ -1,6 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-enum TuneStatus { opening, playing, failed }
+enum TuneStatus { opening, playing, failed, unsupported }
+
+/// Texto da falha na tela do player (null enquanto abre ou toca).
+String? tuneMessage(TuneStatus s) => switch (s) {
+  TuneStatus.failed => 'Este canal não abriu',
+  TuneStatus.unsupported => 'Canal não suportado',
+  _ => null,
+};
 
 /// Estado de abertura de um canal: abrindo → tocando ou falhou.
 /// Vídeo ou áudio chegando sempre vence (um erro transitório não fica na tela).
@@ -16,12 +23,20 @@ class TuneTracker extends ChangeNotifier {
     return _gen;
   }
 
-  void onVideoFrame() => _set(TuneStatus.playing);
-  void onAudioProgress() => _set(TuneStatus.playing);
+  // Quadro atrasado do canal anterior não apaga o "não suportado".
+  void onVideoFrame() => _playing();
+  void onAudioProgress() => _playing();
+
+  void _playing() {
+    if (_status != TuneStatus.unsupported) _set(TuneStatus.playing);
+  }
 
   void onError() {
     if (_status == TuneStatus.opening) _set(TuneStatus.failed);
   }
+
+  /// Vídeo protegido (DRM): nem chega a abrir; fica assim até trocar de canal.
+  void onUnsupported() => _set(TuneStatus.unsupported);
 
   void onTimeout(int gen) {
     if (gen == _gen && _status == TuneStatus.opening) _set(TuneStatus.failed);

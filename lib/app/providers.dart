@@ -8,6 +8,7 @@ import '../core/playlist_loader.dart';
 import '../core/profiles.dart';
 import '../core/storage.dart';
 import '../core/xtream.dart';
+import '../core/stream_check.dart';
 import 'profile_providers.dart';
 import 'vod_providers.dart';
 
@@ -25,6 +26,11 @@ final storageProvider = FutureProvider<Storage>((ref) async {
 
 final playlistLoaderProvider = Provider<PlaylistLoader>(
   (ref) => PlaylistLoader(http.Client()),
+);
+
+/// Pergunta se o canal é protegido (DRM) antes de abrir no mpv.
+final streamCheckProvider = Provider<StreamCheck>(
+  (ref) => StreamCheck(http.Client()),
 );
 
 final xtreamClientProvider = Provider<XtreamClient>(

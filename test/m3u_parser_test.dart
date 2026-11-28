@@ -114,4 +114,19 @@ void main() {
       isNull,
     );
   });
+
+  test('#KODIPROP com chave marca o canal como DRM (só ele)', () {
+    final list = parseM3u(
+      '#EXTM3U\n'
+      '#EXTINF:-1,Premiere\n'
+      '#KODIPROP:inputstream.adaptive.license_type=clearkey\n'
+      '#KODIPROP:inputstream.adaptive.license_key=aa:bb\n'
+      'https://x/cenc.mpd\n'
+      '#EXTINF:-1,Band\n'
+      'https://x/band.m3u8\n',
+    );
+    expect(list[0].drm, isTrue);
+    expect(list[1].drm, isFalse);
+    expect(Channel.fromJson(list[0].toJson()).drm, isTrue);
+  });
 }

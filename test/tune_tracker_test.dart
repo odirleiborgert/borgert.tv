@@ -46,4 +46,23 @@ void main() {
     t.onTimeout(old);
     expect(t.status, TuneStatus.opening);
   });
+
+  test('canal não suportado fica assim até a próxima sintonia', () {
+    final t = TuneTracker();
+    final gen = t.start();
+    t.onUnsupported();
+    expect(t.status, TuneStatus.unsupported);
+    t.onTimeout(gen);
+    t.onError();
+    expect(t.status, TuneStatus.unsupported);
+    t.start();
+    expect(t.status, TuneStatus.opening);
+  });
+
+  test('mensagem de cada falha', () {
+    expect(tuneMessage(TuneStatus.failed), 'Este canal não abriu');
+    expect(tuneMessage(TuneStatus.unsupported), 'Canal não suportado');
+    expect(tuneMessage(TuneStatus.playing), isNull);
+    expect(tuneMessage(TuneStatus.opening), isNull);
+  });
 }

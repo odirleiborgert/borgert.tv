@@ -36,6 +36,7 @@ List<Channel> parseM3u(String content) {
   Map<String, String> attrs = const {};
   String? userAgent;
   String? referrer;
+  var drm = false;
 
   for (final raw in content.split('\n')) {
     final line = raw.trim();
@@ -47,6 +48,7 @@ List<Channel> parseM3u(String content) {
       name = info.$2;
       userAgent = null;
       referrer = null;
+      drm = false;
     } else if (line.startsWith('#EXTVLCOPT:')) {
       final opt = line.substring('#EXTVLCOPT:'.length);
       final eq = opt.indexOf('=');
@@ -55,6 +57,12 @@ List<Channel> parseM3u(String content) {
       final value = opt.substring(eq + 1);
       if (key == 'http-user-agent') userAgent = value;
       if (key == 'http-referrer' || key == 'http-referer') referrer = value;
+    } else if (line.startsWith('#KODIPROP:')) {
+      // Chave de DRM (ClearKey/Widevine): o mpv não decifra; o player avisa.
+      final prop = line.toLowerCase();
+      if (prop.contains('license_key') || prop.contains('license_type')) {
+        drm = true;
+      }
     } else if (line.startsWith('#')) {
       continue;
     } else if (name != null) {
@@ -72,9 +80,11 @@ List<Channel> parseM3u(String content) {
           tvgId: attrs['tvg-id']?.isEmpty ?? true ? null : attrs['tvg-id'],
           userAgent: userAgent,
           referrer: referrer,
+          drm: drm,
         ),
       );
       name = null;
+      drm = false;
     }
   }
 

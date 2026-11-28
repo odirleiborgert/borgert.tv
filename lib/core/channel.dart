@@ -9,6 +9,7 @@ class Channel {
     this.tvgId,
     this.userAgent,
     this.referrer,
+    this.drm = false,
   });
 
   final int number;
@@ -20,6 +21,9 @@ class Channel {
   final String? userAgent;
   final String? referrer;
 
+  /// A lista avisou que o vídeo é protegido (#KODIPROP com chave): não toca.
+  final bool drm;
+
   Map<String, dynamic> toJson() => {
     'number': number,
     'name': name,
@@ -29,6 +33,7 @@ class Channel {
     if (tvgId != null) 'tvgId': tvgId,
     if (userAgent != null) 'userAgent': userAgent,
     if (referrer != null) 'referrer': referrer,
+    if (drm) 'drm': true,
   };
 
   factory Channel.fromJson(Map<String, dynamic> j) => Channel(
@@ -40,6 +45,7 @@ class Channel {
     tvgId: j['tvgId'] as String?,
     userAgent: j['userAgent'] as String?,
     referrer: j['referrer'] as String?,
+    drm: j['drm'] as bool? ?? false,
   );
 
   @override
@@ -52,11 +58,21 @@ class Channel {
       other.logo == logo &&
       other.tvgId == tvgId &&
       other.userAgent == userAgent &&
-      other.referrer == referrer;
+      other.referrer == referrer &&
+      other.drm == drm;
 
   @override
-  int get hashCode =>
-      Object.hash(number, name, url, group, logo, tvgId, userAgent, referrer);
+  int get hashCode => Object.hash(
+    number,
+    name,
+    url,
+    group,
+    logo,
+    tvgId,
+    userAgent,
+    referrer,
+    drm,
+  );
 
   @override
   String toString() => 'Channel($number, $name, $url, $group)';

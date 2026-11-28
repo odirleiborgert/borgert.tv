@@ -9,6 +9,7 @@ import '../../app/open_players.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app/playback_providers.dart';
+import '../../app/providers.dart';
 import '../../core/playback_prefs.dart';
 import '../../app/brand.dart';
 import '../../app/epg_provider.dart';
@@ -309,6 +310,8 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
       if (c.userAgent != null) 'User-Agent': c.userAgent!,
       if (c.referrer != null) 'Referer': c.referrer!,
     };
+    // Lido agora: depois dos awaits o widget pode já ter saído da árvore.
+    final check = ref.read(streamCheckProvider);
     ref
         .read(playbackPrefsProvider.future)
         .then((p) async {
@@ -316,9 +319,15 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
           await applyPlayback(_player, p, live: true);
         })
         .catchError((Object _) {})
-        .then((_) {
-          if (_released) return null;
-          return _player.open(
+        .then((_) async {
+          if (_released) return;
+          // Vídeo protegido (DRM) derruba o mpv: a prévia fica só no logo.
+          if (await check.isUnsupported(c)) {
+            _fail();
+            return;
+          }
+          if (_released) return;
+          await _player.open(
             Media(c.url, httpHeaders: headers.isEmpty ? null : headers),
           );
         })
