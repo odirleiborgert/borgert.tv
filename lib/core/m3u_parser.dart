@@ -38,8 +38,17 @@ List<Channel> parseM3u(String content) {
   String? referrer;
   var drm = false;
 
-  for (final raw in content.split('\n')) {
-    final line = raw.trim();
+  // Capa e categoria se repetem em cada episódio: uma cópia só na memória.
+  final shared = <String, String>{};
+  String one(String v) => shared.putIfAbsent(v, () => v);
+
+  // Linha a linha sem montar a lista de todas as linhas (listas de 200 MB).
+  var start = 0;
+  while (start < content.length) {
+    var end = content.indexOf('\n', start);
+    if (end < 0) end = content.length;
+    final line = content.substring(start, end).trim();
+    start = end + 1;
     if (line.isEmpty) continue;
 
     if (line.startsWith('#EXTINF')) {
@@ -75,8 +84,8 @@ List<Channel> parseM3u(String content) {
           url: line,
           group: (group == null || group.trim().isEmpty)
               ? kDefaultGroup
-              : group.trim(),
-          logo: (logo == null || logo.isEmpty) ? null : logo,
+              : one(group.trim()),
+          logo: (logo == null || logo.isEmpty) ? null : one(logo),
           tvgId: attrs['tvg-id']?.isEmpty ?? true ? null : attrs['tvg-id'],
           userAgent: userAgent,
           referrer: referrer,
