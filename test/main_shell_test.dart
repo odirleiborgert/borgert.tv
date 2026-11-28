@@ -209,6 +209,69 @@ void main() {
     final guia = tester.getRect(find.text('Guia'));
     expect(guia.right, greaterThan(1280 - 120), reason: 'Guia à direita');
   });
+  group('voltar do controle', () {
+    late List<String> calls;
+    setUp(() {
+      calls = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (c) async {
+            calls.add(c.method);
+            return null;
+          });
+    });
+
+    Future<void> back(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+    }
+
+    testWidgets('fora do Início, voltar vai para o Início', (tester) async {
+      await pumpHome(
+        tester,
+        MemoryStorage()
+          ..playlist = pl()
+          ..vod = pl(),
+      );
+      await tester.tap(liveTab());
+      await tester.pumpAndSettle();
+      expect(find.byType(LiveScreen), findsOneWidget);
+      await back(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(calls, isNot(contains('SystemNavigator.pop')));
+    });
+
+    testWidgets('no Início, só sai apertando voltar duas vezes', (
+      tester,
+    ) async {
+      await pumpHome(
+        tester,
+        MemoryStorage()
+          ..playlist = pl()
+          ..vod = pl(),
+      );
+      await back(tester);
+      expect(find.text('Aperte voltar de novo para sair'), findsOneWidget);
+      expect(calls, isNot(contains('SystemNavigator.pop')));
+      await back(tester);
+      await tester.pump();
+      expect(calls, contains('SystemNavigator.pop'));
+    });
+
+    testWidgets('segundo voltar depois de 2 s não sai', (tester) async {
+      await pumpHome(
+        tester,
+        MemoryStorage()
+          ..playlist = pl()
+          ..vod = pl(),
+      );
+      await back(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await back(tester);
+      await tester.pump();
+      expect(calls, isNot(contains('SystemNavigator.pop')));
+    });
+  });
 }
 
 /// Tooltip do item focado (ícones).

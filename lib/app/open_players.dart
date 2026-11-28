@@ -30,6 +30,12 @@ class OpenPlayers {
   }
 }
 
+/// Fecha o app liberando antes os players (senão o mpv derruba o processo).
+Future<void> exitApp([OpenPlayers? players]) async {
+  await (players ?? OpenPlayers.instance).releaseAll();
+  await SystemNavigator.pop();
+}
+
 /// Voltar na tela inicial (Android): libera os players e só então fecha.
 /// Fechando o app de outro jeito, libera também (melhor esforço).
 class ExitGuard extends StatefulWidget {
@@ -66,12 +72,14 @@ class _ExitGuardState extends State<ExitGuard> with WidgetsBindingObserver {
   @override
   Future<bool> didPopRoute() async {
     final nav = widget.navigatorKey.currentState;
-    // Tela ou diálogo por cima: o Navigator cuida do voltar.
-    if (nav == null || nav.canPop()) return false;
+    if (nav == null) return false;
     if (_exiting) return true;
+    // Tela ou diálogo por cima, ou uma tela que segura o voltar (PopScope da
+    // barra de abas: volta ao Início / pede o segundo voltar): o Navigator
+    // cuida. Só fecha o app quando ninguém quis o voltar.
+    if (await nav.maybePop()) return true;
     _exiting = true;
-    await _players.releaseAll();
-    await SystemNavigator.pop();
+    await exitApp(_players);
     _exiting = false;
     return true;
   }
