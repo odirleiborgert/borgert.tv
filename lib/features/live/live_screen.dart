@@ -13,6 +13,7 @@ import '../../app/providers.dart';
 import '../../core/channel.dart';
 import '../../core/channel_prefs.dart';
 import '../../core/epg/epg_guide.dart';
+import '../../core/vod/title_parser.dart';
 import '../../app/ui_scale.dart';
 import '../../widgets/focusable_tile.dart';
 import '../epg/schedule_panel.dart';
@@ -28,14 +29,44 @@ const kFavoritesGroup = '★ Favoritos';
 const kRecentsGroup = 'Recentes';
 const _rowExtent = 84.0;
 
-/// "Todos" + grupos na ordem em que aparecem na lista.
-List<String> groupsOf(List<Channel> channels) {
-  final seen = <String>{};
+/// Todos, Recentes e Favoritos (quando houver) no topo; as categorias da
+/// lista depois, de A a Z.
+List<String> groupsOf(
+  List<Channel> channels, {
+  bool favorites = false,
+  bool recents = false,
+}) {
+  final names = {for (final c in channels) c.group}.toList()
+    ..sort(compareNames);
   return [
     kAllGroups,
-    for (final c in channels)
-      if (seen.add(c.group)) c.group,
+    if (recents) kRecentsGroup,
+    if (favorites) kFavoritesGroup,
+    ...names,
   ];
+}
+
+/// Canais de A a Z (sem acento nem caixa; "Premiere 2" antes de "Premiere 10").
+List<Channel> sortByName(Iterable<Channel> channels) =>
+    channels.toList()..sort((a, b) => compareNames(a.name, b.name));
+
+final _chunks = RegExp(r'\d+|\D+');
+
+/// Compara nomes como uma pessoa: ignora acento e caixa, e números contam
+/// pelo valor.
+int compareNames(String a, String b) {
+  final x = _chunks.allMatches(normalizeKey(a)).map((m) => m[0]!).toList();
+  final y = _chunks.allMatches(normalizeKey(b)).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final nx = int.tryParse(x[i]);
+    final ny = int.tryParse(y[i]);
+    final c = nx != null && ny != null
+        ? nx.compareTo(ny)
+        : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  final c = x.length.compareTo(y.length);
+  return c != 0 ? c : a.compareTo(b);
 }
 
 class LiveScreen extends ConsumerStatefulWidget {
@@ -183,17 +214,17 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final favKeys = ref.watch(channelFavoritesProvider).value;
     if (!_ready) return const Scaffold();
 
-    // Categorias da lista com a contagem; Todos vai para o fim.
+    // Categorias da lista com a contagem: Todos, Recentes e Favoritos no
+    // topo, o resto de A a Z.
     final counts = <String, int>{};
     for (final c in channels) {
       counts[c.group] = (counts[c.group] ?? 0) + 1;
     }
-    final groups = [
-      if (favorites.isNotEmpty) kFavoritesGroup,
-      if (recents.isNotEmpty) kRecentsGroup,
-      ...counts.keys,
-      kAllGroups,
-    ];
+    final groups = groupsOf(
+      channels,
+      favorites: favorites.isNotEmpty,
+      recents: recents.isNotEmpty,
+    );
     int countOf(String g) => switch (g) {
       kAllGroups => channels.length,
       kFavoritesGroup => favorites.length,
@@ -207,7 +238,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       kAllGroups => channels,
       kFavoritesGroup => favorites,
       kRecentsGroup => recents,
-      _ => channels.where((c) => c.group == group).toList(),
+      // Dentro da categoria, de A a Z (Todos segue a numeração da lista).
+      _ => sortByName(channels.where((c) => c.group == group)),
     };
     _visible = visible;
     var focusIndex = visible.indexWhere((c) => c.url == _lastUrl);

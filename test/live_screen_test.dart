@@ -45,6 +45,7 @@ Future<MemoryStorage> pumpLive(
   String? last,
   Favorites favorites = Favorites.empty,
   RecentChannels recents = RecentChannels.empty,
+  List<Channel> channels = sampleChannels,
 }) async {
   opened.clear();
   final storage = MemoryStorage()
@@ -52,7 +53,7 @@ Future<MemoryStorage> pumpLive(
     ..recentChannels = recents
     ..playlist = SavedPlaylist(
       source: 's',
-      channels: sampleChannels,
+      channels: channels,
       updatedAt: DateTime(2026),
     )
     ..lastChannelUrl = last;
@@ -77,8 +78,43 @@ Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
 }
 
 void main() {
-  test('groupsOf: Todos + ordem de aparição', () {
-    expect(groupsOf(sampleChannels), ['Todos', 'Esportes', 'Notícias']);
+  test('groupsOf: Todos, Recentes e Favoritos no topo; resto de A a Z', () {
+    const chs = [
+      Channel(number: 1, name: 'a', url: 'u1', group: 'Variedades'),
+      Channel(number: 2, name: 'b', url: 'u2', group: 'Esportes'),
+      Channel(number: 3, name: 'c', url: 'u3', group: 'Ação'),
+      Channel(number: 4, name: 'd', url: 'u4', group: 'esportes 2'),
+    ];
+    expect(groupsOf(chs), [
+      'Todos',
+      'Ação',
+      'Esportes',
+      'esportes 2',
+      'Variedades',
+    ]);
+    expect(groupsOf(chs, favorites: true, recents: true).take(3), [
+      'Todos',
+      'Recentes',
+      '★ Favoritos',
+    ]);
+  });
+
+  test('sortByName: A a Z sem acento/caixa e números em ordem natural', () {
+    Channel c(String n) => Channel(number: 0, name: n, url: n, group: 'G');
+    final sorted = sortByName([
+      c('Premiere 10'),
+      c('band'),
+      c('Premiere 2'),
+      c('Árvore TV'),
+      c('Zoo'),
+    ]);
+    expect(sorted.map((e) => e.name), [
+      'Árvore TV',
+      'band',
+      'Premiere 2',
+      'Premiere 10',
+      'Zoo',
+    ]);
   });
 
   testWidgets('mostra categorias e canais', (tester) async {
@@ -110,8 +146,8 @@ void main() {
   testWidgets('← vai para categorias, → volta aos canais', (tester) async {
     await pumpLive(tester);
     await press(tester, LogicalKeyboardKey.arrowLeft);
-    // Todos fica no fim: ← cai na categoria da altura do canal.
-    expect(focusedText(), contains('Esportes'));
+    // Todos fica no topo: ← cai na categoria da altura do canal.
+    expect(focusedText(), contains('Todos'));
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedText(), contains('Esporte'));
   });
@@ -122,6 +158,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Jornal'), findsOneWidget);
     expect(find.text('Esporte 1'), findsNothing);
+  });
+
+  testWidgets('categoria lista de A a Z; Todos segue a numeração', (
+    tester,
+  ) async {
+    const chs = [
+      Channel(number: 1, name: 'SporTV', url: 'u1', group: 'Esportes'),
+      Channel(number: 2, name: 'Band Sports', url: 'u2', group: 'Esportes'),
+      Channel(number: 3, name: 'ESPN', url: 'u3', group: 'Esportes'),
+    ];
+    await pumpLive(tester, channels: chs);
+    double y(String t) => tester.getTopLeft(find.text(t)).dy;
+    expect(y('SporTV'), lessThan(y('Band Sports')), reason: 'Todos: numeração');
+    await tester.tap(find.text('Esportes'));
+    await tester.pumpAndSettle();
+    expect(y('Band Sports'), lessThan(y('ESPN')));
+    expect(y('ESPN'), lessThan(y('SporTV')));
+    // O zapping no player segue a ordem da tela.
+    await tester.tap(find.text('ESPN'));
+    await tester.pumpAndSettle();
+    expect(opened.single.$1.map((c) => c.name), [
+      'Band Sports',
+      'ESPN',
+      'SporTV',
+    ]);
+    expect(opened.single.$2, 1);
   });
 
   testWidgets('logo que falha mostra a inicial', (tester) async {
@@ -437,11 +499,13 @@ void main() {
     LivePreview preview(WidgetTester tester) =>
         tester.widget<LivePreview>(find.byType(LivePreview));
 
-    testWidgets('categorias com contagem e Todos no fim', (tester) async {
+    testWidgets('categorias com contagem, Todos no topo e A a Z', (
+      tester,
+    ) async {
       await pumpWide(tester);
       double y(String t) => tester.getTopLeft(find.text(t).first).dy;
+      expect(y('Todos'), lessThan(y('Esportes')));
       expect(y('Esportes'), lessThan(y('Notícias')));
-      expect(y('Notícias'), lessThan(y('Todos')));
       Finder countIn(String g) => find.descendant(
         of: find.ancestor(
           of: find.text(g),
