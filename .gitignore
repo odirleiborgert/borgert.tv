@@ -51,3 +51,6 @@ app.*.map.json
 run.sh
 .superpowers/
 secrets.json
+
+# Builds organizados por plataforma (gerar_builds.sh)
+/plataformas/
