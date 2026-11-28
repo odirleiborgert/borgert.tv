@@ -209,7 +209,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
       }
-      expect(find.text('Versão 1.0.0'), findsOneWidget);
+      expect(find.text('Versão $kAppVersion'), findsOneWidget);
       expect(find.text('3 canais'), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
@@ -303,7 +303,7 @@ void main() {
     testWidgets('Sobre mostra a versão e o aviso do TMDB', (tester) async {
       await pumpLists(tester);
       await openSection(tester, 'Sobre');
-      expect(find.text('Versão 1.0.0'), findsOneWidget);
+      expect(find.text('Versão $kAppVersion'), findsOneWidget);
       expect(find.textContaining('API do TMDB'), findsOneWidget);
     });
 
@@ -316,10 +316,10 @@ void main() {
       await pumpLists(tester);
       expect(find.text('3 canais'), findsNothing);
       await openSection(tester, 'Sobre');
-      expect(find.text('Versão 1.0.0'), findsOneWidget);
+      expect(find.text('Versão $kAppVersion'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.text('Versão 1.0.0'), findsNothing);
+      expect(find.text('Versão $kAppVersion'), findsNothing);
       expect(find.text('Minhas listas'), findsOneWidget);
     });
   });
@@ -345,7 +345,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Versão 1.0.0'), findsNothing);
+      expect(find.text('Versão $kAppVersion'), findsNothing);
     });
 
     testWidgets('← no campo do Guia move o cursor', (tester) async {
