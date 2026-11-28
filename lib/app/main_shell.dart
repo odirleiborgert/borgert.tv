@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/storage.dart';
 import '../features/parental/pin_dialog.dart';
-import '../features/epg/epg_settings_dialog.dart';
+import '../features/epg/guide_grid_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/lists/lists_screen.dart';
 import '../features/live/channel_search_screen.dart';
@@ -242,7 +242,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                                 ),
                               ),
                               FocusableTile(
-                                onSelect: () => showEpgSettingsDialog(context),
+                                onSelect: () => openGuideGrid(context),
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: scale(10),

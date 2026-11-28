@@ -4,6 +4,7 @@ import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
 import 'package:bbox/app/vod_providers.dart';
 import 'package:bbox/features/live/live_preview.dart';
+import 'package:bbox/features/epg/guide_grid_screen.dart';
 import 'package:bbox/features/epg/schedule_panel.dart';
 import 'package:bbox/core/channel.dart';
 import 'package:bbox/core/channel_prefs.dart';
@@ -264,17 +265,51 @@ void main() {
     expect(find.byType(SchedulePanel), findsNothing);
   });
 
-  testWidgets('botão Guia abre as configurações do guia', (tester) async {
+  testWidgets('botão Guia abre a grade e dela as configurações', (
+    tester,
+  ) async {
     await pumpShellWithGuide(tester);
     await tester.tap(find.text('Guia'));
     await tester.pumpAndSettle();
-    expect(find.text('Guia de programação'), findsOneWidget);
+    expect(find.byType(GuideGridScreen), findsOneWidget);
+    await tester.tap(find.text('Configurar guia'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guia de programação'), findsWidgets);
     expect(find.text('http://g/e.xml'), findsOneWidget);
   });
+
+  testWidgets(
+    'grade: OK no programa no ar abre o canal; futuro mostra o detalhe',
+    (tester) async {
+      await pumpShellWithGuide(tester);
+      await tester.tap(find.text('Guia'));
+      await tester.pumpAndSettle();
+      // Só o canal com guia aparece; o programa no ar (20:30) tem o cursor.
+      expect(find.text('Jornal da Band'), findsOneWidget);
+      expect(find.text('Futebol'), findsOneWidget);
+      expect(find.text('20:00–21:00'), findsOneWidget);
+      opened.clear();
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(opened.single.$1.single.url, 'http://e1');
+
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.text('Assistir canal'), findsOneWidget);
+      expect(find.textContaining('21:00–23:00'), findsWidgets);
+      await tester.tap(find.text('Fechar'));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      opened.clear();
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(opened, hasLength(1));
+    },
+  );
 
   testWidgets('diálogo do guia: seta para baixo sai do campo', (tester) async {
     await pumpShellWithGuide(tester);
     await tester.tap(find.text('Guia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Configurar guia'));
     await tester.pumpAndSettle();
     expect(
       FocusManager.instance.primaryFocus?.context?.widget is EditableText ||

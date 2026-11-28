@@ -20,8 +20,8 @@ Aprovado em 2026-11-28 ("faça o item 1, 2, 3, 4 e 5... pode fazer"). Decisões 
 - Botão **Versão** no player quando há mais de uma: troca na hora, no mesmo ponto do vídeo.
 
 ## 4. Guia em grade
-- O botão **Guia** do Ao vivo abre a grade (antes abria só a configuração, que agora é um botão "Configurar guia" dentro da grade).
-- Linhas = canais da categoria escolhida no Ao vivo (padrão: todos) que têm guia; colunas = tempo, de 30 min atrás até 12 h à frente, régua de meia em meia hora e linha vermelha do "agora".
+- O botão **Guia** do Ao vivo abre a grade (antes abria só a configuração, que agora é o botão "Configurar guia" dentro da grade).
+- Linhas = canais com guia (padrão: todos; seletor de categoria e ★ Favoritos no topo); colunas = tempo, de 30 min atrás até 12 h à frente, régua de meia em meia hora e linha vermelha do "agora".
 - Controle remoto: ↑/↓ troca de canal mantendo o horário, ←/→ anda pelos programas; OK no programa no ar abre o canal; em programa futuro/passado mostra o detalhe (horário e sinopse). Seletor de categoria no topo.
 
 ## 5. Filtros e ordem no acervo
