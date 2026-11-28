@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bbox/core/channel.dart';
@@ -45,6 +46,50 @@ void main() {
     expect(loaded!.source, playlist.source);
     expect(loaded.channels, playlist.channels);
     expect(loaded.updatedAt, playlist.updatedAt);
+  });
+
+  test('lista: formato em linhas guarda todos os campos', () async {
+    final p = SavedPlaylist(
+      source: 'http://x/l.m3u',
+      updatedAt: DateTime.utc(2026, 11, 28),
+      epgUrl: 'http://x/e.xml',
+      channels: const [
+        Channel(
+          number: 7,
+          name: 'Canal, "com" vírgula',
+          url: 'http://a/1',
+          group: 'Grupo ✓',
+          logo: 'http://l/1.png',
+          tvgId: 'c1',
+          userAgent: 'UA',
+          referrer: 'http://r',
+          drm: true,
+        ),
+        Channel(number: 8, name: 'B', url: 'http://a/2', group: 'Grupo ✓'),
+      ],
+    );
+    await storage.savePlaylist(p, PlaylistKind.vod);
+    final f = File('${dir.path}/playlist_vod.json');
+    expect(f.readAsLinesSync(), hasLength(3)); // cabeçalho + 2 canais
+    final back = (await storage.loadPlaylist(PlaylistKind.vod))!;
+    expect(back.channels, p.channels);
+    expect(back.epgUrl, 'http://x/e.xml');
+    expect(back.source, p.source);
+    expect(back.updatedAt, p.updatedAt);
+    // Textos repetidos viram a mesma cópia.
+    expect(identical(back.channels[0].group, back.channels[1].group), isTrue);
+  });
+
+  test('lista: lê o formato antigo (um JSON só)', () async {
+    final p = SavedPlaylist(
+      source: 's',
+      updatedAt: DateTime.utc(2026),
+      channels: const [Channel(number: 1, name: 'A', url: 'u', group: 'G')],
+    );
+    File('${dir.path}/playlist_channels.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(p.toJson()));
+    expect((await storage.loadPlaylist())!.channels, p.channels);
   });
 
   test('sem arquivo → null', () async {

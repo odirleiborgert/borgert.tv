@@ -49,14 +49,14 @@ class PlaylistLoader {
     return _parseMaybeAsync(res.bodyBytes);
   }
 
+  /// Lê o arquivo em fluxo noutro isolate: nem o arquivo inteiro nem a
+  /// lista passam por cópia (listas de 200 MB numa TV Box).
   Future<LoadedPlaylist> fromFile(String path) async {
-    final List<int> bytes;
-    try {
-      bytes = await File(path).readAsBytes();
-    } catch (_) {
-      throw const PlaylistLoadException(_fileFailed);
-    }
-    return _parseMaybeAsync(bytes);
+    final f = File(path);
+    if (!await f.exists()) throw const PlaylistLoadException(_fileFailed);
+    final (result, error) = await compute(_parseFile, path);
+    if (error != null) throw PlaylistLoadException(error);
+    return result!;
   }
 
   /// Listas grandes são lidas fora da UI (não trava a tela).
@@ -80,5 +80,34 @@ LoadedPlaylist _parse(List<int> bytes) {
     );
   } on M3uFormatException {
     throw const PlaylistLoadException(PlaylistLoader._notM3u);
+  }
+}
+
+Future<(LoadedPlaylist?, String?)> _parseFile(String path) async {
+  Future<LoadedPlaylist> read(Converter<List<int>, String> decoder) async {
+    final p = M3uParser();
+    String? header;
+    await for (final line in File(
+      path,
+    ).openRead().transform(decoder).transform(const LineSplitter())) {
+      header ??= line;
+      p.addLine(line);
+    }
+    return LoadedPlaylist(
+      channels: p.finish(),
+      epgUrl: header == null ? null : epgUrlFromM3u(header),
+    );
+  }
+
+  try {
+    try {
+      return (await read(const Utf8Decoder()), null);
+    } on FormatException {
+      return (await read(const Latin1Decoder()), null);
+    }
+  } on M3uFormatException {
+    return (null, PlaylistLoader._notM3u);
+  } catch (_) {
+    return (null, PlaylistLoader._fileFailed);
   }
 }

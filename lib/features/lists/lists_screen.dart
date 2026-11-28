@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +17,7 @@ import '../../app/profile_providers.dart';
 import '../../core/playback_prefs.dart';
 import '../../widgets/back_on_esc.dart';
 import '../../widgets/focusable_tile.dart';
+import '../../widgets/pick_list_file.dart';
 import '../epg/epg_settings_dialog.dart';
 import '../onboarding/welcome_screen.dart';
 import '../parental/parental_card.dart';
@@ -524,12 +524,8 @@ class _ListCardState extends ConsumerState<_ListCard> {
   }
 
   Future<void> _reimport(SavedPlaylist p) async {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['m3u', 'm3u8'],
-    );
-    final path = files.isEmpty ? null : files.first.path;
-    if (path == null) return;
+    final path = await pickListFile(context);
+    if (path == null || !mounted) return;
     await _run(() => _notifier.addFromFile(path, epgUrl: p.epgUrl));
   }
 

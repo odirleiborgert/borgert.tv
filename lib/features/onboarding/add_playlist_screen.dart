@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +7,7 @@ import '../../app/providers.dart';
 import '../../core/playlist_loader.dart';
 import '../../core/storage.dart';
 import '../../core/xtream.dart';
+import '../../widgets/pick_list_file.dart';
 
 class AddPlaylistScreen extends ConsumerStatefulWidget {
   const AddPlaylistScreen({
@@ -153,12 +153,8 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
 
   Future<void> _pickFile() async {
     if (_busy) return;
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['m3u', 'm3u8'],
-    );
-    final path = files.isEmpty ? null : files.first.path;
-    if (path == null) return;
+    final path = await pickListFile(context);
+    if (path == null || !mounted) return;
     await _run(() => _notifier.addFromFile(path, epgUrl: _typedEpg));
   }
 

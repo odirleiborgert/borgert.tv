@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../channel.dart';
 import '../xtream.dart';
 import 'title_parser.dart';
@@ -156,10 +154,19 @@ class VodCatalog {
 /// Monta filmes e séries a partir dos itens da lista.
 /// Versões do mesmo título (Dublado/Legendado/4K…) viram um item com várias fontes.
 VodCatalog buildCatalog(List<Channel> items) {
+  final b = _CatalogBuilder();
+  items.forEach(b.add);
+  return b.build();
+}
+
+class _CatalogBuilder {
   final movies = <String, _MovieAcc>{};
   final series = <String, _SeriesAcc>{};
 
-  for (final c in items) {
+  /// Rótulos de versão se repetem muito: uma cópia só.
+  final _labels = <String, String>{};
+
+  void add(Channel c) {
     if (c.url.startsWith(kXtreamSeriesScheme)) {
       final t = parseTitle(c.name);
       final key = normalizeKey(t.name);
@@ -172,12 +179,13 @@ VodCatalog buildCatalog(List<Channel> items) {
         ..group = c.group
         ..logo = c.logo ?? acc.logo
         ..year ??= t.year;
-      continue;
+      return;
     }
     final t = parseTitle(c.name);
+    final label = versionLabel(t.tags);
     final source = VodSource(
       url: c.url,
-      label: versionLabel(t.tags),
+      label: _labels.putIfAbsent(label, () => label),
       logo: c.logo,
       userAgent: c.userAgent,
       referrer: c.referrer,
@@ -190,7 +198,7 @@ VodCatalog buildCatalog(List<Channel> items) {
       );
       acc.logo ??= c.logo;
       acc.year ??= t.year;
-      (acc.episodes['${t.season}|${t.episode}'] ??= _EpisodeAcc(
+      (acc.episodes[t.season! * 100000 + t.episode!] ??= _EpisodeAcc(
         t.season!,
         t.episode!,
       )).sources.add(source, c.group);
@@ -204,18 +212,20 @@ VodCatalog buildCatalog(List<Channel> items) {
     }
   }
 
-  return VodCatalog(
-    movies: [
-      for (final e in movies.entries)
-        VodMovie(
-          key: e.key,
-          name: e.value.name,
-          year: e.value.year,
-          group: e.value.group,
-          logo: e.value.logo,
-          sources: e.value.sources.build(),
-        ),
-    ],
+  List<VodMovie> buildMovies() => [
+    for (final e in movies.entries)
+      VodMovie(
+        key: e.key,
+        name: e.value.name,
+        year: e.value.year,
+        group: e.value.group,
+        logo: e.value.logo,
+        sources: e.value.sources.build(),
+      ),
+  ];
+
+  VodCatalog build() => VodCatalog(
+    movies: buildMovies(),
     series: [for (final e in series.entries) _buildSeries(e.key, e.value)],
   );
 }
@@ -247,10 +257,29 @@ VodSeries _buildSeries(String key, _SeriesAcc acc) {
   );
 }
 
-/// Listas grandes: monta o catálogo fora da UI.
-Future<VodCatalog> buildCatalogAsync(List<Channel> items) => items.length > 3000
-    ? compute(buildCatalog, items)
-    : Future.value(buildCatalog(items));
+/// Listas grandes: monta em partes, deixando a tela respirar entre elas.
+/// Fica no mesmo isolate de propósito: mandar a lista para outro isolate
+/// copiaria centenas de milhares de itens (memória de TV Box).
+Future<VodCatalog> buildCatalogAsync(List<Channel> items) async {
+  if (items.length <= 3000) return buildCatalog(items);
+  const step = 3000;
+  final b = _CatalogBuilder();
+  for (var i = 0; i < items.length; i += step) {
+    final end = i + step < items.length ? i + step : items.length;
+    for (var j = i; j < end; j++) {
+      b.add(items[j]);
+    }
+    await Future<void>.delayed(Duration.zero);
+  }
+  final movies = b.buildMovies();
+  final series = <VodSeries>[];
+  var n = 0;
+  for (final e in b.series.entries) {
+    series.add(_buildSeries(e.key, e.value));
+    if (++n % 500 == 0) await Future<void>.delayed(Duration.zero);
+  }
+  return VodCatalog(movies: movies, series: series);
+}
 
 class _MovieAcc {
   _MovieAcc(this.name, this.year, this.group);
@@ -268,7 +297,7 @@ class _SeriesAcc {
   String group;
   String? logo;
   final xtream = <String, String>{};
-  final episodes = <String, _EpisodeAcc>{};
+  final episodes = <int, _EpisodeAcc>{};
 }
 
 class _EpisodeAcc {

@@ -39,6 +39,14 @@ class SavedPlaylist {
     return !(s.startsWith('http://') || s.startsWith('https://'));
   }
 
+  SavedPlaylist withChannels(List<Channel> channels) => SavedPlaylist(
+    source: source,
+    channels: channels,
+    updatedAt: updatedAt,
+    epgUrl: epgUrl,
+    xtream: xtream,
+  );
+
   SavedPlaylist copyWith({String? epgUrl, bool clearEpgUrl = false}) =>
       SavedPlaylist(
         source: source,
@@ -98,7 +106,8 @@ class Storage {
     try {
       final f = _playlistFile(kind);
       if (await f.exists()) {
-        return await _decodePlaylistMaybeAsync(await f.readAsString());
+        // Lido em fluxo noutro isolate; volta sem cópia.
+        return await compute(_readPlaylistFile, f.path);
       }
       // Versão antiga tinha uma lista só (playlist.json) = canais.
       if (kind == PlaylistKind.channels && await _legacyPlaylist.exists()) {
@@ -119,11 +128,15 @@ class Storage {
     SavedPlaylist p, [
     PlaylistKind kind = PlaylistKind.channels,
   ]) async {
-    // Listas grandes (milhares de filmes): codifica fora da UI.
-    final text = p.channels.length > _bigList
-        ? await compute(_encodePlaylist, p)
-        : _encodePlaylist(p);
-    await _writeAtomic(_playlistFile(kind), text);
+    final target = _playlistFile(kind);
+    final next = _queue.then((_) async {
+      await target.parent.create(recursive: true);
+      final tmp = File('${target.path}.tmp');
+      await _writePlaylistLines(tmp, p);
+      await tmp.rename(target.path);
+    });
+    _queue = next.catchError((_) {});
+    return next;
   }
 
   /// Remove uma lista. Canais leva junto o guia e o último canal.
@@ -383,13 +396,97 @@ EpgGuide _decodeEpg(String text) =>
 String _encodeEpg(EpgGuide g) => jsonEncode(g.toJson());
 
 /// Acima disso (itens ou caracteres), leitura/gravação vai para outro isolate.
-const _bigList = 3000;
 const _bigText = 512 * 1024;
 
 SavedPlaylist _decodePlaylist(String text) =>
     SavedPlaylist.fromJson(jsonDecode(text) as Map<String, dynamic>);
 
-String _encodePlaylist(SavedPlaylist p) => jsonEncode(p.toJson());
+/// Formato 2 da lista gravada: 1ª linha = cabeçalho JSON (sem os canais),
+/// depois um canal por linha como array JSON. Gravado em partes e lido em
+/// fluxo — listas de centenas de milhares de itens numa TV Box.
+const _playlistFormat = 2;
+
+List<Object?> _channelRow(Channel c) {
+  final row = <Object?>[
+    c.number,
+    c.name,
+    c.url,
+    c.group,
+    c.logo,
+    c.tvgId,
+    c.userAgent,
+    c.referrer,
+    c.drm ? 1 : 0,
+  ];
+  while (row.length > 4 && (row.last == null || row.last == 0)) {
+    row.removeLast();
+  }
+  return row;
+}
+
+Future<void> _writePlaylistLines(File f, SavedPlaylist p) async {
+  final sink = f.openWrite();
+  try {
+    final header = p.toJson()
+      ..remove('channels')
+      ..['format'] = _playlistFormat
+      ..['count'] = p.channels.length;
+    sink.writeln(jsonEncode(header));
+    final buf = StringBuffer();
+    for (var i = 0; i < p.channels.length; i++) {
+      buf.writeln(jsonEncode(_channelRow(p.channels[i])));
+      if (i % 2000 == 1999) {
+        sink.write(buf);
+        buf.clear();
+        // Deixa a tela respirar entre as partes.
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+    sink.write(buf);
+    await sink.flush();
+  } finally {
+    await sink.close();
+  }
+}
+
+Future<SavedPlaylist> _readPlaylistFile(String path) async {
+  final lines = File(path)
+      .openRead()
+      .transform(utf8.decoder)
+      .transform(const LineSplitter());
+  Map<String, dynamic>? header;
+  final channels = <Channel>[];
+  final shared = <String, String>{};
+  String? one(Object? v) =>
+      v == null ? null : shared.putIfAbsent(v as String, () => v);
+  await for (final line in lines) {
+    if (header == null) {
+      final h = jsonDecode(line) as Map<String, dynamic>;
+      // Formato antigo: o arquivo é um JSON só, numa linha.
+      if (h['format'] != _playlistFormat) return SavedPlaylist.fromJson(h);
+      header = h;
+      continue;
+    }
+    if (line.isEmpty) continue;
+    final r = jsonDecode(line) as List;
+    channels.add(
+      Channel(
+        number: r[0] as int,
+        name: r[1] as String,
+        url: r[2] as String,
+        group: one(r[3])!,
+        logo: r.length > 4 ? one(r[4]) : null,
+        tvgId: r.length > 5 ? r[5] as String? : null,
+        userAgent: r.length > 6 ? one(r[6]) : null,
+        referrer: r.length > 7 ? one(r[7]) : null,
+        drm: r.length > 8 && r[8] == 1,
+      ),
+    );
+  }
+  if (header == null) throw const FormatException('lista vazia');
+  return SavedPlaylist.fromJson({...header, 'channels': const []})
+      .withChannels(channels);
+}
 
 Future<SavedPlaylist> _decodePlaylistMaybeAsync(String text) async =>
     text.length > _bigText

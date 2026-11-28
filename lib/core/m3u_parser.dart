@@ -29,78 +29,95 @@ String? epgUrlFromM3u(String content) {
 /// Lê o conteúdo de uma lista M3U. Lança [M3uFormatException] se não houver
 /// nenhum canal (#EXTINF seguido de URL).
 List<Channel> parseM3u(String content) {
-  if (content.startsWith('﻿')) content = content.substring(1);
-  final channels = <Channel>[];
-
-  String? name;
-  Map<String, String> attrs = const {};
-  String? userAgent;
-  String? referrer;
-  var drm = false;
-
-  // Capa e categoria se repetem em cada episódio: uma cópia só na memória.
-  final shared = <String, String>{};
-  String one(String v) => shared.putIfAbsent(v, () => v);
-
+  final p = M3uParser();
   // Linha a linha sem montar a lista de todas as linhas (listas de 200 MB).
   var start = 0;
   while (start < content.length) {
     var end = content.indexOf('\n', start);
     if (end < 0) end = content.length;
-    final line = content.substring(start, end).trim();
+    p.addLine(content.substring(start, end));
     start = end + 1;
-    if (line.isEmpty) continue;
+  }
+  return p.finish();
+}
+
+/// Leitor de M3U uma linha por vez (dá para ler o arquivo em fluxo).
+class M3uParser {
+  final channels = <Channel>[];
+
+  // Capa, categoria e cabeçalhos se repetem em cada episódio: uma cópia só.
+  final _shared = <String, String>{};
+  String _one(String v) => _shared.putIfAbsent(v, () => v);
+
+  String? _name;
+  Map<String, String> _attrs = const {};
+  String? _userAgent;
+  String? _referrer;
+  var _drm = false;
+  var _first = true;
+
+  void addLine(String raw) {
+    var line = raw.trim();
+    if (_first) {
+      _first = false;
+      if (line.startsWith('\uFEFF')) line = line.substring(1);
+    }
+    if (line.isEmpty) return;
 
     if (line.startsWith('#EXTINF')) {
       final info = _splitExtinf(line);
-      attrs = {for (final m in _attr.allMatches(info.$1)) m[1]!: m[2]!};
-      name = info.$2;
-      userAgent = null;
-      referrer = null;
-      drm = false;
+      _attrs = {for (final m in _attr.allMatches(info.$1)) m[1]!: m[2]!};
+      _name = info.$2;
+      _userAgent = null;
+      _referrer = null;
+      _drm = false;
     } else if (line.startsWith('#EXTVLCOPT:')) {
       final opt = line.substring('#EXTVLCOPT:'.length);
       final eq = opt.indexOf('=');
-      if (eq < 0) continue;
+      if (eq < 0) return;
       final key = opt.substring(0, eq).toLowerCase();
-      final value = opt.substring(eq + 1);
-      if (key == 'http-user-agent') userAgent = value;
-      if (key == 'http-referrer' || key == 'http-referer') referrer = value;
+      final value = _one(opt.substring(eq + 1));
+      if (key == 'http-user-agent') _userAgent = value;
+      if (key == 'http-referrer' || key == 'http-referer') _referrer = value;
     } else if (line.startsWith('#KODIPROP:')) {
       // Chave de DRM (ClearKey/Widevine): o mpv não decifra; o player avisa.
       final prop = line.toLowerCase();
       if (prop.contains('license_key') || prop.contains('license_type')) {
-        drm = true;
+        _drm = true;
       }
     } else if (line.startsWith('#')) {
-      continue;
-    } else if (name != null) {
-      final group = attrs['group-title'];
-      final logo = attrs['tvg-logo'];
+      return;
+    } else if (_name != null) {
+      final name = _name!;
+      final group = _attrs['group-title'];
+      final logo = _attrs['tvg-logo'];
+      final tvgId = _attrs['tvg-id'];
       channels.add(
         Channel(
           number: channels.length + 1,
-          name: name.isEmpty ? (attrs['tvg-name'] ?? line) : name,
+          name: name.isEmpty ? (_attrs['tvg-name'] ?? line) : name,
           url: line,
           group: (group == null || group.trim().isEmpty)
               ? kDefaultGroup
-              : one(group.trim()),
-          logo: (logo == null || logo.isEmpty) ? null : one(logo),
-          tvgId: attrs['tvg-id']?.isEmpty ?? true ? null : attrs['tvg-id'],
-          userAgent: userAgent,
-          referrer: referrer,
-          drm: drm,
+              : _one(group.trim()),
+          logo: (logo == null || logo.isEmpty) ? null : _one(logo),
+          tvgId: tvgId == null || tvgId.isEmpty ? null : tvgId,
+          userAgent: _userAgent,
+          referrer: _referrer,
+          drm: _drm,
         ),
       );
-      name = null;
-      drm = false;
+      _name = null;
+      _drm = false;
     }
   }
 
-  if (channels.isEmpty) {
-    throw const M3uFormatException('Nenhum canal encontrado');
+  List<Channel> finish() {
+    if (channels.isEmpty) {
+      throw const M3uFormatException('Nenhum canal encontrado');
+    }
+    return channels;
   }
-  return channels;
 }
 
 /// Separa "#EXTINF:-1 attrs...,Nome" em (atributos, nome), usando a primeira
