@@ -13,7 +13,11 @@ import '../../app/fullscreen.dart';
 import '../../app/playback_providers.dart';
 import '../../core/playback_prefs.dart';
 import '../../app/brand.dart';
+import '../../app/media_extras.dart';
 import '../../app/watch_providers.dart';
+import '../../app/vod_providers.dart';
+import '../../core/vod/online_subtitles.dart';
+import '../../core/vod/skip_segments.dart';
 import '../../core/vod/vod_catalog.dart';
 import 'next_episode_overlay.dart';
 import 'player_key_scope.dart';
@@ -33,8 +37,16 @@ class Playable {
     this.startAt = Duration.zero,
     this.next,
     this.nextLabel,
+    this.media,
+    this.alternatives = const [],
   });
   final String title;
+
+  /// Qual título é (pular abertura, legendas online); null = não busca.
+  final VodMedia? media;
+
+  /// Outras versões do mesmo vídeo, na ordem em que vale tentar.
+  final List<VodSource> alternatives;
   final String? subtitle;
   final VodSource source;
 
@@ -106,6 +118,30 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
 
   /// Velocidade deste vídeo (o próximo episódio volta a 1×).
   double _speed = 1;
+
+  /// Versão tocando agora e as que já falharam ao abrir.
+  late VodSource _source = widget.item.source;
+  late final List<VodSource> _versions = [
+    widget.item.source,
+    ...widget.item.alternatives,
+  ];
+  final Set<String> _failedUrls = {};
+
+  /// Já mostrou imagem/som nesta versão (falha depois disso não troca).
+  bool _everPlayed = false;
+
+  /// Abertura, resumo e créditos (TheIntroDB) e legendas da internet.
+  List<SkipSegment> _skips = const [];
+  List<OnlineSubtitle> _online = const [];
+  final Set<SkipSegment> _autoSkipped = {};
+
+  /// O aviso do próximo episódio veio dos créditos (Cancelar continua).
+  bool _nextFromCredits = false;
+  bool _creditsDismissed = false;
+
+  /// Legenda escolhida ('no', id da faixa ou 'ext:N') e atraso.
+  String? _subtitleId;
+  double _subDelay = 0;
   Timer? _hideTimer;
   Timer? _openTimer;
 
@@ -126,7 +162,9 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       ..add(
         s.position.listen((p) {
           if (p > Duration.zero) _tracker.onAudioProgress();
-          if (mounted) setState(() => _position = p);
+          if (!mounted) return;
+          setState(() => _position = p);
+          _checkSegment();
         }),
       )
       ..add(
@@ -160,14 +198,8 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       )
       ..add(s.error.listen((_) => _tracker.onError()));
 
-    final gen = _tracker.start();
-    _openTimer = Timer(_openTimeout, () => _tracker.onTimeout(gen));
-    final src = widget.item.source;
-    final headers = <String, String>{
-      if (src.userAgent != null) 'User-Agent': src.userAgent!,
-      if (src.referrer != null) 'Referer': src.referrer!,
-    };
     // Ajustes de reprodução antes de abrir (volume equilibrado).
+    _tracker.start();
     ref
         .read(playbackPrefsProvider.future)
         .then((p) async {
@@ -175,18 +207,18 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
           await applyPlayback(_player, p, live: false);
         })
         .catchError((Object _) {})
-        .then(
-          (_) => _player.open(
-            Media(
-              src.url,
-              httpHeaders: headers.isEmpty ? null : headers,
-              start: widget.item.startAt > Duration.zero
-                  ? widget.item.startAt
-                  : null,
-            ),
-          ),
-        )
-        .catchError((Object _) => _tracker.onError());
+        .then((_) {
+          if (mounted) _openSource(_source, widget.item.startAt);
+        });
+    final media = widget.item.media;
+    if (media != null) {
+      ref.listenManual(skipSegmentsProvider(media), (_, next) {
+        if (next.value case final v? when mounted) setState(() => _skips = v);
+      }, fireImmediately: true);
+      ref.listenManual(onlineSubtitlesProvider(media), (_, next) {
+        if (next.value case final v? when mounted) setState(() => _online = v);
+      }, fireImmediately: true);
+    }
     _show();
     _saveTimer = Timer.periodic(_saveEvery, (_) {
       if (_playing) _saveProgress();
@@ -194,6 +226,107 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   }
 
   void _saveProgress() => _session.save(_position, _duration);
+
+  /// Abre uma versão a partir de [at] (vale também para trocar de versão).
+  Future<void> _openSource(VodSource src, Duration at) async {
+    final gen = _tracker.start();
+    _openTimer?.cancel();
+    _openTimer = Timer(_openTimeout, () => _tracker.onTimeout(gen));
+    final headers = <String, String>{
+      if (src.userAgent != null) 'User-Agent': src.userAgent!,
+      if (src.referrer != null) 'Referer': src.referrer!,
+    };
+    try {
+      await _player.open(
+        Media(
+          src.url,
+          httpHeaders: headers.isEmpty ? null : headers,
+          start: at > Duration.zero ? at : null,
+        ),
+      );
+    } catch (_) {
+      if (mounted && _source == src) _tracker.onError();
+    }
+  }
+
+  /// A versão não abriu: tenta a próxima que ainda não falhou.
+  void _tryNextVersion() {
+    _failedUrls.add(_source.url);
+    final next = _versions.where((v) => !_failedUrls.contains(v.url));
+    if (next.isEmpty) return; // fica a mensagem de falha
+    final failed = _source;
+    _useVersion(
+      next.first,
+      _position > Duration.zero ? _position : widget.item.startAt,
+    );
+    _toast('${failed.label} não abriu — tentando ${_source.label}');
+  }
+
+  /// Troca de versão (sozinho ou pelo botão), no mesmo ponto do vídeo.
+  void _useVersion(VodSource v, Duration at) {
+    setState(() {
+      _source = v;
+      _everPlayed = false;
+      _subtitleId = null;
+    });
+    _session.url = v.url;
+    _openSource(v, at);
+  }
+
+  /// Versão que funcionou vira a preferida do título.
+  void _rememberVersion() {
+    final key = widget.item.seriesKey ?? widget.item.media?.titleKey;
+    if (key == null) return;
+    ref
+        .read(preferredVersionProvider.notifier)
+        .choose(key, _source.label)
+        .catchError((Object _) {});
+  }
+
+  void _toast(String text) => ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+    );
+
+  /// Trecho (abertura, resumo, créditos) em que o vídeo está.
+  SkipSegment? get _segment => _prefs.skip == SkipMode.off
+      ? null
+      : segmentAt(_skips, _position, _duration);
+
+  /// Botão "Pular…" na tela (créditos de série viram o aviso do próximo).
+  SkipSegment? get _skipButton {
+    final seg = _segment;
+    if (seg == null || _showNext) return null;
+    if (seg.kind == SkipKind.credits && widget.item.next != null) return null;
+    return seg;
+  }
+
+  void _checkSegment() {
+    final seg = _segment;
+    if (seg == null || _showNext) return;
+    if (seg.kind == SkipKind.credits) {
+      if (widget.item.next != null && !_creditsDismissed) {
+        setState(() {
+          _showNext = true;
+          _nextFromCredits = true;
+        });
+      }
+      return;
+    }
+    if (_prefs.skip == SkipMode.auto && _autoSkipped.add(seg)) _skip(seg);
+  }
+
+  void _skip(SkipSegment seg) {
+    if (seg.kind == SkipKind.credits) {
+      // Filme: pular os créditos encerra (conta como visto).
+      _session.completed(_duration, _duration);
+      _back(force: true);
+      return;
+    }
+    _player.seek(seg.endIn(_duration));
+    _show();
+  }
 
   void _onEnded() {
     if (!mounted || _showNext) return;
@@ -215,6 +348,8 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       if (_showNext) _back(force: true);
       return;
     }
+    // Do meio dos créditos: o episódio conta como visto.
+    if (_nextFromCredits) _session.completed(_duration, _duration);
     _session.finish(_position, _duration);
     _handingOver = true;
     await Navigator.of(context).pushReplacement(
@@ -226,8 +361,15 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   }
 
   void _onTracker() {
-    if (_tracker.status != TuneStatus.opening) _openTimer?.cancel();
-    if (mounted) setState(() {});
+    final status = _tracker.status;
+    if (status != TuneStatus.opening) _openTimer?.cancel();
+    if (!mounted) return;
+    if (status == TuneStatus.playing && !_everPlayed) {
+      _everPlayed = true;
+      if (_source != widget.item.source) _rememberVersion();
+    }
+    setState(() {});
+    if (status == TuneStatus.failed && !_everPlayed) _tryNextVersion();
   }
 
   /// Mostra os controles; somem sozinhos enquanto toca.
@@ -268,6 +410,12 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   bool _onKey(LogicalKeyboardKey key) {
     // Com o aviso do próximo episódio na tela, as teclas são dele.
     if (_showNext) return false;
+    // OK com o botão "Pular…" na tela (e o foco no player) pula.
+    final skip = _skipButton;
+    if (skip != null && _keys.hasPrimaryFocus && _isOk(key)) {
+      _skip(skip);
+      return true;
+    }
     final action = actionForVod(key);
     if (action == null) {
       // Qualquer outra tecla (↑/↓, OK) só mostra os controles.
@@ -297,6 +445,28 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
     return true;
   }
 
+  static bool _isOk(LogicalKeyboardKey k) =>
+      k == LogicalKeyboardKey.select ||
+      k == LogicalKeyboardKey.enter ||
+      k == LogicalKeyboardKey.numpadEnter ||
+      k == LogicalKeyboardKey.gameButtonA;
+
+  void _onSubtitle(String id) {
+    setState(() => _subtitleId = id);
+    if (id.startsWith('ext:')) {
+      final sub = _online[int.parse(id.substring(4))];
+      _player.setSubtitleTrack(
+        SubtitleTrack.uri(sub.url, title: sub.label, language: sub.language),
+      );
+      return;
+    }
+    _player.setSubtitleTrack(
+      id == 'no'
+          ? SubtitleTrack.no()
+          : _tracks.subtitle.firstWhere((t) => t.id == id),
+    );
+  }
+
   String _label(String? title, String? lang, int i, String kind) =>
       title ?? lang ?? '$kind ${i + 1}';
 
@@ -313,7 +483,22 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
             .where((t) => t.id != 'auto' && t.id != 'no')
             .indexed)
       TrackOption(t.id, _label(t.title, t.language, i, 'Legenda')),
+    for (final (i, sub) in _online.indexed) TrackOption('ext:$i', sub.label),
   ];
+
+  /// Cancelar no aviso: nos créditos continua assistindo; no fim, sai.
+  void _cancelNext() {
+    if (_nextFromCredits) {
+      setState(() {
+        _showNext = false;
+        _nextFromCredits = false;
+        _creditsDismissed = true;
+      });
+      _keys.requestFocus();
+      return;
+    }
+    _back(force: true);
+  }
 
   @override
   void dispose() {
@@ -379,7 +564,29 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
                       child: NextEpisodeOverlay(
                         title: widget.item.nextLabel ?? widget.item.title,
                         onPlay: _playNext,
-                        onCancel: () => _back(force: true),
+                        onCancel: _cancelNext,
+                      ),
+                    ),
+                  if (_skipButton case final seg?)
+                    Positioned(
+                      right: 32,
+                      bottom: _showControls ? 190 : 48,
+                      child: FilledButton.icon(
+                        onPressed: () => _skip(seg),
+                        icon: const Icon(Icons.skip_next),
+                        label: Text(skipLabel(seg.kind)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 22,
+                            vertical: 16,
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   if (status == TuneStatus.failed)
@@ -428,7 +635,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
                             ),
                           ),
                           Text(
-                            widget.item.source.label,
+                            _source.label,
                             style: const TextStyle(color: Brand.accent),
                           ),
                         ],
@@ -491,13 +698,30 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
                             onAudio: (id) => _player.setAudioTrack(
                               _tracks.audio.firstWhere((t) => t.id == id),
                             ),
-                            onSubtitle: (id) => _player.setSubtitleTrack(
-                              id == 'no'
-                                  ? SubtitleTrack.no()
-                                  : _tracks.subtitle.firstWhere(
-                                      (t) => t.id == id,
-                                    ),
-                            ),
+                            onSubtitle: _onSubtitle,
+                            currentSubtitle: _subtitleId,
+                            versions: [
+                              for (final v in _versions)
+                                TrackOption(v.url, v.label),
+                            ],
+                            currentVersion: _source.url,
+                            onVersion: (url) {
+                              final v = _versions.firstWhere(
+                                (v) => v.url == url,
+                              );
+                              if (v == _source) return;
+                              _failedUrls.remove(url);
+                              _useVersion(v, _position);
+                              _rememberVersion();
+                            },
+                            subDelay: _subDelay,
+                            onSubDelay:
+                                _subtitleId == null || _subtitleId == 'no'
+                                ? null
+                                : (v) {
+                                    setState(() => _subDelay = v);
+                                    setSubtitleDelay(_player, v);
+                                  },
                           ),
                           const SizedBox(height: 4),
                           const Text(

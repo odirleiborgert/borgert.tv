@@ -14,9 +14,13 @@ enum EndAction { none, showNext, back }
 /// Decisões do player de filmes que não dependem do mpv: o que salvar,
 /// o que fazer no fim e a troca única para o próximo episódio.
 class VodSession {
-  VodSession({required this.item, required this.record});
+  VodSession({required this.item, required this.record})
+    : url = item.source.url;
   final Playable item;
   final RecordProgress record;
+
+  /// Endereço da versão que está tocando (muda ao trocar de versão).
+  String url;
 
   bool _ended = false;
   bool _handingOver = false;
@@ -30,7 +34,7 @@ class VodSession {
       key: key,
       position: position,
       duration: duration,
-      url: item.source.url,
+      url: url,
       seriesKey: item.seriesKey,
     );
   }

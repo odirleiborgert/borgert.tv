@@ -10,6 +10,9 @@ enum SubColor { white, yellow }
 
 enum SubBackground { none, outline, box }
 
+/// Abertura, resumo e prévia: botão para pular, pular sozinho ou nada.
+enum SkipMode { ask, auto, off }
+
 /// Ajustes de reprodução da casa (valem na próxima abertura do player).
 class PlaybackPrefs {
   const PlaybackPrefs({
@@ -19,7 +22,10 @@ class PlaybackPrefs {
     this.subColor = SubColor.white,
     this.subBackground = SubBackground.outline,
     this.normalizeAudio = false,
+    this.skip = SkipMode.ask,
   });
+
+  final SkipMode skip;
 
   final LiveLatency latency;
 
@@ -41,6 +47,7 @@ class PlaybackPrefs {
     SubColor? subColor,
     SubBackground? subBackground,
     bool? normalizeAudio,
+    SkipMode? skip,
   }) => PlaybackPrefs(
     latency: latency ?? this.latency,
     fill: fill ?? this.fill,
@@ -48,6 +55,7 @@ class PlaybackPrefs {
     subColor: subColor ?? this.subColor,
     subBackground: subBackground ?? this.subBackground,
     normalizeAudio: normalizeAudio ?? this.normalizeAudio,
+    skip: skip ?? this.skip,
   );
 
   Map<String, dynamic> toJson() => {
@@ -57,6 +65,7 @@ class PlaybackPrefs {
     'subColor': subColor.name,
     'subBackground': subBackground.name,
     'normalizeAudio': normalizeAudio,
+    'skip': skip.name,
   };
 
   factory PlaybackPrefs.fromJson(Map<String, dynamic> j) {
@@ -78,6 +87,7 @@ class PlaybackPrefs {
         SubBackground.outline,
       ),
       normalizeAudio: j['normalizeAudio'] == true,
+      skip: pick(SkipMode.values, j['skip'], SkipMode.ask),
     );
   }
 }
@@ -152,5 +162,16 @@ Future<void> applyPlayback(
     }
   } catch (_) {
     // Player fechado enquanto aplicava: nada a fazer.
+  }
+}
+
+/// Atraso da legenda em segundos (positivo = legenda depois).
+Future<void> setSubtitleDelay(Player player, double seconds) async {
+  final native = player.platform;
+  if (native is! NativePlayer) return;
+  try {
+    await native.setProperty('sub-delay', seconds.toStringAsFixed(1));
+  } catch (_) {
+    // Player fechado.
   }
 }

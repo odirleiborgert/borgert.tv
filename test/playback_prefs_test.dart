@@ -29,8 +29,11 @@ void main() {
       subColor: SubColor.yellow,
       subBackground: SubBackground.box,
       normalizeAudio: true,
+      skip: SkipMode.auto,
     );
     final back = PlaybackPrefs.fromJson(p.toJson());
+    expect(back.skip, SkipMode.auto);
+    expect(PlaybackPrefs.fromJson(const {}).skip, SkipMode.ask);
     expect(back.latency, LiveLatency.aggressive);
     expect(back.fill, isTrue);
     expect(back.subSize, SubSize.xlarge);

@@ -25,9 +25,13 @@ class TmdbInfo {
     this.genres = const [],
     this.cast = const [],
     this.crew = const [],
+    this.imdbId,
   });
 
   final int id;
+
+  /// "tt0133093" (para as legendas online); null em cache antigo.
+  final String? imdbId;
   final String title;
   final String? overview;
   final String? posterPath;
@@ -63,6 +67,7 @@ class TmdbInfo {
     'genres': genres,
     'cast': cast,
     'crew': crew,
+    if (imdbId != null) 'imdb': imdbId,
   };
 
   factory TmdbInfo.fromJson(Map<String, dynamic> j) => TmdbInfo(
@@ -77,6 +82,7 @@ class TmdbInfo {
     genres: List<String>.from(j['genres'] as List? ?? const []),
     cast: List<String>.from(j['cast'] as List? ?? const []),
     crew: List<String>.from(j['crew'] as List? ?? const []),
+    imdbId: j['imdb'] as String?,
   );
 }
 
@@ -191,6 +197,7 @@ class TmdbClient {
     final credits = d['credits'] as Map<String, dynamic>? ?? const {};
     return TmdbInfo(
       id: d['id'] as int,
+      imdbId: _nonEmpty(d['imdb_id']),
       title: (d['title'] as String?) ?? name,
       overview: _nonEmpty(d['overview']),
       posterPath: d['poster_path'] as String?,
@@ -224,11 +231,14 @@ class TmdbClient {
       'first_air_date',
     );
     if (hit == null) return null;
-    final d = await _get('/tv/${hit['id']}', {'append_to_response': 'credits'});
+    final d = await _get('/tv/${hit['id']}', {
+      'append_to_response': 'credits,external_ids',
+    });
     final credits = d['credits'] as Map<String, dynamic>? ?? const {};
     final runtimes = d['episode_run_time'] as List? ?? const [];
     return TmdbInfo(
       id: d['id'] as int,
+      imdbId: _nonEmpty((d['external_ids'] as Map?)?['imdb_id']),
       title: (d['name'] as String?) ?? name,
       overview: _nonEmpty(d['overview']),
       posterPath: d['poster_path'] as String?,
@@ -248,6 +258,15 @@ class TmdbClient {
           c['name'] as String,
       ],
     );
+  }
+
+  /// Id do IMDb pelos ids externos (cache antigo, sem o campo).
+  Future<String?> imdbId(int id, {required bool series}) async {
+    final d = await _get(
+      '/${series ? 'tv' : 'movie'}/$id/external_ids',
+      const {},
+    );
+    return _nonEmpty(d['imdb_id']);
   }
 
   Future<Map<int, TmdbEpisodeInfo>> season(int tvId, int season) async {
@@ -360,6 +379,24 @@ class TmdbRepository {
     }();
     _pending[key] = f;
     return f;
+  }
+
+  /// Id do IMDb do título; busca uma vez se o cache for de antes do campo.
+  Future<String?> imdbIdOf(TmdbInfo info, {required bool series}) async {
+    if (info.imdbId != null) return info.imdbId;
+    final client = _client;
+    if (client == null) return null;
+    final cache = await _loadCache();
+    final key = 'imdb:${series ? 'tv' : 'movie'}:${info.id}';
+    if (cache.containsKey(key)) return cache[key] as String?;
+    try {
+      final id = await _limited(() => client.imdbId(info.id, series: series));
+      cache[key] = id;
+      _scheduleSave();
+      return id;
+    } on TmdbException {
+      return null;
+    }
   }
 
   Future<T> _limited<T>(Future<T> Function() task) async {

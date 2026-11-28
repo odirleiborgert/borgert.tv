@@ -17,6 +17,33 @@ String formatDuration(Duration d) {
   return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$s' : '$m:$s';
 }
 
+/// Atrasos de legenda oferecidos (s).
+const kSubDelays = [
+  -3.0,
+  -2.5,
+  -2.0,
+  -1.5,
+  -1.0,
+  -0.5,
+  0.0,
+  0.5,
+  1.0,
+  1.5,
+  2.0,
+  2.5,
+  3.0,
+];
+
+/// "+0,5 s", "−1 s", "0 s".
+String delayLabel(double v) {
+  if (v == 0) return '0 s';
+  final abs = v.abs();
+  final t = abs == abs.roundToDouble()
+      ? abs.toStringAsFixed(0)
+      : abs.toString().replaceAll('.', ',');
+  return '${v > 0 ? '+' : '−'}$t s';
+}
+
 /// Barra de tempo + botões de áudio e legendas do player de filmes.
 const kSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 
@@ -40,7 +67,25 @@ class VodControls extends StatelessWidget {
     this.onSubtitle,
     this.speed = 1,
     this.onSpeed,
+    this.currentSubtitle,
+    this.versions = const [],
+    this.currentVersion,
+    this.onVersion,
+    this.subDelay = 0,
+    this.onSubDelay,
   });
+
+  /// Legenda em uso (marcada na lista).
+  final String? currentSubtitle;
+
+  /// Versões (Dublado, Legendado…); o botão aparece com mais de uma.
+  final List<TrackOption> versions;
+  final String? currentVersion;
+  final ValueChanged<String>? onVersion;
+
+  /// Atraso da legenda em segundos (sem [onSubDelay], o botão não aparece).
+  final double subDelay;
+  final ValueChanged<double>? onSubDelay;
 
   /// Velocidade atual e troca (sem [onSpeed], o botão não aparece).
   final double speed;
@@ -113,35 +158,88 @@ class VodControls extends StatelessWidget {
             ),
           ),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${formatDuration(position)} / ${formatDuration(duration)}'),
-              const Spacer(),
-              if (audioTracks.length > 1)
-                TextButton.icon(
-                  onPressed: () =>
-                      _pick(context, 'Áudio', audioTracks, onAudio),
-                  icon: const Icon(Icons.audiotrack),
-                  label: const Text('Áudio'),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  '${formatDuration(position)} / ${formatDuration(duration)}',
                 ),
-              if (onSpeed != null)
-                TextButton.icon(
-                  onPressed: () => _pick(
-                    context,
-                    'Velocidade',
-                    [for (final v in kSpeeds) TrackOption('$v', speedLabel(v))],
-                    (id) => onSpeed!(double.parse(id)),
-                    current: '$speed',
-                  ),
-                  icon: const Icon(Icons.speed),
-                  label: Text('Velocidade ${speedLabel(speed)}'),
+              ),
+              const SizedBox(width: 12),
+              // Muitos botões numa tela estreita: quebram de linha.
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  children: [
+                    if (audioTracks.length > 1)
+                      TextButton.icon(
+                        onPressed: () =>
+                            _pick(context, 'Áudio', audioTracks, onAudio),
+                        icon: const Icon(Icons.audiotrack),
+                        label: const Text('Áudio'),
+                      ),
+                    if (onSpeed != null)
+                      TextButton.icon(
+                        onPressed: () => _pick(
+                          context,
+                          'Velocidade',
+                          [
+                            for (final v in kSpeeds)
+                              TrackOption('$v', speedLabel(v)),
+                          ],
+                          (id) => onSpeed!(double.parse(id)),
+                          current: '$speed',
+                        ),
+                        icon: const Icon(Icons.speed),
+                        label: Text('Velocidade ${speedLabel(speed)}'),
+                      ),
+                    if (versions.length > 1)
+                      TextButton.icon(
+                        onPressed: () => _pick(
+                          context,
+                          'Versão',
+                          versions,
+                          onVersion,
+                          current: currentVersion,
+                        ),
+                        icon: const Icon(Icons.swap_horiz),
+                        label: const Text('Versão'),
+                      ),
+                    if (subtitleTracks.length > 1)
+                      TextButton.icon(
+                        onPressed: () => _pick(
+                          context,
+                          'Legendas',
+                          subtitleTracks,
+                          onSubtitle,
+                          current: currentSubtitle,
+                        ),
+                        icon: const Icon(Icons.subtitles),
+                        label: const Text('Legendas'),
+                      ),
+                    if (onSubDelay != null)
+                      TextButton.icon(
+                        onPressed: () => _pick(
+                          context,
+                          'Sincronia da legenda',
+                          [
+                            for (final v in kSubDelays)
+                              TrackOption('$v', delayLabel(v)),
+                          ],
+                          (id) => onSubDelay!(double.parse(id)),
+                          current: '$subDelay',
+                        ),
+                        icon: const Icon(Icons.av_timer),
+                        label: Text(
+                          subDelay == 0
+                              ? 'Sincronia'
+                              : 'Sincronia ${delayLabel(subDelay)}',
+                        ),
+                      ),
+                  ],
                 ),
-              if (subtitleTracks.length > 1)
-                TextButton.icon(
-                  onPressed: () =>
-                      _pick(context, 'Legendas', subtitleTracks, onSubtitle),
-                  icon: const Icon(Icons.subtitles),
-                  label: const Text('Legendas'),
-                ),
+              ),
             ],
           ),
         ],

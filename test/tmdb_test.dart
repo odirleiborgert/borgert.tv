@@ -93,6 +93,24 @@ void main() {
   TmdbRepository repo(Api api) =>
       TmdbRepository(TmdbClient(api.client, 'tok'), Storage(dir));
 
+  test('id do IMDb: dos detalhes ou dos ids externos, uma vez só', () async {
+    final api = Api();
+    final r = repo(api);
+    final info = await r.movie(movie('Matrix', 1999));
+    // Detalhes sem imdb_id (cache antigo): busca os ids externos.
+    expect(info!.imdbId, isNull);
+    api.route = (u) => u.path.endsWith('/movie/603/external_ids')
+        ? {'imdb_id': 'tt0133093'}
+        : {};
+    expect(await r.imdbIdOf(info, series: false), 'tt0133093');
+    final before = api.requests;
+    expect(await r.imdbIdOf(info, series: false), 'tt0133093');
+    expect(api.requests, before);
+    const withId = TmdbInfo(id: 1, title: 'X', imdbId: 'tt1');
+    expect(await r.imdbIdOf(withId, series: true), 'tt1');
+    expect(TmdbInfo.fromJson(withId.toJson()).imdbId, 'tt1');
+  });
+
   test('escolhe o resultado pelo ano e lê os detalhes', () async {
     final info = await repo(Api()).movie(movie('Matrix', 1999));
     expect(info!.id, 603);

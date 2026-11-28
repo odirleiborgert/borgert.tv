@@ -378,6 +378,17 @@ class _PlaybackSection extends ConsumerWidget {
           value: p.normalizeAudio,
           onPick: (v) => set((x) => x.copyWith(normalizeAudio: v)),
         ),
+        _Choices(
+          title: 'Pular abertura e resumo',
+          hint: 'Filmes e séries com marcações no TheIntroDB.',
+          options: const {
+            SkipMode.ask: 'Mostrar botão',
+            SkipMode.auto: 'Pular sozinho',
+            SkipMode.off: 'Desligado',
+          },
+          value: p.skip,
+          onPick: (v) => set((x) => x.copyWith(skip: v)),
+        ),
       ],
     );
   }

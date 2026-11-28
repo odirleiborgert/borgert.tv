@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/media_extras.dart';
 import '../../app/watch_providers.dart';
 import '../../widgets/focusable_tile.dart';
 
@@ -24,6 +25,12 @@ Future<VodSource> preferredSource(
   return orderSources(sources, prefs[titleKey]).first;
 }
 
+/// As outras versões, na ordem padrão (Dublado → Legendado → demais).
+List<VodSource> otherSources(List<VodSource> all, VodSource current) => [
+  for (final s in orderSources(all, null))
+    if (s.url != current.url) s,
+];
+
 Playable moviePlayable(
   VodMovie m,
   VodSource source, {
@@ -34,6 +41,8 @@ Playable moviePlayable(
   source: source,
   progressKey: m.key,
   startAt: startAt,
+  media: VodMedia.movie(m.key),
+  alternatives: otherSources(m.sources, source),
 );
 
 /// Episódio com o próximo já encadeado (usa a versão preferida da série).
@@ -53,6 +62,8 @@ Playable episodePlayable(
     progressKey: ep.key,
     seriesKey: s.key,
     startAt: startAt,
+    media: VodMedia.episode(s.key, ep.season, ep.episode),
+    alternatives: otherSources(ep.sources, source),
     nextLabel: next == null ? null : '${s.name} · ${episodeLabel(next)}',
     next: next == null
         ? null
