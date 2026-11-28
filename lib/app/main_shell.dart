@@ -18,16 +18,14 @@ import '../widgets/focusable_tile.dart';
 import '../core/profiles.dart';
 import '../features/profiles/profile_avatar.dart';
 import 'brand.dart';
-import 'open_players.dart';
 import 'parental_providers.dart';
+import 'back_to_exit.dart';
 import 'profile_providers.dart';
 import 'providers.dart';
 import 'shell_providers.dart';
 import 'ui_scale.dart';
 
 const kTabs = ['Início', 'Ao vivo', 'Filmes', 'Séries', 'Ajustes'];
-
-const _exitWindow = Duration(seconds: 2);
 
 /// Barra de abas no topo + conteúdo da aba.
 class MainShell extends ConsumerStatefulWidget {
@@ -99,12 +97,12 @@ class _MainShellState extends ConsumerState<MainShell> {
     ),
   );
 
-  /// Ligado pelo primeiro voltar no Início; apaga sozinho depois de 2 s.
-  Timer? _exitArmed;
+  /// No Início, sair pede um segundo voltar.
+  final _backToExit = BackToExit();
 
   @override
   void dispose() {
-    _exitArmed?.cancel();
+    _backToExit.dispose();
     super.dispose();
   }
 
@@ -115,20 +113,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       _select(0);
       return;
     }
-    if (_exitArmed?.isActive ?? false) {
-      _exitArmed!.cancel();
-      exitApp();
-      return;
-    }
-    _exitArmed = Timer(_exitWindow, () {});
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Aperte voltar de novo para sair'),
-          duration: _exitWindow,
-        ),
-      );
+    _backToExit.press(context);
   }
 
   void _select(int i) {

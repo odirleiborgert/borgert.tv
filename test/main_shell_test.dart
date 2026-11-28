@@ -213,6 +213,12 @@ void main() {
     late List<String> calls;
     setUp(() {
       calls = [];
+      // Canal nativo sem resposta (fora do Android): sair fecha o app.
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('bbox/device'),
+            (c) async => null,
+          );
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (c) async {
             calls.add(c.method);

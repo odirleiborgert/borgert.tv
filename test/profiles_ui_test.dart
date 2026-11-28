@@ -70,6 +70,52 @@ void main() {
     },
   );
 
+  testWidgets('na pergunta, só sai apertando voltar duas vezes', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('bbox/device'),
+          (c) async => null,
+        );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (c) async {
+          calls.add(c.method);
+          return null;
+        });
+    await pumpApp(tester, profiles: two());
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Aperte voltar de novo para sair'), findsOneWidget);
+    expect(find.text('Quem está assistindo?'), findsOneWidget);
+    expect(calls, isNot(contains('SystemNavigator.pop')));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(calls, contains('SystemNavigator.pop'));
+  });
+
+  testWidgets('listas já carregam enquanto a pessoa escolhe o perfil', (
+    tester,
+  ) async {
+    await pumpApp(tester, profiles: two());
+    expect(find.text('Quem está assistindo?'), findsOneWidget);
+    // Já carregado (ler agora não dispara a carga: senão viria "carregando").
+    expect(container(tester).read(rawVodCatalogProvider).hasValue, isTrue);
+    expect(container(tester).read(playlistProvider).hasValue, isTrue);
+  });
+
+  testWidgets('criar o 2º perfil de dentro do app continua no perfil atual', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await container(tester).read(profilesProvider.notifier).add('Bia', 3);
+    await tester.pumpAndSettle();
+    expect(find.text('Quem está assistindo?'), findsNothing);
+    expect(container(tester).read(activeProfileProvider), kMainProfileId);
+    expect(find.byTooltip('Trocar perfil'), findsOneWidget);
+  });
+
   testWidgets('avatar Trocar perfil volta à pergunta', (tester) async {
     await pumpApp(tester, profiles: two());
     await tester.tap(find.text('Principal'));

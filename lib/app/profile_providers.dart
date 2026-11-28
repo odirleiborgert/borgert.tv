@@ -27,8 +27,17 @@ class ProfilesNotifier extends AsyncNotifier<ProfileList> {
 
   /// Novo perfil; null se o nome é vazio ou já há [kMaxProfiles].
   Future<Profile?> add(String name, int avatar, {bool kids = false}) async {
-    final next = (state.value ?? await future).add(name, avatar, kids: kids);
+    final current = state.value ?? await future;
+    final next = current.add(name, avatar, kids: kids);
     if (next == null) return null;
+    // Criou o 2º perfil de dentro do app: continua no perfil em uso (senão
+    // "Quem está assistindo?" tomaria o lugar das abas no meio do uso).
+    if (current.profiles.length == 1 &&
+        ref.read(activeProfileProvider) == null) {
+      await ref
+          .read(activeProfileProvider.notifier)
+          .select(current.profiles.first.id);
+    }
     await _save(next);
     return next.profiles.last;
   }

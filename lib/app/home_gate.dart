@@ -7,6 +7,7 @@ import 'brand.dart';
 import 'main_shell.dart';
 import 'profile_providers.dart';
 import 'providers.dart';
+import 'vod_providers.dart';
 
 /// Tela inicial: sem nenhuma lista → boas-vindas; senão as abas.
 class HomeGate extends ConsumerWidget {
@@ -25,6 +26,10 @@ class HomeGate extends ConsumerWidget {
     if (list != null &&
         list.profiles.length >= 2 &&
         (active == null || list.byId(active) == null)) {
+      // As listas são da casa (iguais em todo perfil): já carrega enquanto a
+      // pessoa escolhe — com lista enorme isso leva minutos na TV Box.
+      ref.listen(playlistProvider, (_, _) {});
+      ref.listen(rawVodCatalogProvider, (_, _) {});
       return const ProfilePickerScreen();
     }
     final channels = ref.watch(playlistProvider);

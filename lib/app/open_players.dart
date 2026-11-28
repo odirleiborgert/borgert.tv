@@ -30,9 +30,19 @@ class OpenPlayers {
   }
 }
 
+const _device = MethodChannel('bbox/device');
+
 /// Fecha o app liberando antes os players (senão o mpv derruba o processo).
+/// No Android só manda o app para o fundo: a lista já carregada continua na
+/// memória e abrir de novo é na hora (fechar de verdade obrigaria a carregar
+/// tudo outra vez — minutos com uma lista enorme numa TV Box).
 Future<void> exitApp([OpenPlayers? players]) async {
   await (players ?? OpenPlayers.instance).releaseAll();
+  try {
+    if (await _device.invokeMethod<bool>('moveToBack') == true) return;
+  } catch (_) {
+    // Fora do Android (ou canal ausente): fecha do jeito normal.
+  }
   await SystemNavigator.pop();
 }
 

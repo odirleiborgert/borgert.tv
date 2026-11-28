@@ -13,7 +13,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "bbox/device")
             .setMethodCallHandler { call, result ->
-                if (call.method == "isTv") result.success(isTv()) else result.notImplemented()
+                when (call.method) {
+                    "isTv" -> result.success(isTv())
+                    // Sair = ir para o fundo: o Flutter (e a lista carregada) fica vivo.
+                    "moveToBack" -> result.success(moveTaskToBack(true))
+                    else -> result.notImplemented()
+                }
             }
     }
 

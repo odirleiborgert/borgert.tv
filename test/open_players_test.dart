@@ -39,6 +39,12 @@ void main() {
     late List<MethodCall> calls;
     setUp(() {
       calls = [];
+      // Canal nativo sem resposta (fora do Android): sair fecha o app.
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('bbox/device'),
+            (c) async => null,
+          );
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (c) async {
             calls.add(c);
@@ -68,6 +74,38 @@ void main() {
       expect(closed, ['preview']);
       expect(calls.map((c) => c.method), contains('SystemNavigator.pop'));
     });
+
+    testWidgets(
+      'no Android só manda o app para o fundo (lista fica na memória)',
+      (tester) async {
+        final device = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(const MethodChannel('bbox/device'), (
+              c,
+            ) async {
+              device.add(c.method);
+              return true;
+            });
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                const MethodChannel('bbox/device'),
+                null,
+              ),
+        );
+        final (_, closed) = await pumpApp(tester);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(closed, ['preview']);
+        expect(device, ['moveToBack']);
+        expect(
+          calls.map((c) => c.method),
+          isNot(contains('SystemNavigator.pop')),
+        );
+      },
+    );
 
     testWidgets('com tela por cima, voltar só fecha a tela', (tester) async {
       final (players, closed) = await pumpApp(tester);
