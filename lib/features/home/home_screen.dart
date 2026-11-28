@@ -19,14 +19,25 @@ import '../vod/vod_browse_screen.dart';
 import '../vod/vod_rows.dart';
 
 /// Aba Início: destaques que se alternam (filmes e séries) e, embaixo,
-/// Continuar assistindo, Favoritos e Canais favoritos.
+/// Continuar assistindo, Ao vivo (5 canais sorteados), Favoritos e Canais favoritos.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalog = ref.watch(vodCatalogProvider);
-    final channels = _channelRow(context, ref);
+    final live = _channelRow(
+      context,
+      ref,
+      'Ao vivo',
+      ref.watch(liveSampleProvider).value ?? const [],
+    );
+    final channels = _channelRow(
+      context,
+      ref,
+      'Canais favoritos',
+      ref.watch(favoriteChannelsProvider).value ?? const [],
+    );
     if (catalog case AsyncData(value: null)) {
       // Sem filmes e séries: o que houver de canais + convite para a lista.
       return ListView(
@@ -35,6 +46,7 @@ class HomeScreen extends ConsumerWidget {
           bottom: 24,
         ),
         children: [
+          ?live,
           ?channels,
           SizedBox(height: UiScale.of(context)(48)),
           const NoVodList(),
@@ -62,6 +74,7 @@ class HomeScreen extends ConsumerWidget {
           wide: true,
           children: [for (final i in cont) continueCard(context, ref, i)],
         ),
+      ?live,
       if (favs.isNotEmpty)
         PosterRow(
           title: 'Favoritos',
@@ -99,19 +112,24 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget? _channelRow(BuildContext context, WidgetRef ref) {
-    final favs = ref.watch(favoriteChannelsProvider).value ?? const [];
-    if (favs.isEmpty) return null;
+  /// Fileira de canais; o zapping no player anda só pelos canais dela.
+  Widget? _channelRow(
+    BuildContext context,
+    WidgetRef ref,
+    String title,
+    List<Channel> list,
+  ) {
+    if (list.isEmpty) return null;
     final scale = UiScale.of(context);
     return PosterRow(
-      title: 'Canais favoritos',
+      title: title,
       height: scale(_ChannelCard.boxHeight + 52) + 24,
       children: [
-        for (var i = 0; i < favs.length; i++)
+        for (var i = 0; i < list.length; i++)
           _ChannelCard(
-            key: ValueKey('ch:${favs[i].url}'),
-            channel: favs[i],
-            onSelect: () => ref.read(playChannelsProvider)(context, favs, i),
+            key: ValueKey('$title:${list[i].url}'),
+            channel: list[i],
+            onSelect: () => ref.read(playChannelsProvider)(context, list, i),
           ),
       ],
     );

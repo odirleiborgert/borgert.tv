@@ -60,7 +60,7 @@ void main() {
     await pumpHome(tester, MemoryStorage()..vod = pl());
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('Início'), findsOneWidget);
-    await tester.tap(find.text('Ao vivo'));
+    await tester.tap(liveTab());
     await tester.pumpAndSettle();
     expect(find.text('Adicione uma lista de canais'), findsOneWidget);
   });
@@ -111,7 +111,7 @@ void main() {
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ao vivo'));
+    await tester.tap(liveTab());
     await tester.pumpAndSettle();
     expect(find.byTooltip('Buscar'), findsNothing, reason: 'Ao vivo');
     await tester.tap(find.text('Filmes'));
@@ -204,7 +204,7 @@ void main() {
         ..vod = pl()
         ..playlist = pl(),
     );
-    await tester.tap(find.text('Ao vivo'));
+    await tester.tap(liveTab());
     await tester.pumpAndSettle();
     final guia = tester.getRect(find.text('Guia'));
     expect(guia.right, greaterThan(1280 - 120), reason: 'Guia à direita');
@@ -229,3 +229,7 @@ String? focusedTooltip() {
   (ctx as Element).visitChildren(visit);
   return found;
 }
+
+/// Aba "Ao vivo" da barra. O Início também tem uma fileira "Ao vivo"; a barra
+/// fica por cima do conteúdo, então é o último texto encontrado.
+Finder liveTab() => find.text('Ao vivo').last;

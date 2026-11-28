@@ -4,6 +4,7 @@ import '../core/channel.dart';
 import '../core/channel_prefs.dart';
 import '../core/storage.dart';
 import '../core/vod/favorites.dart';
+import 'hero_provider.dart';
 import 'parental_providers.dart';
 import 'providers.dart';
 
@@ -55,6 +56,14 @@ final favoriteChannelsProvider = FutureProvider<List<Channel>>((ref) async {
   final all = await ref.watch(channelsProvider.future);
   final f = await ref.watch(channelFavoritesProvider.future);
   return channelsForKeys(all, f.keys);
+});
+
+/// Até 5 canais sorteados para a fileira "Ao vivo" do Início. O sorteio fica
+/// o mesmo enquanto a lista de canais não muda (não troca a cada rebuild).
+final liveSampleProvider = FutureProvider<List<Channel>>((ref) async {
+  final all = await ref.watch(channelsProvider.future);
+  final rnd = ref.read(randomProvider);
+  return ([...all]..shuffle(rnd)).take(5).toList();
 });
 
 final recentChannelListProvider = FutureProvider<List<Channel>>((ref) async {

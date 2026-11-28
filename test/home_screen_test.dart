@@ -41,6 +41,16 @@ const liveItems = [
   Channel(number: 11, name: 'Canal Dois', url: 'http://l/2', group: 'G'),
 ];
 
+final manyLiveItems = [
+  for (var i = 0; i < 12; i++)
+    Channel(
+      number: 20 + i,
+      name: 'Ao Vivo $i',
+      url: 'http://l/m$i',
+      group: 'G',
+    ),
+];
+
 final playedVod = <Playable>[];
 final playedChannels = <String>[];
 
@@ -48,6 +58,7 @@ Future<void> pump(
   WidgetTester tester, {
   bool withVod = true,
   bool withLive = true,
+  bool manyLive = false,
   WatchHistory history = WatchHistory.empty,
   Favorites favorites = Favorites.empty,
   Favorites channelFavorites = Favorites.empty,
@@ -72,7 +83,7 @@ Future<void> pump(
   if (withLive) {
     storage.playlist = SavedPlaylist(
       source: 'l',
-      channels: liveItems,
+      channels: manyLive ? [...liveItems, ...manyLiveItems] : liveItems,
       updatedAt: DateTime(2026),
     );
   }
@@ -217,16 +228,78 @@ void main() {
   testWidgets('Canais favoritos: Enter abre o canal', (tester) async {
     await pump(tester, channelFavorites: Favorites.empty.toggle('canal dois'));
     expect(find.text('Canais favoritos'), findsOneWidget);
-    await tester.tap(find.text('Canal Dois'));
+    final row = find
+        .ancestor(
+          of: find.text('Canais favoritos'),
+          matching: find.byType(Column),
+        )
+        .first;
+    // "Canal Dois" também pode ter saído no sorteio do Ao vivo.
+    await tester.ensureVisible(
+      find.descendant(of: row, matching: find.text('Canal Dois')),
+    );
+    await tester.tap(
+      find.descendant(of: row, matching: find.text('Canal Dois')),
+    );
     await tester.pumpAndSettle();
     expect(playedChannels, ['Canal Dois']);
   });
 
-  testWidgets('sem histórico nem favoritos: só o destaque', (tester) async {
+  testWidgets('Ao vivo: até 5 canais sorteados, antes de Favoritos', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      manyLive: true,
+      favorites: Favorites.empty.toggle('lost'),
+    );
+    expect(find.text('Ao vivo'), findsOneWidget);
+    final row = find
+        .ancestor(of: find.text('Ao vivo'), matching: find.byType(Column))
+        .first;
+    final names = [
+      for (final c in [...liveItems, ...manyLiveItems])
+        if (find
+            .descendant(of: row, matching: find.text(c.name))
+            .evaluate()
+            .isNotEmpty)
+          c.name,
+    ];
+    expect(names.length, 5);
+    expect(
+      tester.getTopLeft(find.text('Ao vivo')).dy,
+      lessThan(tester.getTopLeft(find.text('Favoritos')).dy),
+    );
+    await tester.tap(find.descendant(of: row, matching: find.text(names[2])));
+    await tester.pumpAndSettle();
+    expect(playedChannels, [names[2]]);
+  });
+
+  testWidgets('Ao vivo com poucos canais mostra todos', (tester) async {
+    await pump(tester);
+    final row = find
+        .ancestor(of: find.text('Ao vivo'), matching: find.byType(Column))
+        .first;
+    expect(find.descendant(of: row, matching: find.text('Canal Um')), findsOne);
+    expect(
+      find.descendant(of: row, matching: find.text('Canal Dois')),
+      findsOne,
+    );
+  });
+
+  testWidgets('Ao vivo some sem lista de canais', (tester) async {
+    await pump(tester, withLive: false);
+    expect(find.text('Ao vivo'), findsNothing);
+  });
+
+  testWidgets('sem histórico nem favoritos: destaque e Ao vivo', (
+    tester,
+  ) async {
     await pump(tester);
     expect(find.text('Continuar assistindo'), findsNothing);
     expect(find.text('Favoritos'), findsNothing);
     expect(find.text('Canais favoritos'), findsNothing);
+    expect(find.text('Ao vivo'), findsOneWidget);
   });
 
   testWidgets('sem lista de filmes: canais favoritos e botão de adicionar', (
