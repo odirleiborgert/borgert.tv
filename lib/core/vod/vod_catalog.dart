@@ -155,8 +155,18 @@ class VodCatalog {
 /// Versões do mesmo título (Dublado/Legendado/4K…) viram um item com várias fontes.
 VodCatalog buildCatalog(List<Channel> items) {
   final b = _CatalogBuilder();
-  items.forEach(b.add);
+  for (final c in items) {
+    b.add(c);
+  }
   return b.build();
+}
+
+/// Monta o catálogo item a item, com o título já lido (gravado junto da
+/// lista). Usado na leitura da lista, noutro isolate.
+class VodCatalogBuilder {
+  final _b = _CatalogBuilder();
+  void add(Channel c, ParsedTitle t) => _b.add(c, t);
+  VodCatalog build() => _b.build();
 }
 
 class _CatalogBuilder {
@@ -166,9 +176,9 @@ class _CatalogBuilder {
   /// Rótulos de versão se repetem muito: uma cópia só.
   final _labels = <String, String>{};
 
-  void add(Channel c) {
+  void add(Channel c, [ParsedTitle? parsed]) {
+    final t = parsed ?? parseTitle(c.name);
     if (c.url.startsWith(kXtreamSeriesScheme)) {
-      final t = parseTitle(c.name);
       final key = normalizeKey(t.name);
       final acc = series.putIfAbsent(
         key,
@@ -181,7 +191,6 @@ class _CatalogBuilder {
         ..year ??= t.year;
       return;
     }
-    final t = parseTitle(c.name);
     final label = versionLabel(t.tags);
     final source = VodSource(
       url: c.url,

@@ -17,7 +17,10 @@ void main() {
     dir = Directory.systemTemp.createTempSync('bbox_test');
     storage = Storage(dir);
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() async {
+    await storage.idle; // regravação em segundo plano (filmes e séries)
+    dir.deleteSync(recursive: true);
+  });
 
   final playlist = SavedPlaylist(
     source: 'http://lista/x.m3u',

@@ -43,8 +43,11 @@ final rawVodCatalogProvider = FutureProvider<VodCatalog?>((ref) async {
   final playlist = await ref.watch(vodPlaylistProvider.future);
   if (playlist == null) return null;
   final episodes = await ref.watch(xtreamEpisodesProvider.future);
+  final xtreamEpisodes = playlist.xtream != null && episodes.isNotEmpty;
+  // Já montado na leitura da lista gravada (sem episódios Xtream a juntar).
+  if (playlist.catalog != null && !xtreamEpisodes) return playlist.catalog;
   var items = playlist.channels;
-  if (playlist.xtream != null && episodes.isNotEmpty) {
+  if (xtreamEpisodes) {
     // Só episódios de séries que ainda estão na lista.
     final ids = {
       for (final c in items)

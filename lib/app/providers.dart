@@ -51,6 +51,20 @@ final playlistProvider = playlistsProvider(PlaylistKind.channels);
 /// Lista de filmes e séries.
 final vodPlaylistProvider = playlistsProvider(PlaylistKind.vod);
 
+/// Há lista de filmes e séries? Sem esperar lê-la (uma lista enorme leva
+/// meio minuto na TV Box): até ela ser lida, olha só se o arquivo existe.
+/// Depois responde na hora, sem um quadro de atraso ao adicionar/remover.
+final hasVodListProvider = Provider<AsyncValue<bool>>((ref) {
+  final vod = ref.watch(vodPlaylistProvider);
+  if (vod.hasValue) return AsyncData(vod.value != null);
+  return ref.watch(_vodFileExistsProvider);
+});
+
+final _vodFileExistsProvider = FutureProvider<bool>(
+  (ref) async =>
+      (await ref.watch(storageProvider.future)).hasPlaylist(PlaylistKind.vod),
+);
+
 class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
   PlaylistNotifier(this.kind);
   final PlaylistKind kind;

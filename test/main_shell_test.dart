@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bbox/app/home_gate.dart';
 import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
@@ -63,6 +65,34 @@ void main() {
     await tester.tap(liveTab());
     await tester.pumpAndSettle();
     expect(find.text('Adicione uma lista de canais'), findsOneWidget);
+  });
+
+  testWidgets('lista de filmes ainda lendo: abre o Início já com os canais', (
+    tester,
+  ) async {
+    final slow = _SlowVodStorage()
+      ..playlist = pl()
+      ..vod = pl();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageProvider.overrideWith((ref) async => slow),
+          profileStoreProvider.overrideWith(
+            (ref) async => MemoryProfileStore(),
+          ),
+          tmdbTokenProvider.overrideWithValue(''),
+        ],
+        child: const BboxApp(home: HomeGate()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('Carregando filmes e séries…'), findsOneWidget);
+    slow.release.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Carregando filmes e séries…'), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('Filmes sem lista de filmes pede a lista', (tester) async {
@@ -302,3 +332,15 @@ String? focusedTooltip() {
 /// Aba "Ao vivo" da barra. O Início também tem uma fileira "Ao vivo"; a barra
 /// fica por cima do conteúdo, então é o último texto encontrado.
 Finder liveTab() => find.text('Ao vivo').last;
+
+/// A lista de filmes e séries só termina de ler quando o teste manda.
+class _SlowVodStorage extends MemoryStorage {
+  final release = Completer<void>();
+  @override
+  Future<SavedPlaylist?> loadPlaylist([
+    PlaylistKind kind = PlaylistKind.channels,
+  ]) async {
+    if (kind == PlaylistKind.vod) await release.future;
+    return super.loadPlaylist(kind);
+  }
+}

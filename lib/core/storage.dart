@@ -9,6 +9,8 @@ import 'epg/epg_guide.dart';
 import 'parental.dart';
 import 'playback_prefs.dart';
 import 'vod/favorites.dart';
+import 'vod/title_parser.dart';
+import 'vod/vod_catalog.dart';
 import 'vod/watch_history.dart';
 import 'xtream.dart';
 
@@ -19,6 +21,7 @@ class SavedPlaylist {
     required this.updatedAt,
     this.epgUrl,
     this.xtream,
+    this.catalog,
   });
 
   /// URL ou caminho do arquivo de onde a lista veio.
@@ -32,6 +35,10 @@ class SavedPlaylist {
   /// Login Xtream de onde a lista veio (null = M3U).
   final XtreamLogin? xtream;
 
+  /// Catálogo de filmes e séries já montado na leitura da lista gravada
+  /// (não é gravado). null = montar a partir de [channels].
+  final VodCatalog? catalog;
+
   /// Veio de um arquivo (não dá para baixar de novo).
   bool get isFile {
     if (xtream != null) return false;
@@ -39,13 +46,15 @@ class SavedPlaylist {
     return !(s.startsWith('http://') || s.startsWith('https://'));
   }
 
-  SavedPlaylist withChannels(List<Channel> channels) => SavedPlaylist(
-    source: source,
-    channels: channels,
-    updatedAt: updatedAt,
-    epgUrl: epgUrl,
-    xtream: xtream,
-  );
+  SavedPlaylist withChannels(List<Channel> channels, {VodCatalog? catalog}) =>
+      SavedPlaylist(
+        source: source,
+        channels: channels,
+        updatedAt: updatedAt,
+        epgUrl: epgUrl,
+        xtream: xtream,
+        catalog: catalog,
+      );
 
   SavedPlaylist copyWith({String? epgUrl, bool clearEpgUrl = false}) =>
       SavedPlaylist(
@@ -54,6 +63,7 @@ class SavedPlaylist {
         updatedAt: updatedAt,
         epgUrl: clearEpgUrl ? null : (epgUrl ?? this.epgUrl),
         xtream: xtream,
+        catalog: catalog,
       );
 
   Map<String, dynamic> toJson() => {
@@ -106,8 +116,18 @@ class Storage {
     try {
       final f = _playlistFile(kind);
       if (await f.exists()) {
-        // Lido em fluxo noutro isolate; volta sem cópia.
-        return await compute(_readPlaylistFile, f.path);
+        // Lido em fluxo noutro isolate; volta sem cópia. Filmes e séries:
+        // o catálogo já vem montado de lá.
+        final (p, titles) = await compute(_readPlaylistFile, (
+          f.path,
+          kind == PlaylistKind.vod,
+        ));
+        if (titles != null) {
+          // Gravada sem os títulos lidos (versão antiga ou lista nova):
+          // grava com eles, e a próxima abertura não refaz a leitura.
+          _savePlaylist(p, kind, titles).ignore();
+        }
+        return p;
       }
       // Versão antiga tinha uma lista só (playlist.json) = canais.
       if (kind == PlaylistKind.channels && await _legacyPlaylist.exists()) {
@@ -124,15 +144,27 @@ class Storage {
     }
   }
 
+  /// Existe lista gravada desse tipo (sem lê-la).
+  Future<bool> hasPlaylist(PlaylistKind kind) async =>
+      await _playlistFile(kind).exists() ||
+      (kind == PlaylistKind.channels && await _legacyPlaylist.exists());
+
+  /// [titles]: [encodeTitle] de cada item, na ordem (filmes e séries).
   Future<void> savePlaylist(
     SavedPlaylist p, [
     PlaylistKind kind = PlaylistKind.channels,
-  ]) async {
+  ]) => _savePlaylist(p, kind, null);
+
+  Future<void> _savePlaylist(
+    SavedPlaylist p,
+    PlaylistKind kind,
+    List<List<Object>>? titles,
+  ) async {
     final target = _playlistFile(kind);
     final next = _queue.then((_) async {
       await target.parent.create(recursive: true);
       final tmp = File('${target.path}.tmp');
-      await _writePlaylistLines(tmp, p);
+      await _writePlaylistLines(tmp, p, titles);
       await tmp.rename(target.path);
     });
     _queue = next.catchError((_) {});
@@ -406,7 +438,8 @@ SavedPlaylist _decodePlaylist(String text) =>
 /// fluxo — listas de centenas de milhares de itens numa TV Box.
 const _playlistFormat = 2;
 
-List<Object?> _channelRow(Channel c) {
+/// Item 9 (filmes e séries): o título já lido, de [encodeTitle].
+List<Object?> _channelRow(Channel c, [List<Object>? title]) {
   final row = <Object?>[
     c.number,
     c.name,
@@ -421,10 +454,21 @@ List<Object?> _channelRow(Channel c) {
   while (row.length > 4 && (row.last == null || row.last == 0)) {
     row.removeLast();
   }
+  if (title != null) {
+    while (row.length < 9) {
+      row.add(null);
+    }
+    row.add(title);
+  }
   return row;
 }
 
-Future<void> _writePlaylistLines(File f, SavedPlaylist p) async {
+Future<void> _writePlaylistLines(
+  File f,
+  SavedPlaylist p,
+  List<List<Object>>? titles,
+) async {
+  if (titles != null && titles.length != p.channels.length) titles = null;
   final sink = f.openWrite();
   try {
     final header = p.toJson()
@@ -434,7 +478,7 @@ Future<void> _writePlaylistLines(File f, SavedPlaylist p) async {
     sink.writeln(jsonEncode(header));
     final buf = StringBuffer();
     for (var i = 0; i < p.channels.length; i++) {
-      buf.writeln(jsonEncode(_channelRow(p.channels[i])));
+      buf.writeln(jsonEncode(_channelRow(p.channels[i], titles?[i])));
       if (i % 2000 == 1999) {
         sink.write(buf);
         buf.clear();
@@ -449,7 +493,13 @@ Future<void> _writePlaylistLines(File f, SavedPlaylist p) async {
   }
 }
 
-Future<SavedPlaylist> _readPlaylistFile(String path) async {
+/// Lê a lista gravada (noutro isolate). [vod]: monta também o catálogo,
+/// com os títulos já lidos gravados em cada linha; se o arquivo veio sem
+/// eles, lê os nomes aqui e devolve os títulos para regravar.
+Future<(SavedPlaylist, List<List<Object>>?)> _readPlaylistFile(
+  (String, bool) args,
+) async {
+  final (path, vod) = args;
   final lines = File(path)
       .openRead()
       .transform(utf8.decoder)
@@ -459,33 +509,46 @@ Future<SavedPlaylist> _readPlaylistFile(String path) async {
   final shared = <String, String>{};
   String? one(Object? v) =>
       v == null ? null : shared.putIfAbsent(v as String, () => v);
+  final catalog = vod ? VodCatalogBuilder() : null;
+  List<List<Object>>? titles; // só quando o arquivo veio sem eles
   await for (final line in lines) {
     if (header == null) {
       final h = jsonDecode(line) as Map<String, dynamic>;
       // Formato antigo: o arquivo é um JSON só, numa linha.
-      if (h['format'] != _playlistFormat) return SavedPlaylist.fromJson(h);
+      if (h['format'] != _playlistFormat) {
+        return (SavedPlaylist.fromJson(h), null);
+      }
       header = h;
       continue;
     }
     if (line.isEmpty) continue;
     final r = jsonDecode(line) as List;
-    channels.add(
-      Channel(
-        number: r[0] as int,
-        name: r[1] as String,
-        url: r[2] as String,
-        group: one(r[3])!,
-        logo: r.length > 4 ? one(r[4]) : null,
-        tvgId: r.length > 5 ? r[5] as String? : null,
-        userAgent: r.length > 6 ? one(r[6]) : null,
-        referrer: r.length > 7 ? one(r[7]) : null,
-        drm: r.length > 8 && r[8] == 1,
-      ),
+    final c = Channel(
+      number: r[0] as int,
+      name: r[1] as String,
+      url: r[2] as String,
+      group: one(r[3])!,
+      logo: r.length > 4 ? one(r[4]) : null,
+      tvgId: r.length > 5 ? r[5] as String? : null,
+      userAgent: r.length > 6 ? one(r[6]) : null,
+      referrer: r.length > 7 ? one(r[7]) : null,
+      drm: r.length > 8 && r[8] == 1,
     );
+    channels.add(c);
+    if (catalog != null) {
+      var t = r.length > 9 ? decodeTitle(c.name, r[9]) : null;
+      if (t == null) {
+        t = parseTitle(c.name);
+        if (channels.length == 1) titles = [];
+      }
+      titles?.add(encodeTitle(c.name, t));
+      catalog.add(c, t);
+    }
   }
   if (header == null) throw const FormatException('lista vazia');
-  return SavedPlaylist.fromJson({...header, 'channels': const []})
-      .withChannels(channels);
+  final p = SavedPlaylist.fromJson({...header, 'channels': const []})
+      .withChannels(channels, catalog: catalog?.build());
+  return (p, titles);
 }
 
 Future<SavedPlaylist> _decodePlaylistMaybeAsync(String text) async =>

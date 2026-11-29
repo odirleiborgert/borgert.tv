@@ -32,15 +32,18 @@ class HomeGate extends ConsumerWidget {
       ref.listen(rawVodCatalogProvider, (_, _) {});
       return const ProfilePickerScreen();
     }
+    // Não espera a lista de filmes e séries: abre as abas já com os canais,
+    // e o catálogo entra quando ficar pronto (minuto na TV Box com lista
+    // enorme). Já começa a carregá-lo, mesmo abrindo no Ao vivo.
+    ref.listen(rawVodCatalogProvider, (_, _) {});
     final channels = ref.watch(playlistProvider);
-    final vod = ref.watch(vodPlaylistProvider);
-    if (channels.isLoading || vod.isLoading) {
+    final hasVod = ref.watch(hasVodListProvider);
+    if (channels.isLoading || !hasVod.hasValue) {
       return const Scaffold(body: Center(child: BrandLogo(size: 48)));
     }
-    if (channels.value == null && vod.value == null) {
-      return const WelcomeScreen();
-    }
+    final vod = hasVod.value ?? false;
+    if (channels.value == null && !vod) return const WelcomeScreen();
     // Sem filmes e séries o Início fica quase vazio: abre no Ao vivo.
-    return MainShell(initialTab: vod.value == null ? 1 : 0);
+    return MainShell(initialTab: vod ? 0 : 1);
   }
 }

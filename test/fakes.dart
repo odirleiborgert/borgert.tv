@@ -37,6 +37,10 @@ class MemoryStorage extends Storage {
   }
 
   @override
+  Future<bool> hasPlaylist(PlaylistKind kind) async =>
+      (kind == PlaylistKind.channels ? playlist : vod) != null;
+
+  @override
   Future<void> removePlaylist(PlaylistKind kind) async {
     if (kind == PlaylistKind.vod) {
       vod = null;

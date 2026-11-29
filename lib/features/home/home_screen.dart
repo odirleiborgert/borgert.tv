@@ -58,9 +58,9 @@ class HomeScreen extends ConsumerWidget {
         child: Text('Não consegui ler a lista de filmes e séries'),
       );
     }
-    if (catalog.value == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    // Catálogo ainda montando: mostra já os canais; destaques e filmes
+    // entram quando ele ficar pronto.
+    final loadingVod = catalog.value == null;
 
     final heroAsync = ref.watch(homeHeroProvider);
     final picks = heroAsync.value ?? const [];
@@ -99,7 +99,10 @@ class HomeScreen extends ConsumerWidget {
           if (picks.isNotEmpty)
             HeroCarousel(picks: picks)
           else if (heroAsync.isLoading)
-            SizedBox(height: heroHeight(context)), // espaço do destaque
+            SizedBox(
+              height: heroHeight(context), // espaço do destaque
+              child: loadingVod ? const _LoadingVod() : null,
+            ),
           // Sem destaque: foco inicial na primeira fileira.
           if (picks.isEmpty && rows.isNotEmpty)
             FocusFirst(
@@ -132,6 +135,35 @@ class HomeScreen extends ConsumerWidget {
             onSelect: () => ref.read(playChannelsProvider)(context, list, i),
           ),
       ],
+    );
+  }
+}
+
+/// No lugar do destaque enquanto a lista de filmes e séries carrega.
+class _LoadingVod extends StatelessWidget {
+  const _LoadingVod();
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = UiScale.of(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: scale(16)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox.square(
+            dimension: scale(18),
+            child: const CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: scale(12)),
+          Flexible(
+            child: Text(
+              'Carregando filmes e séries…',
+              style: TextStyle(fontSize: scale(16), color: Colors.white70),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
