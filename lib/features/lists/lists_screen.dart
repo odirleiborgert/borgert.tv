@@ -43,7 +43,10 @@ enum SettingsSection {
 /// Aba Ajustes: menu de seções à esquerda, conteúdo à direita.
 /// No celular o menu ocupa a tela e a seção abre por cima.
 class ListsScreen extends ConsumerStatefulWidget {
-  const ListsScreen({super.key});
+  const ListsScreen({super.key, this.upTarget});
+
+  /// Para onde ↑ sai do topo do menu ou do conteúdo (a engrenagem da barra).
+  final FocusNode? upTarget;
 
   @override
   ConsumerState<ListsScreen> createState() => _ListsScreenState();
@@ -98,6 +101,42 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_onFocusMoved);
+    // Abriu os Ajustes: o foco vai para o menu, na seção aberta.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !UiScale.of(context).isPhone) {
+        _menuNodes[_section.index].requestFocus();
+      }
+    });
+  }
+
+  /// Entra no conteúdo da seção, sempre pelo primeiro item.
+  void _enterContent() {
+    final first = _contentNode.traversalDescendants.firstOrNull;
+    first?.requestFocus();
+  }
+
+  void _toUpTarget() => widget.upTarget?.requestFocus();
+
+  static final _backKeys = {
+    LogicalKeyboardKey.escape,
+    LogicalKeyboardKey.goBack,
+    LogicalKeyboardKey.browserBack,
+  };
+
+  /// Menu: → entra no conteúdo; ↑ no primeiro item sobe para a engrenagem.
+  KeyEventResult _onMenuKey(FocusNode node, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+      _enterContent();
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.arrowUp &&
+        FocusManager.instance.primaryFocus == _menuNodes.first &&
+        widget.upTarget != null) {
+      _toUpTarget();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   bool _inContent(FocusNode? n) =>
@@ -127,10 +166,15 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
     _menuNodes[_section.index].requestFocus();
   }
 
-  /// Setas no conteúdo: ← sai para a seção aberta no menu; ↑/↓ não caem no
-  /// menu (trocariam de seção); ← num campo de texto move o cursor.
+  /// Setas no conteúdo: ← sai para a seção aberta no menu; ↓ não cai no
+  /// menu (trocaria de seção); ↑ no topo sobe para a engrenagem; ← num campo
+  /// de texto move o cursor. Voltar volta ao menu.
   KeyEventResult _onContentKey(FocusNode node, KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
+    if (e is KeyDownEvent && _backKeys.contains(e.logicalKey)) {
+      _menuNodes[_section.index].requestFocus();
+      return KeyEventResult.handled;
+    }
     final dir = switch (e.logicalKey) {
       LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
       LogicalKeyboardKey.arrowUp => TraversalDirection.up,
@@ -147,12 +191,19 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
     }
     final keep = _section;
     _redirecting = true;
-    before?.focusInDirection(dir);
+    final moved = before?.focusInDirection(dir) ?? false;
     // O foco muda num microtask: depois dele, corrige se caiu no menu.
     scheduleMicrotask(() {
       _redirecting = false;
       if (!mounted) return;
       final after = FocusManager.instance.primaryFocus;
+      if (dir == TraversalDirection.up &&
+          widget.upTarget != null &&
+          (!moved || !_inContent(after))) {
+        // Topo da seção: sobe para a engrenagem (não para uma aba qualquer).
+        _toUpTarget();
+        return;
+      }
       if (!_menuNodes.contains(after)) return;
       if (dir == TraversalDirection.left) {
         if (after != _menuNodes[keep.index]) {
@@ -168,53 +219,64 @@ class _ListsScreenState extends ConsumerState<ListsScreen> {
   @override
   Widget build(BuildContext context) {
     final phone = UiScale.of(context).isPhone;
-    final menu = FocusTraversalGroup(
-      child: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          for (final s in SettingsSection.values)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: FocusableTile(
-                focusNode: _menuNodes[s.index],
-                selected: !phone && s == _section,
-                // Conteúdo acompanha o foco (como os Ajustes da TV).
-                onFocused: phone
-                    ? null
-                    : () {
-                        if (!_redirecting && _section != s) {
-                          setState(() => _section = s);
-                        }
-                      },
-                onSelect: () =>
-                    phone ? _openPage(s) : setState(() => _section = s),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(s.icon, size: 20, color: Brand.textSecondary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          s.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+    final menu = Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: phone ? null : _onMenuKey,
+      child: FocusTraversalGroup(
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            for (final s in SettingsSection.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: FocusableTile(
+                  focusNode: _menuNodes[s.index],
+                  selected: !phone && s == _section,
+                  // Conteúdo acompanha o foco (como os Ajustes da TV).
+                  onFocused: phone
+                      ? null
+                      : () {
+                          if (!_redirecting && _section != s) {
+                            setState(() => _section = s);
+                          }
+                        },
+                  // OK entra na seção (como →).
+                  onSelect: () {
+                    if (phone) return _openPage(s);
+                    setState(() => _section = s);
+                    WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => _enterContent(),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(s.icon, size: 20, color: Brand.textSecondary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            s.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                      if (phone)
-                        const Icon(
-                          Icons.chevron_right,
-                          color: Brand.textDisabled,
-                        ),
-                    ],
+                        if (phone)
+                          const Icon(
+                            Icons.chevron_right,
+                            color: Brand.textDisabled,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
     if (phone) return menu;

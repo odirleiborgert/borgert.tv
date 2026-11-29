@@ -170,7 +170,7 @@ void main() {
 
   testWidgets('aba Ajustes tem Perfis', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Ajustes'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Perfis'));
     await tester.pumpAndSettle();

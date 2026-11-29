@@ -42,23 +42,22 @@ ThemeData buildTheme() {
         textStyle: const TextStyle(fontWeight: FontWeight.w800),
         shape: shape,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      ),
+      ).copyWith(side: _focusRing),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: Brand.textPrimary,
         backgroundColor: Colors.white.withValues(alpha: 0.12),
-        side: BorderSide.none,
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
         shape: shape,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      ),
+      ).copyWith(side: _focusRing),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: Brand.textPrimary,
         shape: shape,
-      ),
+      ).copyWith(side: _focusRing),
     ),
     cardTheme: CardThemeData(
       color: Brand.surface,
@@ -127,3 +126,11 @@ class FadeUpPageTransitionsBuilder extends PageTransitionsBuilder {
     );
   }
 }
+
+/// Botão com foco (controle remoto): contorno branco bem visível — o tom
+/// verde-água do foco some sobre o botão verde-água.
+final _focusRing = WidgetStateProperty.resolveWith<BorderSide?>(
+  (states) => states.contains(WidgetState.focused)
+      ? const BorderSide(color: Colors.white, width: 3)
+      : BorderSide.none,
+);

@@ -50,9 +50,12 @@ void main() {
 
   testWidgets('com canais → abas e Ao vivo', (tester) async {
     await pumpHome(tester, MemoryStorage()..playlist = pl());
-    for (final t in ['Ao vivo', 'Filmes', 'Séries', 'Ajustes']) {
+    for (final t in ['Ao vivo', 'Filmes', 'Séries']) {
       expect(find.text(t), findsWidgets, reason: t);
     }
+    // Ajustes é a engrenagem, não uma aba em texto.
+    expect(find.text('Ajustes'), findsNothing);
+    expect(find.byTooltip('Ajustes'), findsOneWidget);
     expect(find.byType(LiveScreen), findsOneWidget);
   });
 
@@ -107,20 +110,15 @@ void main() {
   ) async {
     await pumpHome(tester, MemoryStorage()..vod = pl());
     await pressKey(tester, LogicalKeyboardKey.arrowUp);
-    expect([
-      'Início',
-      'Ao vivo',
-      'Filmes',
-      'Séries',
-      'Ajustes',
-    ], contains(focusedText()));
-    // anda até "Ajustes" e entra
-    for (var i = 0; i < 5 && focusedText() != 'Ajustes'; i++) {
+    expect(['Início', 'Ao vivo', 'Filmes', 'Séries'], contains(focusedText()));
+    // anda até a engrenagem e entra: o foco vai para o menu dos Ajustes
+    for (var i = 0; i < 8 && !onGear(); i++) {
       await pressKey(tester, LogicalKeyboardKey.arrowRight);
     }
-    expect(focusedText(), 'Ajustes');
+    expect(onGear(), isTrue);
     await pressKey(tester, LogicalKeyboardKey.enter);
     expect(find.byType(ListsScreen), findsOneWidget);
+    expect(focusedText(), 'Minhas listas');
   });
 
   testWidgets('lupa no Início/Filmes/Séries; abre a busca e Esc volta', (
@@ -216,12 +214,73 @@ void main() {
         ..vod = pl()
         ..playlist = pl(),
     );
-    await tester.tap(find.text('Ajustes'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
-    Focus.of(tester.element(find.text('Ajustes'))).requestFocus();
+    Focus.of(tester.element(find.byTooltip('Ajustes'))).requestFocus();
     await tester.pumpAndSettle();
     await pressKey(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedText(), 'Minhas listas');
+  });
+
+  group('Ajustes pelo controle', () {
+    Future<void> openSettings(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpHome(
+        tester,
+        MemoryStorage()
+          ..vod = pl()
+          ..playlist = pl(),
+      );
+      await tester.tap(find.byTooltip('Ajustes'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('engrenagem fica à direita, depois da lupa', (tester) async {
+      await openSettings(tester);
+      final gear = tester.getCenter(find.byTooltip('Ajustes'));
+      expect(gear.dx, greaterThan(tester.getCenter(find.text('Séries')).dx));
+      expect(focusedText(), 'Minhas listas');
+    });
+
+    testWidgets('↑ no 1º item do menu sobe para a engrenagem', (tester) async {
+      await openSettings(tester);
+      await pressKey(tester, LogicalKeyboardKey.arrowUp);
+      expect(onGear(), isTrue);
+    });
+
+    testWidgets('OK no menu entra pelo 1º item; Voltar volta ao menu', (
+      tester,
+    ) async {
+      await openSettings(tester);
+      for (var i = 0; i < 2; i++) {
+        await pressKey(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(focusedText(), 'Reprodução');
+      await pressKey(tester, LogicalKeyboardKey.enter);
+      expect(focusedText(), 'Desligado');
+      await pressKey(tester, LogicalKeyboardKey.arrowDown);
+      // Voltar (Esc; goBack/browserBack do controle seguem o mesmo caminho).
+      await pressKey(tester, LogicalKeyboardKey.escape);
+      expect(focusedText(), 'Reprodução');
+      // Voltar no menu (o do sistema, sem tecla tratada): Início.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+    });
+
+    testWidgets('→ no menu entra sempre pelo 1º item; ↑ no topo sobe', (
+      tester,
+    ) async {
+      await openSettings(tester);
+      await pressKey(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedText(), 'Atualizar');
+      await pressKey(tester, LogicalKeyboardKey.arrowUp);
+      expect(onGear(), isTrue);
+      await pressKey(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedText(), 'Minhas listas');
+    });
   });
 
   testWidgets('botões da barra ficam colados à direita', (tester) async {
@@ -344,3 +403,6 @@ class _SlowVodStorage extends MemoryStorage {
     return super.loadPlaylist(kind);
   }
 }
+
+/// O foco está na engrenagem dos Ajustes.
+bool onGear() => FocusManager.instance.primaryFocus?.debugLabel == 'engrenagem';

@@ -25,7 +25,9 @@ import 'providers.dart';
 import 'shell_providers.dart';
 import 'ui_scale.dart';
 
-const kTabs = ['Início', 'Ao vivo', 'Filmes', 'Séries', 'Ajustes'];
+/// Abas em texto; Ajustes ([kSettingsTab]) é a engrenagem à direita.
+const kTabs = ['Início', 'Ao vivo', 'Filmes', 'Séries'];
+const kSettingsTab = 4;
 
 /// Barra de abas no topo + conteúdo da aba.
 class MainShell extends ConsumerStatefulWidget {
@@ -47,13 +49,14 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   late int _tab = widget.initialTab;
 
-  /// Perfil infantil (com 2+ perfis): sem a aba Ajustes.
+  /// Perfil infantil (com 2+ perfis): sem Ajustes.
   bool get _kids {
     final many = (ref.watch(profilesProvider).value?.profiles.length ?? 1) > 1;
     return many && ref.watch(activeProfileIsKidsProvider);
   }
 
-  List<String> get _tabs => _kids ? kTabs.sublist(0, 4) : kTabs;
+  /// Engrenagem dos Ajustes: ↑ do topo dos Ajustes volta para ela.
+  final _settingsNode = FocusNode(debugLabel: 'engrenagem');
 
   Future<void> _switchProfile() async {
     if (_kids &&
@@ -64,8 +67,8 @@ class _MainShellState extends ConsumerState<MainShell> {
   }
 
   Widget _content() {
-    // Aba que sumiu (perfil infantil) volta para o Início.
-    if (_tab >= _tabs.length) _tab = 0;
+    // Ajustes que sumiu (perfil infantil) volta para o Início.
+    if (_tab == kSettingsTab && _kids) _tab = 0;
     switch (_tab) {
       case 0:
         return const HomeScreen();
@@ -78,7 +81,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       case 3:
         return const VodBrowseScreen(section: VodSection.series);
       default:
-        return const ListsScreen();
+        return ListsScreen(upTarget: _settingsNode);
     }
   }
 
@@ -103,6 +106,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   void dispose() {
     _backToExit.dispose();
+    _settingsNode.dispose();
     super.dispose();
   }
 
@@ -197,9 +201,9 @@ class _MainShellState extends ConsumerState<MainShell> {
                                       scrollDirection: Axis.horizontal,
                                       child: Row(
                                         children: [
-                                          for (var i = 0; i < _tabs.length; i++)
+                                          for (var i = 0; i < kTabs.length; i++)
                                             _TabLabel(
-                                              text: _tabs[i],
+                                              text: kTabs[i],
                                               active: i == _tab,
                                               onSelect: () => _select(i),
                                             ),
@@ -271,6 +275,12 @@ class _MainShellState extends ConsumerState<MainShell> {
                                   ),
                                 ),
                               ),
+                            if (!_kids)
+                              _SettingsButton(
+                                focusNode: _settingsNode,
+                                active: _tab == kSettingsTab,
+                                onSelect: () => _select(kSettingsTab),
+                              ),
                             if (_activeProfile case final p?)
                               FocusableTile(
                                 onSelect: _switchProfile,
@@ -294,6 +304,50 @@ class _MainShellState extends ConsumerState<MainShell> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ajustes na barra: engrenagem; aberta, verde-água com o sublinhado das abas.
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton({
+    required this.focusNode,
+    required this.active,
+    required this.onSelect,
+  });
+  final FocusNode focusNode;
+  final bool active;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = UiScale.of(context);
+    return FocusableTile(
+      focusNode: focusNode,
+      onSelect: onSelect,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(scale(8), scale(8), scale(8), scale(3)),
+        child: Tooltip(
+          message: 'Ajustes',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                active ? Icons.settings : Icons.settings_outlined,
+                size: scale(26),
+                color: active ? Brand.accent : Brand.textPrimary,
+              ),
+              const SizedBox(height: 3),
+              AnimatedContainer(
+                duration: Brand.fast,
+                height: 2,
+                width: active ? scale(18) : 0,
+                color: Brand.accent,
+              ),
+            ],
+          ),
         ),
       ),
     );

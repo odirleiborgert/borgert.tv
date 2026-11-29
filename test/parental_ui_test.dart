@@ -162,7 +162,7 @@ void main() {
     await pumpApp(tester, pin: '1234', profiles: kidsList);
     await tester.tap(find.text('Bia'));
     await tester.pumpAndSettle();
-    expect(find.text('Ajustes'), findsNothing);
+    expect(find.byTooltip('Ajustes'), findsNothing);
     expect(find.text('Gloob'), findsWidgets);
     expect(find.text('ESPN'), findsNothing);
     await tester.tap(find.byTooltip('Trocar perfil'));
