@@ -194,6 +194,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _number.add(digit);
       return KeyEventResult.handled;
     }
+    // OK do controle com a lista fechada: abre a lista de canais.
+    if (!_showList && isOkKey(event.logicalKey)) {
+      _toggleList();
+      return KeyEventResult.handled;
+    }
     final action = actionFor(event.logicalKey);
     if (action == null) return KeyEventResult.ignored;
     // Com a lista aberta, as setas e o Enter navegam na lista.
@@ -215,13 +220,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         _back();
       case PlayerAction.togglePause:
         _player.playOrPause();
+      case PlayerAction.play:
+        _player.play();
+      case PlayerAction.pause:
+        _player.pause();
       case PlayerAction.guide:
         showSchedule(context, _channel).then((_) {
           if (mounted) _keysFocus.requestFocus();
         });
       case PlayerAction.seekBack ||
           PlayerAction.seekForward ||
-          PlayerAction.nextEpisode:
+          PlayerAction.nextEpisode ||
+          PlayerAction.showControls:
         break; // só no modo filme
       case PlayerAction.favorite:
         _toggleFavorite();

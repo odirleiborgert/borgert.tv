@@ -1,5 +1,4 @@
 import 'package:bbox/features/player/next_episode_overlay.dart';
-import 'package:bbox/features/player/player_key_scope.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,8 +60,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: PlayerKeyScope(
-              onKey: (_) => false,
+            body: Focus(
+              autofocus: true,
               child: ValueListenableBuilder<bool>(
                 valueListenable: show,
                 builder: (_, v, _) => v

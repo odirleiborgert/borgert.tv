@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
@@ -12,7 +11,6 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../app/fullscreen.dart';
 import '../../app/playback_providers.dart';
 import '../../core/playback_prefs.dart';
-import '../../app/brand.dart';
 import '../../app/media_extras.dart';
 import '../../app/watch_providers.dart';
 import '../../app/vod_providers.dart';
@@ -20,11 +18,10 @@ import '../../core/vod/online_subtitles.dart';
 import '../../core/vod/skip_segments.dart';
 import '../../core/vod/vod_catalog.dart';
 import 'next_episode_overlay.dart';
-import 'player_key_scope.dart';
 import 'vod_session.dart';
-import 'player_keys.dart';
 import 'tune_tracker.dart';
 import 'vod_controls.dart';
+import 'vod_overlay.dart';
 
 /// Algo tocável de filmes e séries.
 class Playable {
@@ -73,9 +70,7 @@ final playVodProvider = Provider<Future<void> Function(BuildContext, Playable)>(
   (ref) => openVodPlayer,
 );
 
-const _seekStep = Duration(seconds: 10);
 const _openTimeout = Duration(seconds: 20);
-const _hideAfter = Duration(seconds: 4);
 
 /// Player de filmes e episódios: barra de tempo, ±10 s, áudio e legendas.
 class VodPlayerScreen extends ConsumerStatefulWidget {
@@ -103,7 +98,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   bool _handingOver = false;
   late final Player _player = _openPlayer();
   late final VideoController _video = VideoController(_player);
-  final _keys = FocusNode(debugLabel: 'vod-keys');
   final _tracker = TuneTracker();
   final List<StreamSubscription<Object?>> _subs = [];
 
@@ -111,7 +105,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   Duration _duration = Duration.zero;
   Tracks _tracks = const Tracks();
   bool _playing = false;
-  bool _showControls = true;
   late bool _fullscreen = widget.startFullscreen;
   bool _muted = false;
   PlaybackPrefs _prefs = PlaybackPrefs.defaults;
@@ -142,7 +135,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   /// Legenda escolhida ('no', id da faixa ou 'ext:N') e atraso.
   String? _subtitleId;
   double _subDelay = 0;
-  Timer? _hideTimer;
   Timer? _openTimer;
 
   @override
@@ -181,10 +173,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
         s.playing.listen((p) {
           if (!mounted) return;
           setState(() => _playing = p);
-          if (!p) {
-            _show(stay: true);
-            _saveProgress();
-          }
+          if (!p) _saveProgress();
         }),
       )
       ..add(
@@ -219,7 +208,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
         if (next.value case final v? when mounted) setState(() => _online = v);
       }, fireImmediately: true);
     }
-    _show();
     _saveTimer = Timer.periodic(_saveEvery, (_) {
       if (_playing) _saveProgress();
     });
@@ -325,7 +313,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       return;
     }
     _player.seek(seg.endIn(_duration));
-    _show();
   }
 
   void _onEnded() {
@@ -336,7 +323,7 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       case EndAction.back:
         _back(force: true);
       case EndAction.none:
-        _show(stay: true); // acabou antes da hora: fica com os controles
+        break; // acabou antes da hora: parado, a barra fica na tela
     }
   }
 
@@ -372,25 +359,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
     if (status == TuneStatus.failed && !_everPlayed) _tryNextVersion();
   }
 
-  /// Mostra os controles; somem sozinhos enquanto toca.
-  void _show({bool stay = false}) {
-    _hideTimer?.cancel();
-    if (mounted) setState(() => _showControls = true);
-    if (!stay) {
-      _hideTimer = Timer(_hideAfter, () {
-        if (mounted && _playing) setState(() => _showControls = false);
-      });
-    }
-  }
-
-  void _seekBy(Duration delta) {
-    var target = _position + delta;
-    if (target < Duration.zero) target = Duration.zero;
-    if (_duration > Duration.zero && target > _duration) target = _duration;
-    _player.seek(target);
-    _show();
-  }
-
   Future<void> _setFullscreen(bool value) async {
     await WindowFullscreen.player(value);
     if (mounted) setState(() => _fullscreen = value);
@@ -403,53 +371,9 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
       // Espera o quadro em que a tela deixa de bloquear o "voltar".
       await WidgetsBinding.instance.endOfFrame;
     }
-    if (mounted) Navigator.of(context).maybePop();
+    // pop (não maybePop): os controles seguram o "voltar" para decidir.
+    if (mounted) Navigator.of(context).pop();
   }
-
-  /// true = tecla tratada.
-  bool _onKey(LogicalKeyboardKey key) {
-    // Com o aviso do próximo episódio na tela, as teclas são dele.
-    if (_showNext) return false;
-    // OK com o botão "Pular…" na tela (e o foco no player) pula.
-    final skip = _skipButton;
-    if (skip != null && _keys.hasPrimaryFocus && _isOk(key)) {
-      _skip(skip);
-      return true;
-    }
-    final action = actionForVod(key);
-    if (action == null) {
-      // Qualquer outra tecla (↑/↓, OK) só mostra os controles.
-      _show();
-      return false;
-    }
-    switch (action) {
-      case PlayerAction.seekBack:
-        _seekBy(-_seekStep);
-      case PlayerAction.seekForward:
-        _seekBy(_seekStep);
-      case PlayerAction.togglePause:
-        _player.playOrPause();
-        _show();
-      case PlayerAction.toggleFullscreen:
-        _setFullscreen(!_fullscreen);
-      case PlayerAction.back:
-        _back();
-      case PlayerAction.nextEpisode:
-        if (widget.item.next != null) _playNext();
-      case PlayerAction.mute:
-        setState(() => _muted = !_muted);
-        _player.setVolume(_muted ? 0 : 100);
-      default:
-        break;
-    }
-    return true;
-  }
-
-  static bool _isOk(LogicalKeyboardKey k) =>
-      k == LogicalKeyboardKey.select ||
-      k == LogicalKeyboardKey.enter ||
-      k == LogicalKeyboardKey.numpadEnter ||
-      k == LogicalKeyboardKey.gameButtonA;
 
   void _onSubtitle(String id) {
     setState(() => _subtitleId = id);
@@ -494,7 +418,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
         _nextFromCredits = false;
         _creditsDismissed = true;
       });
-      _keys.requestFocus();
       return;
     }
     _back(force: true);
@@ -502,7 +425,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
 
   @override
   void dispose() {
-    _hideTimer?.cancel();
     _openTimer?.cancel();
     _tracker.removeListener(_onTracker);
     _tracker.dispose();
@@ -513,7 +435,6 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
     // Primeiro solta o vídeo (nada pode impedir isso).
     if (_fullscreen && !_handingOver) WindowFullscreen.player(false);
     OpenPlayers.instance.release(_player);
-    _keys.dispose();
     // Gravar mexe no estado do app: fora do desmontar da tela.
     final session = _session, history = _history;
     final pos = _position, dur = _duration;
@@ -524,222 +445,148 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
     super.dispose();
   }
 
+  /// Fileira de botões (só os que fazem sentido neste vídeo).
+  List<VodMenuButton> get _menus {
+    final audio = _audioOptions;
+    final subs = _subtitleOptions;
+    final versions = [for (final v in _versions) TrackOption(v.url, v.label)];
+    final hasSub = _subtitleId != null && _subtitleId != 'no';
+    return [
+      if (audio.length > 1)
+        VodMenuButton(
+          icon: Icons.audiotrack,
+          label: 'Áudio',
+          onPressed: (ctx) async {
+            final id = await pickOption(ctx, 'Áudio', audio);
+            if (id == null || !mounted) return;
+            _player.setAudioTrack(_tracks.audio.firstWhere((t) => t.id == id));
+          },
+        ),
+      if (subs.length > 1)
+        VodMenuButton(
+          icon: Icons.subtitles,
+          label: 'Legendas',
+          onPressed: (ctx) async {
+            final id = await pickOption(
+              ctx,
+              'Legendas',
+              subs,
+              current: _subtitleId,
+            );
+            if (id != null && mounted) _onSubtitle(id);
+          },
+        ),
+      if (hasSub)
+        VodMenuButton(
+          icon: Icons.av_timer,
+          label: _subDelay == 0
+              ? 'Sincronia'
+              : 'Sincronia ${delayLabel(_subDelay)}',
+          onPressed: (ctx) async {
+            final id = await pickOption(ctx, 'Sincronia da legenda', [
+              for (final v in kSubDelays) TrackOption('$v', delayLabel(v)),
+            ], current: '$_subDelay');
+            if (id == null || !mounted) return;
+            final v = double.parse(id);
+            setState(() => _subDelay = v);
+            setSubtitleDelay(_player, v);
+          },
+        ),
+      if (versions.length > 1)
+        VodMenuButton(
+          icon: Icons.swap_horiz,
+          label: 'Versão',
+          onPressed: (ctx) async {
+            final url = await pickOption(
+              ctx,
+              'Versão',
+              versions,
+              current: _source.url,
+            );
+            if (url == null || !mounted) return;
+            final v = _versions.firstWhere((v) => v.url == url);
+            if (v == _source) return;
+            _failedUrls.remove(url);
+            _useVersion(v, _position);
+            _rememberVersion();
+          },
+        ),
+      VodMenuButton(
+        icon: Icons.speed,
+        label: 'Velocidade ${speedLabel(_speed)}',
+        onPressed: (ctx) async {
+          final id = await pickOption(ctx, 'Velocidade', [
+            for (final v in kSpeeds) TrackOption('$v', speedLabel(v)),
+          ], current: '$_speed');
+          if (id == null || !mounted) return;
+          final v = double.parse(id);
+          setState(() => _speed = v);
+          _player.setRate(v);
+        },
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _tracker.status;
-    return PopScope(
-      canPop: !_fullscreen,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: PlayerKeyScope(
-          focusNode: _keys,
-          onKey: _onKey,
-          child: MouseRegion(
-            onHover: (_) => _show(),
-            child: GestureDetector(
-              onTap: () => _showControls
-                  ? setState(() => _showControls = false)
-                  : _show(),
-              onDoubleTap: () => _setFullscreen(!_fullscreen),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Video(
-                    controller: _video,
-                    controls: NoVideoControls,
-                    fit: videoFit(_prefs),
-                    subtitleViewConfiguration: SubtitleViewConfiguration(
-                      style: subtitleStyle(_prefs),
-                    ),
-                  ),
-                  if (status == TuneStatus.opening)
-                    const Center(child: CircularProgressIndicator()),
-                  if (_showNext)
-                    Positioned(
-                      right: 32,
-                      bottom: 32,
-                      child: NextEpisodeOverlay(
-                        title: widget.item.nextLabel ?? widget.item.title,
-                        onPlay: _playNext,
-                        onCancel: _cancelNext,
-                      ),
-                    ),
-                  if (_skipButton case final seg?)
-                    Positioned(
-                      right: 32,
-                      bottom: _showControls ? 190 : 48,
-                      child: FilledButton.icon(
-                        onPressed: () => _skip(seg),
-                        icon: const Icon(Icons.skip_next),
-                        label: Text(skipLabel(seg.kind)),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 22,
-                            vertical: 16,
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (status == TuneStatus.failed)
-                    const Center(
-                      child: Text(
-                        'Este título não abriu. Tente outra versão.',
-                        style: TextStyle(fontSize: 20),
-                      ),
-                    ),
-                  if (_showControls || status == TuneStatus.failed) ...[
-                    Positioned(
-                      top: 16,
-                      left: 16,
-                      right: 16,
-                      child: Row(
-                        children: [
-                          ExcludeFocus(
-                            child: IconButton(
-                              tooltip: 'Voltar',
-                              onPressed: _back,
-                              icon: const Icon(Icons.arrow_back),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  widget.item.title,
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                if (widget.item.subtitle != null)
-                                  Text(
-                                    widget.item.subtitle!,
-                                    style: const TextStyle(
-                                      color: Brand.textSecondary,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            _source.label,
-                            style: const TextStyle(color: Brand.accent),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      left: 24,
-                      right: 24,
-                      bottom: 24,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ExcludeFocus(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Voltar 10 s',
-                                  onPressed: () => _seekBy(-_seekStep),
-                                  icon: const Icon(Icons.replay_10, size: 32),
-                                ),
-                                IconButton(
-                                  tooltip: _playing ? 'Pausar' : 'Tocar',
-                                  onPressed: () {
-                                    _player.playOrPause();
-                                    _show();
-                                  },
-                                  icon: Icon(
-                                    _playing ? Icons.pause : Icons.play_arrow,
-                                    size: 40,
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Avançar 10 s',
-                                  onPressed: () => _seekBy(_seekStep),
-                                  icon: const Icon(Icons.forward_10, size: 32),
-                                ),
-                                IconButton(
-                                  tooltip: 'Tela cheia',
-                                  onPressed: () => _setFullscreen(!_fullscreen),
-                                  icon: const Icon(Icons.fullscreen, size: 28),
-                                ),
-                              ],
-                            ),
-                          ),
-                          VodControls(
-                            position: _position,
-                            duration: _duration,
-                            onSeek: (d) {
-                              _player.seek(d);
-                              _show();
-                            },
-                            audioTracks: _audioOptions,
-                            subtitleTracks: _subtitleOptions,
-                            speed: _speed,
-                            onSpeed: (v) {
-                              setState(() => _speed = v);
-                              _player.setRate(v);
-                            },
-                            onAudio: (id) => _player.setAudioTrack(
-                              _tracks.audio.firstWhere((t) => t.id == id),
-                            ),
-                            onSubtitle: _onSubtitle,
-                            currentSubtitle: _subtitleId,
-                            versions: [
-                              for (final v in _versions)
-                                TrackOption(v.url, v.label),
-                            ],
-                            currentVersion: _source.url,
-                            onVersion: (url) {
-                              final v = _versions.firstWhere(
-                                (v) => v.url == url,
-                              );
-                              if (v == _source) return;
-                              _failedUrls.remove(url);
-                              _useVersion(v, _position);
-                              _rememberVersion();
-                            },
-                            subDelay: _subDelay,
-                            onSubDelay:
-                                _subtitleId == null || _subtitleId == 'no'
-                                ? null
-                                : (v) {
-                                    setState(() => _subDelay = v);
-                                    setSubtitleDelay(_player, v);
-                                  },
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            '← → 10 s · Espaço pausa · F tela cheia · Esc volta',
-                            style: TextStyle(
-                              color: Brand.textSecondary,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+    final skip = _skipButton;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Video(
+            controller: _video,
+            controls: NoVideoControls,
+            fit: videoFit(_prefs),
+            subtitleViewConfiguration: SubtitleViewConfiguration(
+              style: subtitleStyle(_prefs),
             ),
           ),
-        ),
+          if (status == TuneStatus.opening)
+            const Center(child: CircularProgressIndicator()),
+          if (status == TuneStatus.failed)
+            const Center(
+              child: Text(
+                'Este título não abriu. Tente outra versão.',
+                style: TextStyle(fontSize: 20),
+              ),
+            ),
+          VodOverlay(
+            title: widget.item.title,
+            subtitle: widget.item.subtitle,
+            badge: _source.label,
+            position: _position,
+            duration: _duration,
+            playing: _playing,
+            onPlay: _player.play,
+            onPause: _player.pause,
+            onSeek: _player.seek,
+            onExit: _back,
+            onFullscreen: () => _setFullscreen(!_fullscreen),
+            onNextEpisode: widget.item.next == null ? null : _playNext,
+            onMute: () {
+              setState(() => _muted = !_muted);
+              _player.setVolume(_muted ? 0 : 100);
+            },
+            menus: _menus,
+            skipLabel: skip == null ? null : skipLabel(skip.kind),
+            onSkip: skip == null ? null : () => _skip(skip),
+            blocked: _showNext,
+            keepVisible: status == TuneStatus.failed,
+          ),
+          if (_showNext)
+            Positioned(
+              right: 32,
+              bottom: 32,
+              child: NextEpisodeOverlay(
+                title: widget.item.nextLabel ?? widget.item.title,
+                onPlay: _playNext,
+                onCancel: _cancelNext,
+              ),
+            ),
+        ],
       ),
     );
   }

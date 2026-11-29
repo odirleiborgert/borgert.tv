@@ -7,6 +7,11 @@ enum PlayerAction {
   toggleFullscreen,
   back,
   togglePause,
+  play,
+  pause,
+
+  /// Só mostra os controles (Info / Menu no filme).
+  showControls,
   mute,
   guide,
   seekBack,
@@ -31,6 +36,9 @@ final _map = <LogicalKeyboardKey, PlayerAction>{
   LogicalKeyboardKey.browserBack: PlayerAction.back,
   LogicalKeyboardKey.space: PlayerAction.togglePause,
   LogicalKeyboardKey.mediaPlayPause: PlayerAction.togglePause,
+  LogicalKeyboardKey.mediaPlay: PlayerAction.play,
+  LogicalKeyboardKey.mediaPause: PlayerAction.pause,
+  LogicalKeyboardKey.mediaStop: PlayerAction.pause,
   LogicalKeyboardKey.keyM: PlayerAction.mute,
   LogicalKeyboardKey.keyG: PlayerAction.guide,
   LogicalKeyboardKey.keyS: PlayerAction.favorite,
@@ -50,6 +58,12 @@ final _vodMap = <LogicalKeyboardKey, PlayerAction>{
   LogicalKeyboardKey.mediaFastForward: PlayerAction.seekForward,
   LogicalKeyboardKey.space: PlayerAction.togglePause,
   LogicalKeyboardKey.mediaPlayPause: PlayerAction.togglePause,
+  // Controles com ▶, ❚❚ e ■ separados (■ só pausa: sair é o Voltar).
+  LogicalKeyboardKey.mediaPlay: PlayerAction.play,
+  LogicalKeyboardKey.mediaPause: PlayerAction.pause,
+  LogicalKeyboardKey.mediaStop: PlayerAction.pause,
+  LogicalKeyboardKey.info: PlayerAction.showControls,
+  LogicalKeyboardKey.contextMenu: PlayerAction.showControls,
   LogicalKeyboardKey.keyF: PlayerAction.toggleFullscreen,
   LogicalKeyboardKey.f11: PlayerAction.toggleFullscreen,
   LogicalKeyboardKey.escape: PlayerAction.back,
@@ -62,6 +76,23 @@ final _vodMap = <LogicalKeyboardKey, PlayerAction>{
 
 /// Teclas no player de filmes e séries (setas andam no tempo, não trocam canal).
 PlayerAction? actionForVod(LogicalKeyboardKey key) => _vodMap[key];
+
+/// OK / Enter do controle, teclado ou gamepad.
+bool isOkKey(LogicalKeyboardKey k) =>
+    k == LogicalKeyboardKey.select ||
+    k == LogicalKeyboardKey.enter ||
+    k == LogicalKeyboardKey.numpadEnter ||
+    k == LogicalKeyboardKey.gameButtonA;
+
+/// Passo de avançar/voltar no filme: segurando a tecla, cresce
+/// (10 s nas primeiras repetições, depois 30 s, depois 1 min).
+Duration seekStepFor(int repeats) => Duration(
+  seconds: repeats < 5
+      ? 10
+      : repeats < 15
+      ? 30
+      : 60,
+);
 
 /// Dígito da tecla (números do teclado, numpad e controle); senão null.
 String? digitOf(LogicalKeyboardKey key) {

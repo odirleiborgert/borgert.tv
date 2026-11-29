@@ -62,6 +62,27 @@ void main() {
     expect(actionForVod(LogicalKeyboardKey.pageDown), isNull);
   });
 
+  test('teclas de mídia separadas do controle (▶, ❚❚, ■, Info)', () {
+    expect(actionForVod(LogicalKeyboardKey.mediaPlay), PlayerAction.play);
+    expect(actionForVod(LogicalKeyboardKey.mediaPause), PlayerAction.pause);
+    expect(actionForVod(LogicalKeyboardKey.mediaStop), PlayerAction.pause);
+    expect(actionForVod(LogicalKeyboardKey.info), PlayerAction.showControls);
+    expect(
+      actionForVod(LogicalKeyboardKey.contextMenu),
+      PlayerAction.showControls,
+    );
+    expect(actionFor(LogicalKeyboardKey.mediaPlay), PlayerAction.play);
+    expect(actionFor(LogicalKeyboardKey.mediaPause), PlayerAction.pause);
+    expect(actionFor(LogicalKeyboardKey.mediaStop), PlayerAction.pause);
+  });
+
+  test('passo do avançar segurando a tecla cresce', () {
+    expect(seekStepFor(0), const Duration(seconds: 10));
+    expect(seekStepFor(4), const Duration(seconds: 10));
+    expect(seekStepFor(5), const Duration(seconds: 30));
+    expect(seekStepFor(15), const Duration(seconds: 60));
+  });
+
   test('modo filme: N vai para o próximo episódio', () {
     expect(actionForVod(LogicalKeyboardKey.keyN), PlayerAction.nextEpisode);
   });
