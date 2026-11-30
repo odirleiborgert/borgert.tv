@@ -134,4 +134,73 @@ void main() {
     await l.load('http://g', channels, now);
     expect(dir.listSync(), isEmpty);
   });
+
+  group('vários guias no mesmo campo', () {
+    const two = [
+      Channel(number: 1, name: 'Band', url: 'u-band', group: 'G'),
+      Channel(number: 2, name: 'Globo', url: 'u-globo', group: 'G'),
+    ];
+    String guide(String id, String name, String title) =>
+        '<tv><channel id="$id"><display-name>$name</display-name></channel>'
+        '<programme start="20261126200000 +0000" stop="20261126210000 +0000" '
+        'channel="$id"><title>$title</title></programme></tv>';
+
+    test('splitEpgUrls', () {
+      expect(splitEpgUrls(' http://a/1.xml, http://b/2.xml.gz ;http://c '), [
+        'http://a/1.xml',
+        'http://b/2.xml.gz',
+        'http://c',
+      ]);
+    });
+
+    test('junta os guias; o primeiro vence', () async {
+      final asked = <String>[];
+      final l = EpgLoader(
+        MockClient((req) async {
+          asked.add(req.url.toString());
+          return http.Response(switch (req.url.path) {
+            '/a.xml' => guide('Band.br', 'Band', 'Jornal A'),
+            _ =>
+              '<tv>'
+                  '<channel id="Band.br"><display-name>Band</display-name></channel>'
+                  '<channel id="Globo.br"><display-name>Globo</display-name></channel>'
+                  '<programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="Band.br"><title>Jornal B</title></programme>'
+                  '<programme start="20261126200000 +0000" stop="20261126210000 +0000" channel="Globo.br"><title>Novela</title></programme>'
+                  '</tv>',
+          }, 200);
+        }),
+      );
+      final g = await l.load('http://g/a.xml, http://g/b.xml', two, now);
+      expect(g.sourceUrl, 'http://g/a.xml, http://g/b.xml');
+      expect(g.nowFor('u-band', now)!.title, 'Jornal A');
+      expect(g.nowFor('u-globo', now)!.title, 'Novela');
+      expect(asked, ['http://g/a.xml', 'http://g/b.xml']);
+    });
+
+    test('um falha, o outro vale', () async {
+      final l = EpgLoader(
+        MockClient(
+          (req) async => req.url.path == '/a.xml'
+              ? http.Response('x', 404)
+              : http.Response(guide('Globo.br', 'Globo', 'Novela'), 200),
+        ),
+      );
+      final g = await l.load('http://g/a.xml,http://g/b.xml', two, now);
+      expect(g.nowFor('u-globo', now)!.title, 'Novela');
+    });
+
+    test('todos falham: erro do primeiro', () async {
+      final l = EpgLoader(
+        MockClient(
+          (req) async => req.url.path == '/a.xml'
+              ? http.Response('x', 404)
+              : http.Response('<html></html>', 200),
+        ),
+      );
+      expect(
+        l.load('http://g/a.xml http://g/b.xml', two, now),
+        msg('Não consegui baixar o guia'),
+      );
+    });
+  });
 }

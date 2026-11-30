@@ -34,12 +34,49 @@ class EpgLoader {
   /// Sem receber nada por esse tempo, desiste do download.
   static const idleTimeout = Duration(seconds: 60);
 
+  /// [url] pode ter vários endereços separados por vírgula ou espaço: os
+  /// guias são lidos um a um e juntados (o primeiro que tiver programação
+  /// de um canal vence). Basta um dar certo; se todos falharem, vale o erro
+  /// do primeiro.
   Future<EpgGuide> load(
     String url,
     List<Channel> channels,
     DateTime now,
   ) async {
-    final uri = Uri.tryParse(url.trim());
+    final urls = splitEpgUrls(url);
+    if (urls.isEmpty) throw const EpgLoadException(_downloadFailed);
+    final byChannel = <String, List<Programme>>{};
+    EpgLoadException? firstError;
+    var ok = 0;
+    for (final u in urls) {
+      // Canais já com programação não precisam do próximo guia.
+      final missing = [
+        for (final c in channels)
+          if (!byChannel.containsKey(c.url)) c,
+      ];
+      if (missing.isEmpty) break;
+      try {
+        final got = await _loadOne(u, missing, now);
+        ok++;
+        got.forEach((k, v) => byChannel.putIfAbsent(k, () => v));
+      } on EpgLoadException catch (e) {
+        firstError ??= e;
+      }
+    }
+    if (ok == 0) throw firstError ?? const EpgLoadException(_downloadFailed);
+    return EpgGuide(
+      sourceUrl: url.trim(),
+      fetchedAt: now,
+      byChannel: byChannel,
+    );
+  }
+
+  Future<Map<String, List<Programme>>> _loadOne(
+    String url,
+    List<Channel> channels,
+    DateTime now,
+  ) async {
+    final uri = Uri.tryParse(url);
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
       throw const EpgLoadException(_downloadFailed);
     }
@@ -68,11 +105,7 @@ class EpgLoader {
         _Job(file.path, channels, now),
       );
       if (byChannel == null) throw const EpgLoadException(_notXmltv);
-      return EpgGuide(
-        sourceUrl: url.trim(),
-        fetchedAt: now,
-        byChannel: byChannel,
-      );
+      return byChannel;
     } finally {
       try {
         if (await file.exists()) await file.delete();
@@ -80,6 +113,13 @@ class EpgLoader {
     }
   }
 }
+
+/// Endereços do campo do guia (separados por vírgula, ponto e vírgula ou
+/// espaço).
+List<String> splitEpgUrls(String text) => [
+  for (final u in text.split(RegExp(r'[\s,;]+')))
+    if (u.isNotEmpty) u,
+];
 
 class _Job {
   const _Job(this.path, this.channels, this.now);

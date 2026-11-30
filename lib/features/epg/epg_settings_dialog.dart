@@ -127,6 +127,7 @@ class _EpgSettingsPanelState extends ConsumerState<EpgSettingsPanel> {
             onSubmitted: (_) => _saveAndRefresh(),
             decoration: const InputDecoration(
               labelText: 'Endereço do guia',
+              helperText: 'Mais de um guia: separe os endereços por vírgula',
               border: OutlineInputBorder(),
             ),
           ),
