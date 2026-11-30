@@ -15,6 +15,7 @@ import '../../app/brand.dart';
 import '../../app/epg_provider.dart';
 import '../../core/channel.dart';
 import '../../core/epg/epg_guide.dart';
+import '../../core/epg/programme.dart';
 import '../epg/epg_format.dart';
 import 'channel_logo.dart';
 
@@ -139,148 +140,191 @@ class _LivePreviewState extends ConsumerState<LivePreview> {
     final now = ref.watch(clockProvider)();
     final current = guide?.nowFor(c.url, now);
     final upcoming = guide?.upcomingFor(c.url, now, 3) ?? const [];
-    const dim = TextStyle(color: Brand.textSecondary, fontSize: 13);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AspectRatio(
-          aspectRatio: 16 / 9,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              color: Brand.surface,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (playing)
-                    ref.read(livePreviewVideoProvider)(c, () {
-                      if (mounted) setState(() => _failedUrl = c.url);
-                    })
-                  else
-                    Center(child: ChannelLogo(channel: c, size: 72)),
-                  if (playing)
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE63946),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Text(
-                          'AO VIVO',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        // Canal sempre no topo do texto: número e nome.
-        Row(
+    final video = ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        color: Brand.surface,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Text(
-              '${c.number}',
-              style: const TextStyle(
-                color: Brand.textSecondary,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                c.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+            if (playing)
+              ref.read(livePreviewVideoProvider)(c, () {
+                if (mounted) setState(() => _failedUrl = c.url);
+              })
+            else
+              Center(child: ChannelLogo(channel: c, size: 72)),
+            if (playing)
+              Positioned(
+                left: 8,
+                top: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE63946),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text(
+                    'AO VIVO',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
-        const SizedBox(height: 8),
-        if (current == null)
-          const Text('Sem programação no guia', style: dim)
-        else ...[
-          Text(
-            current.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${hhmm(current.start)}–${hhmm(current.stop)} · '
-            '${remainingLabel(current.stop.difference(now))}',
-            style: dim,
-          ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: progressOf(current, now),
-            minHeight: 3,
-            color: Brand.accent,
-            backgroundColor: Colors.white12,
-          ),
-          if (current.description case final d?) ...[
-            const SizedBox(height: 10),
-            Text(
-              d,
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: dim.copyWith(height: 1.35),
-            ),
-          ],
-        ],
-        if (upcoming.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text(
-            'A seguir',
-            style: TextStyle(
-              color: Brand.textDisabled,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          for (final p in upcoming)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                children: [
-                  SizedBox(width: 52, child: Text(hhmm(p.start), style: dim)),
-                  Expanded(
-                    child: Text(
-                      p.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Altura livre (coluna que rola): tudo, com a sinopse.
+        if (!box.hasBoundedHeight) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AspectRatio(aspectRatio: 16 / 9, child: video),
+              ..._info(c, current, now, description: true),
+              if (upcoming.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                ..._upcoming(upcoming),
+              ],
+            ],
+          );
+        }
+        // Altura limitada (TV 960x540): vídeo até metade da altura, sinopse
+        // só se sobrar espaço e "A seguir" com quantos couberem — nada
+        // fica cortado no pé da tela.
+        final videoH = (box.maxWidth * 9 / 16).clamp(0.0, box.maxHeight * 0.5);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(height: videoH, width: videoH * 16 / 9, child: video),
+            ..._info(c, current, now, description: box.maxHeight >= 620),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, rest) {
+                  const header = 16.0 + _headerHeight;
+                  final fit = ((rest.maxHeight - header) / _rowHeight).floor();
+                  if (upcoming.isEmpty || fit < 1) {
+                    return const SizedBox.shrink();
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 16),
+                      ..._upcoming(upcoming.take(fit).toList()),
+                    ],
+                  );
+                },
               ),
             ),
-        ],
-        const SizedBox(height: 14),
-        const Text(
-          'OK assiste  ·  S favorita  ·  G programação',
-          style: TextStyle(color: Brand.textDisabled, fontSize: 12),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
+
+  static const _dim = TextStyle(color: Brand.textSecondary, fontSize: 13);
+  static const _headerHeight = 22.0;
+  static const _rowHeight = 22.0;
+
+  /// Canal (número e nome) e o programa de agora.
+  List<Widget> _info(
+    Channel c,
+    Programme? current,
+    DateTime now, {
+    required bool description,
+  }) => [
+    const SizedBox(height: 12),
+    Row(
+      children: [
+        Text(
+          '${c.number}',
+          style: const TextStyle(
+            color: Brand.textSecondary,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            c.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 6),
+    if (current == null)
+      const Text('Sem programação no guia', style: _dim)
+    else ...[
+      Text(
+        current.title,
+        maxLines: description ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        '${hhmm(current.start)}–${hhmm(current.stop)} · '
+        '${remainingLabel(current.stop.difference(now))}',
+        style: _dim,
+      ),
+      const SizedBox(height: 6),
+      LinearProgressIndicator(
+        value: progressOf(current, now),
+        minHeight: 3,
+        color: Brand.accent,
+        backgroundColor: Colors.white12,
+      ),
+      if (description && current.description != null) ...[
+        const SizedBox(height: 10),
+        Text(
+          current.description!,
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+          style: _dim.copyWith(height: 1.35),
+        ),
+      ],
+    ],
+  ];
+
+  /// "A seguir" e os próximos programas, um por linha.
+  List<Widget> _upcoming(List<Programme> list) => [
+    const SizedBox(
+      height: _headerHeight,
+      child: Text(
+        'A seguir',
+        style: TextStyle(
+          color: Brand.textDisabled,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+    for (final p in list)
+      SizedBox(
+        height: _rowHeight,
+        child: Row(
+          children: [
+            SizedBox(width: 52, child: Text(hhmm(p.start), style: _dim)),
+            Expanded(
+              child: Text(
+                p.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+  ];
 }
 
 /// Vídeo mpv do canal; avisa erro se falhar ou não mostrar imagem a tempo.

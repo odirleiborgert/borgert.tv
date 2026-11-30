@@ -41,14 +41,25 @@ class HostState extends State<Host> {
   void set(Channel? c) => setState(() => channel = c);
   @override
   Widget build(BuildContext context) => Scaffold(
-    // Na tela a prévia fica numa coluna que rola.
-    body: SingleChildScrollView(
-      child: SizedBox(width: 500, child: LivePreview(channel: channel)),
-    ),
+    body: boxHeight == null
+        ? SingleChildScrollView(
+            child: SizedBox(width: 500, child: LivePreview(channel: channel)),
+          )
+        : Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 500,
+              height: boxHeight,
+              child: LivePreview(channel: channel),
+            ),
+          ),
   );
 }
 
 final hostKey = GlobalKey<HostState>();
+
+/// Altura da prévia na tela (null = coluna que rola, altura livre).
+double? boxHeight;
 
 Future<void> pumpPreview(WidgetTester tester, {bool guide = true}) async {
   videos.clear();
@@ -96,6 +107,8 @@ Future<void> pumpPreview(WidgetTester tester, {bool guide = true}) async {
 }
 
 void main() {
+  setUp(() => boxHeight = null);
+
   test('remainingLabel', () {
     expect(
       remainingLabel(const Duration(hours: 1, minutes: 45)),
@@ -224,5 +237,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump();
     expect(find.text('vídeo Esporte 1'), findsOneWidget);
+  });
+
+  group('altura limitada (TV 960x540)', () {
+    testWidgets('A seguir aparece com os próximos, sem cortar', (tester) async {
+      boxHeight = 420;
+      await pumpPreview(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'sem estouro');
+      expect(find.text('Jornal da Band'), findsOneWidget);
+      expect(find.text('A seguir'), findsOneWidget);
+      expect(find.text('Futebol'), findsOneWidget);
+      final bottom = tester.getBottomLeft(find.byType(LivePreview)).dy;
+      for (final t in ['A seguir', 'Futebol']) {
+        expect(
+          tester.getBottomLeft(find.text(t)).dy,
+          lessThanOrEqualTo(bottom),
+          reason: t,
+        );
+      }
+      // Sinopse fica para a programação (G) quando falta espaço.
+      expect(find.text('As notícias do dia.'), findsNothing);
+    });
+
+    testWidgets('pouca altura: some o A seguir, nunca pela metade', (
+      tester,
+    ) async {
+      boxHeight = 330;
+      await pumpPreview(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Jornal da Band'), findsOneWidget);
+      if (find.text('A seguir').evaluate().isNotEmpty) {
+        expect(find.text('Futebol'), findsOneWidget);
+      }
+    });
   });
 }

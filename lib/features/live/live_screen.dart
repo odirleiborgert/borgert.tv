@@ -469,7 +469,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                               Expanded(flex: 4, child: list),
                               Expanded(
                                 flex: 5,
-                                child: SingleChildScrollView(
+                                // Altura limitada: a prévia se ajusta à
+                                // tela em vez de cortar o pé.
+                                child: Padding(
                                   padding: const EdgeInsets.fromLTRB(
                                     12,
                                     4,

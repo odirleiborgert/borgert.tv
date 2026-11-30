@@ -124,4 +124,46 @@ void main() {
       );
     });
   });
+
+  group('um toque no voltar volta uma vez só', () {
+    Future<void> pump(WidgetTester tester, {required bool screenHandles}) {
+      final nav = GlobalKey<NavigatorState>();
+      return tester.pumpWidget(
+        ExitGuard(
+          navigatorKey: nav,
+          child: MaterialApp(
+            navigatorKey: nav,
+            home: Focus(
+              autofocus: true,
+              onKeyEvent: (_, e) =>
+                  screenHandles &&
+                      e is KeyDownEvent &&
+                      e.logicalKey == LogicalKeyboardKey.escape
+                  ? KeyEventResult.handled
+                  : KeyEventResult.ignored,
+              child: const Text('tela'),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('tela tratou a tecla: a solta não vira voltar do sistema', (
+      tester,
+    ) async {
+      await pump(tester, screenHandles: true);
+      await tester.pump();
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.escape), isTrue);
+      expect(await tester.sendKeyUpEvent(LogicalKeyboardKey.escape), isTrue);
+    });
+
+    testWidgets('ninguém tratou: segue para o Android (voltar normal)', (
+      tester,
+    ) async {
+      await pump(tester, screenHandles: false);
+      await tester.pump();
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.escape), isFalse);
+      expect(await tester.sendKeyUpEvent(LogicalKeyboardKey.escape), isFalse);
+    });
+  });
 }

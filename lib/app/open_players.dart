@@ -88,12 +88,62 @@ class _ExitGuardState extends State<ExitGuard> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
+    _rootFocus.dispose();
     super.dispose();
+  }
+
+  static final _backKeys = {
+    LogicalKeyboardKey.goBack,
+    LogicalKeyboardKey.escape,
+    LogicalKeyboardKey.browserBack,
+  };
+
+  /// Acima de tudo: só recebe as teclas que nenhuma tela tratou.
+  final _rootFocus = FocusNode(
+    debugLabel: 'exit-guard',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// O último voltar pressionado foi tratado por uma tela (ex.: o player
+  /// fechou, a lista de canais voltou às categorias).
+  bool _backDownHandled = false;
+
+  /// Android: um toque no voltar chega como tecla pressionada e, se a tecla
+  /// solta não for tratada, vira também um "voltar do sistema" (popRoute).
+  /// Quando a tela já tratou a pressionada, a solta também conta como
+  /// tratada — senão o mesmo toque voltava duas vezes (fechava o player e
+  /// ainda levava a barra de abas ao Início).
+  bool _onHardwareKey(KeyEvent e) {
+    if (!_backKeys.contains(e.logicalKey)) return false;
+    if (e is KeyDownEvent) {
+      // Tratada até prova do contrário: o Focus da raiz desfaz se a tecla
+      // chegar até ele. Sem foco em nenhuma tela, ninguém trata.
+      final focus = FocusManager.instance.primaryFocus;
+      _backDownHandled =
+          focus != null &&
+          (focus == _rootFocus || focus.ancestors.contains(_rootFocus));
+      return false;
+    }
+    if (e is KeyUpEvent && _backDownHandled) {
+      _backDownHandled = false;
+      return true;
+    }
+    return false;
+  }
+
+  KeyEventResult _onUnhandledKey(FocusNode _, KeyEvent e) {
+    if (e is KeyDownEvent && _backKeys.contains(e.logicalKey)) {
+      _backDownHandled = false;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
@@ -117,5 +167,9 @@ class _ExitGuardState extends State<ExitGuard> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => Focus(
+    focusNode: _rootFocus,
+    onKeyEvent: _onUnhandledKey,
+    child: widget.child,
+  );
 }
