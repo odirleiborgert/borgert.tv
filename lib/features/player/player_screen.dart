@@ -58,7 +58,10 @@ class PlayerScreen extends ConsumerStatefulWidget {
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   late final Player _player = _openPlayer();
-  late final VideoController _video = VideoController(_player);
+  late final VideoController _video = VideoController(
+    _player,
+    configuration: videoControllerConfig,
+  );
   final _keysFocus = FocusNode(debugLabel: 'player-keys');
   final List<StreamSubscription<Object?>> _subs = [];
 

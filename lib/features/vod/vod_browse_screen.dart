@@ -16,6 +16,7 @@ import '../../widgets/focusable_tile.dart';
 import '../onboarding/welcome_screen.dart';
 import 'details_screen.dart';
 import 'hero_banner.dart';
+import 'hero_carousel.dart';
 import 'vod_rows.dart';
 import 'poster_card.dart';
 
@@ -52,9 +53,23 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
       AsyncError() => const Center(
         child: Text('Não consegui ler a lista de filmes e séries'),
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => _loading(),
     };
   }
+
+  /// Catálogo completo ainda montando: os destaques (da lista de destaques,
+  /// que fica pronta antes) já aparecem; as fileiras entram depois, na
+  /// mesma lista — o carrossel segue sem recomeçar nem perder o foco.
+  Widget _loading() {
+    final picks = ref.watch(heroProvider(widget.section)).value ?? const [];
+    if (picks.isEmpty) return const Center(child: CircularProgressIndicator());
+    return _scrolling(_rows(null));
+  }
+
+  /// Mesma chave carregando e pronto: o carrossel não recomeça nem perde o
+  /// foco quando as fileiras chegam.
+  Widget _carousel(List<HeroPick> picks) =>
+      HeroCarousel(key: ValueKey('hero:${widget.section.name}'), picks: picks);
 
   Widget _content(VodCatalog c) {
     final empty = _movies ? c.movies.isEmpty : c.series.isEmpty;
@@ -65,17 +80,20 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
         ),
       );
     }
-    return NotificationListener<ScrollUpdateNotification>(
-      // Barra de abas ganha fundo quando o conteúdo rola.
-      onNotification: (n) {
-        if (n.metrics.axis == Axis.vertical) {
-          ref.read(topBarSolidProvider.notifier).set(n.metrics.pixels > 40);
-        }
-        return false;
-      },
-      child: _rows(c),
-    );
+    return _scrolling(_rows(c));
   }
+
+  /// Barra de abas ganha fundo quando o conteúdo rola.
+  Widget _scrolling(Widget child) =>
+      NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) {
+          if (n.metrics.axis == Axis.vertical) {
+            ref.read(topBarSolidProvider.notifier).set(n.metrics.pixels > 40);
+          }
+          return false;
+        },
+        child: child,
+      );
 
   /// Continuar assistindo + Favoritos (só aparecem se houver itens).
   List<Widget> _topRows() {
@@ -100,18 +118,28 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
     ];
   }
 
-  Widget _rows(VodCatalog c) {
-    final groups = _movies ? c.movieGroups : c.seriesGroups;
+  /// [c] null: catálogo ainda montando (só destaques e um indicador).
+  Widget _rows(VodCatalog? c) {
+    final groups = c == null
+        ? const <String>[]
+        : _movies
+        ? c.movieGroups
+        : c.seriesGroups;
     final heroAsync = ref.watch(heroProvider(widget.section));
-    final pick = heroAsync.value;
+    final picks = heroAsync.value ?? const [];
     final top = [
-      if (pick != null)
-        HeroBanner(key: ValueKey('hero:${pick.key}'), pick: pick)
+      if (picks.isNotEmpty)
+        _carousel(picks)
       else if (heroAsync.isLoading)
         SizedBox(height: heroHeight(context)), // espaço do destaque
       ..._topRows(),
+      if (c == null)
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        ),
     ];
-    final hasHero = pick != null || heroAsync.isLoading;
+    final hasHero = picks.isNotEmpty || heroAsync.isLoading;
     return ListView.builder(
       padding: EdgeInsets.only(
         top: hasHero ? 0 : kTopBarHeight * UiScale.of(context).factor,
@@ -119,18 +147,18 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
       ),
       itemCount: top.length + groups.length,
       itemBuilder: (context, index) {
-        if (pick == null && index == (hasHero ? 1 : 0)) {
+        if (picks.isEmpty && index == (hasHero ? 1 : 0)) {
           // Sem destaque: foco inicial na primeira capa.
           return FocusFirst(
             // Destaque carregando: espera um pouco para ele pegar o foco.
             delay: hasHero ? const Duration(milliseconds: 1500) : null,
             child: index < top.length
                 ? top[index]
-                : _groupRow(c, groups, index - top.length),
+                : _groupRow(c!, groups, index - top.length),
           );
         }
         if (index < top.length) return top[index];
-        return _groupRow(c, groups, index - top.length);
+        return _groupRow(c!, groups, index - top.length);
       },
     );
   }

@@ -9,6 +9,8 @@ import 'package:bbox/features/vod/details_screen.dart';
 import 'package:bbox/features/vod/poster_card.dart';
 import 'package:bbox/features/vod/vod_browse_screen.dart';
 import 'package:bbox/features/vod/hero_banner.dart';
+import 'package:bbox/features/vod/hero_carousel.dart';
+import 'package:bbox/core/vod/vod_catalog.dart';
 import 'package:bbox/app/hero_provider.dart';
 
 import 'dart:async';
@@ -135,6 +137,50 @@ void main() {
     expect(find.byType(MovieDetailsScreen), findsOneWidget);
   });
 
+  testWidgets('→ no fim da fileira para, não pula de categoria', (
+    tester,
+  ) async {
+    await pump(tester, VodSection.movies);
+    // ↓ do destaque cai na primeira fileira (Animação: só "Sintel").
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<PosterCard>(),
+      isNotNull,
+    );
+    final before = FocusManager.instance.primaryFocus;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(
+      FocusManager.instance.primaryFocus,
+      before,
+      reason: 'última capa da fileira: → fica parado, não vai para outro grupo',
+    );
+  });
+
+  testWidgets('→ anda dentro da fileira enquanto há capas', (tester) async {
+    await pump(tester, VodSection.movies);
+    // Desce até a fileira "Ficção" (2 filmes) e entra nela.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final first = FocusManager.instance.primaryFocus;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(
+      FocusManager.instance.primaryFocus,
+      isNot(first),
+      reason: 'ainda há capa à direita: → anda para a próxima',
+    );
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<PosterCard>(),
+      isNotNull,
+    );
+  });
+
   testWidgets('sem campo de busca na tela (a busca é pela lupa)', (
     tester,
   ) async {
@@ -255,7 +301,7 @@ void main() {
     final pick = await ProviderScope.containerOf(
       tester.element(find.byType(HeroBanner)),
     ).read(heroProvider(VodSection.movies).future);
-    final key = pick!.movie!.key;
+    final key = pick.first.movie!.key;
     await tester.tap(
       find.descendant(
         of: find.byType(HeroBanner),
@@ -281,6 +327,68 @@ void main() {
     expect(played.single.startAt, const Duration(minutes: 12));
   });
 
+  testWidgets(
+    'catálogo montando: destaques da lista de destaques já aparecem',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final catalog = Completer<VodCatalog?>();
+      final s = MemoryStorage()
+        ..vod = SavedPlaylist(
+          source: 'v',
+          channels: items,
+          updatedAt: DateTime(2026),
+        )
+        ..highlights = SavedPlaylist(
+          source: 'h',
+          channels: const [
+            Channel(
+              number: 9,
+              name: 'Lançamento (2026)',
+              url: 'http://n/1',
+              group: 'N',
+            ),
+          ],
+          updatedAt: DateTime(2026),
+        );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageProvider.overrideWith((ref) async => s),
+            tmdbTokenProvider.overrideWithValue(''),
+            vodCatalogProvider.overrideWith((ref) => catalog.future),
+          ],
+          child: BboxApp(
+            home: Scaffold(body: VodBrowseScreen(section: VodSection.movies)),
+          ),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(HeroCarousel), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(HeroCarousel),
+          matching: find.text('Lançamento'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Animação'), findsNothing);
+
+      final carousel = tester.state(find.byType(HeroCarousel));
+      catalog.complete(buildCatalog(items));
+      await tester.pumpAndSettle();
+      expect(find.text('Animação'), findsOneWidget);
+      expect(
+        tester.state(find.byType(HeroCarousel)),
+        same(carousel),
+        reason: 'o carrossel continua o mesmo quando as fileiras chegam',
+      );
+    },
+  );
+
   testWidgets('destaque carregando: foco já vai para a primeira capa', (
     tester,
   ) async {
@@ -288,7 +396,7 @@ void main() {
       tester,
       VodSection.movies,
       heroOverride: heroProvider.overrideWith(
-        (ref, section) => Completer<HeroPick?>().future,
+        (ref, section) => Completer<List<HeroPick>>().future,
       ),
     );
     await tester.pump(const Duration(seconds: 2));
@@ -306,7 +414,10 @@ void main() {
     final hero = find.byType(HeroBanner);
     final pick = await ProviderScope.containerOf(tester.element(hero))
         .read(heroProvider(VodSection.movies).future);
-    final title = find.descendant(of: hero, matching: find.text(pick!.name));
+    final title = find.descendant(
+      of: hero,
+      matching: find.text(pick.first.name),
+    );
     expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(64));
   });
 

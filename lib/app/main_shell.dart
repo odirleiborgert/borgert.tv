@@ -58,6 +58,9 @@ class _MainShellState extends ConsumerState<MainShell> {
   /// Engrenagem dos Ajustes: ↑ do topo dos Ajustes volta para ela.
   final _settingsNode = FocusNode(debugLabel: 'engrenagem');
 
+  /// Lupa do Ao vivo: ↑ do topo das categorias/lista sobe para ela.
+  final _liveSearchNode = FocusNode(debugLabel: 'busca-canais');
+
   Future<void> _switchProfile() async {
     if (_kids &&
         !await confirmParentalPin(context, ref, title: 'Trocar perfil')) {
@@ -75,7 +78,10 @@ class _MainShellState extends ConsumerState<MainShell> {
       case 1:
         final channels = ref.watch(playlistProvider).value;
         if (channels == null) return const _NoChannels();
-        return LiveScreen(key: ValueKey(channels.updatedAt));
+        return LiveScreen(
+          key: ValueKey(channels.updatedAt),
+          upTarget: _liveSearchNode,
+        );
       case 2:
         return const VodBrowseScreen(section: VodSection.movies);
       case 3:
@@ -107,6 +113,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   void dispose() {
     _backToExit.dispose();
     _settingsNode.dispose();
+    _liveSearchNode.dispose();
     super.dispose();
   }
 
@@ -217,6 +224,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                             if (_tab == 1 &&
                                 ref.watch(playlistProvider).value != null) ...[
                               FocusableTile(
+                                focusNode: _liveSearchNode,
                                 onSelect: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => const ChannelSearchScreen(),

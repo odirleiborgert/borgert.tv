@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +14,7 @@ import 'poster_card.dart';
 import 'vod_browse_screen.dart';
 
 /// Fileira com título e capas roláveis de lado.
-class PosterRow extends StatelessWidget {
+class PosterRow extends StatefulWidget {
   const PosterRow({
     super.key,
     required this.title,
@@ -29,6 +32,47 @@ class PosterRow extends StatelessWidget {
   final bool wide;
 
   @override
+  State<PosterRow> createState() => _PosterRowState();
+}
+
+class _PosterRowState extends State<PosterRow> {
+  /// Captura as teclas enquanto uma capa da fileira tem o foco.
+  final _node = FocusNode(
+    debugLabel: 'fileira',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  /// ←/→ só andam dentro da fileira: no fim de um lado, para (não pula de
+  /// categoria). ↑/↓ seguem trocando de fileira normalmente.
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final dir = switch (e.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
+      LogicalKeyboardKey.arrowRight => TraversalDirection.right,
+      _ => null,
+    };
+    if (dir == null) return KeyEventResult.ignored;
+    final before = FocusManager.instance.primaryFocus;
+    final moved = before?.focusInDirection(dir) ?? false;
+    // O foco muda num microtask: se saiu da fileira (ou não mexeu), volta.
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      final after = FocusManager.instance.primaryFocus;
+      if (!moved || after == null || !after.ancestors.contains(_node)) {
+        before?.requestFocus();
+      }
+    });
+    return KeyEventResult.handled;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scale = UiScale.of(context);
     return Column(
@@ -37,18 +81,22 @@ class PosterRow extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(scale(40), scale(14), scale(40), 0),
           child: Text(
-            title,
+            widget.title,
             style: TextStyle(fontSize: scale(19), fontWeight: FontWeight.w800),
           ),
         ),
         SizedBox(
-          height: height ?? posterRowHeight(context, wide: wide),
-          child: FocusTraversalGroup(
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              padding: EdgeInsets.symmetric(horizontal: scale(34)),
-              children: children,
+          height: widget.height ?? posterRowHeight(context, wide: widget.wide),
+          child: Focus(
+            focusNode: _node,
+            onKeyEvent: _onKey,
+            child: FocusTraversalGroup(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                padding: EdgeInsets.symmetric(horizontal: scale(34)),
+                children: widget.children,
+              ),
             ),
           ),
         ),

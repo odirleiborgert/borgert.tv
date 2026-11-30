@@ -144,13 +144,28 @@ void main() {
     expect(focusedText(), contains('Esporte 2'));
   });
 
-  testWidgets('← vai para categorias, → volta aos canais', (tester) async {
+  testWidgets('← vai para a categoria aberta, ↓ volta aos canais', (
+    tester,
+  ) async {
     await pumpLive(tester);
     await press(tester, LogicalKeyboardKey.arrowLeft);
-    // Todos fica no topo: ← cai na categoria da altura do canal.
+    expect(focusedText(), contains('Todos'));
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedText(), contains('Esporte 1'));
+  });
+
+  testWidgets('faixa de categorias: → troca de categoria e filtra a lista', (
+    tester,
+  ) async {
+    await pumpLive(tester);
+    await press(tester, LogicalKeyboardKey.arrowUp); // topo da lista → faixa
     expect(focusedText(), contains('Todos'));
     await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedText(), contains('Esporte'));
+    expect(focusedText(), contains('Esportes'));
+    expect(find.text('Jornal'), findsNothing);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.arrowLeft); // ponta: fica em Todos
+    expect(focusedText(), contains('Todos'));
   });
 
   testWidgets('selecionar categoria filtra os canais', (tester) async {
@@ -413,6 +428,26 @@ void main() {
     },
   );
 
+  testWidgets('busca: ↑ no campo foca o Voltar e OK fecha', (tester) async {
+    await pumpShellWithGuide(tester);
+    await tester.tap(find.byTooltip('Buscar canais'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChannelSearchScreen), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    final back = find.ancestor(
+      of: find.byIcon(Icons.arrow_back),
+      matching: find.byType(Focus),
+    );
+    expect(
+      tester.widgetList<Focus>(back).any((f) => f.focusNode?.hasFocus ?? false),
+      isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChannelSearchScreen), findsNothing);
+  });
+
   testWidgets('lupa abre a busca', (tester) async {
     await pumpShellWithGuide(tester);
     await tester.tap(find.byTooltip('Buscar canais'));
@@ -477,6 +512,92 @@ void main() {
     expect(storage.channelFavorites.keys, isEmpty);
   });
 
+  group('navegação pelo controle', () {
+    testWidgets('OK numa categoria entra na lista de canais', (tester) async {
+      await pumpLive(tester);
+      await press(tester, LogicalKeyboardKey.arrowLeft); // Todos
+      await press(tester, LogicalKeyboardKey.arrowRight); // Esportes
+      expect(focusedText(), contains('Esportes'));
+      await press(tester, LogicalKeyboardKey.enter); // entra na lista
+      expect(focusedText(), contains('Esporte 1'));
+    });
+
+    testWidgets('↑ no topo da lista vai às categorias e depois à barra', (
+      tester,
+    ) async {
+      final bar = FocusNode(debugLabel: 'barra');
+      addTearDown(bar.dispose);
+      final storage = MemoryStorage()
+        ..playlist = SavedPlaylist(
+          source: 's',
+          channels: sampleChannels,
+          updatedAt: DateTime(2026),
+        );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageProvider.overrideWith((ref) async => storage),
+            playChannelsProvider.overrideWithValue((context, list, i) async {}),
+          ],
+          child: BboxApp(
+            home: Column(
+              children: [
+                FilledButton(
+                  focusNode: bar,
+                  onPressed: () {},
+                  child: const Text('barra'),
+                ),
+                Expanded(child: LiveScreen(upTarget: bar)),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(focusedText(), contains('Esporte 1'));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedText(), contains('Todos'));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(bar.hasFocus, isTrue);
+    });
+
+    testWidgets('↑ nas categorias sobe para a barra', (tester) async {
+      final bar = FocusNode(debugLabel: 'barra');
+      addTearDown(bar.dispose);
+      final storage = MemoryStorage()
+        ..playlist = SavedPlaylist(
+          source: 's',
+          channels: sampleChannels,
+          updatedAt: DateTime(2026),
+        );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageProvider.overrideWith((ref) async => storage),
+            playChannelsProvider.overrideWithValue((context, list, i) async {}),
+          ],
+          child: BboxApp(
+            home: Column(
+              children: [
+                FilledButton(
+                  focusNode: bar,
+                  onPressed: () {},
+                  child: const Text('barra'),
+                ),
+                Expanded(child: LiveScreen(upTarget: bar)),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowLeft); // Todos
+      expect(focusedText(), contains('Todos'));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(bar.hasFocus, isTrue);
+    });
+  });
+
   testWidgets('em Favoritos, S duas vezes tira os dois canais focados', (
     tester,
   ) async {
@@ -494,7 +615,7 @@ void main() {
     expect(storage.channelFavorites.keys, isEmpty);
   });
 
-  group('três colunas', () {
+  group('lista e prévia', () {
     Future<void> pumpWide(
       WidgetTester tester, {
       bool pushPlayer = false,
@@ -538,9 +659,9 @@ void main() {
       tester,
     ) async {
       await pumpWide(tester);
-      double y(String t) => tester.getTopLeft(find.text(t).first).dy;
-      expect(y('Todos'), lessThan(y('Esportes')));
-      expect(y('Esportes'), lessThan(y('Notícias')));
+      double x(String t) => tester.getTopLeft(find.text(t).first).dx;
+      expect(x('Todos'), lessThan(x('Esportes')));
+      expect(x('Esportes'), lessThan(x('Notícias')));
       Finder countIn(String g) => find.descendant(
         of: find.ancestor(
           of: find.text(g),

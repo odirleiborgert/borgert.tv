@@ -37,7 +37,7 @@ final xtreamClientProvider = Provider<XtreamClient>(
   (ref) => XtreamClient(http.Client()),
 );
 
-/// Uma lista por tipo: canais ou filmes e séries.
+/// Uma lista por tipo: canais, filmes e séries, ou destaques.
 final playlistsProvider =
     AsyncNotifierProvider.family<
       PlaylistNotifier,
@@ -50,6 +50,9 @@ final playlistProvider = playlistsProvider(PlaylistKind.channels);
 
 /// Lista de filmes e séries.
 final vodPlaylistProvider = playlistsProvider(PlaylistKind.vod);
+
+/// Lista de destaques (títulos sorteados do Início e das abas).
+final highlightsPlaylistProvider = playlistsProvider(PlaylistKind.highlights);
 
 /// Há lista de filmes e séries? Sem esperar lê-la (uma lista enorme leva
 /// meio minuto na TV Box): até ela ser lida, olha só se o arquivo existe.
@@ -115,6 +118,7 @@ class PlaylistNotifier extends AsyncNotifier<SavedPlaylist?> {
       password: login.password,
     );
     await _save(clean.server, await _loadXtream(kind, clean), epgUrl, clean);
+    if (kind == PlaylistKind.highlights) return;
     final other = kind == PlaylistKind.channels
         ? PlaylistKind.vod
         : PlaylistKind.channels;

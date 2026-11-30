@@ -41,7 +41,10 @@ class HostState extends State<Host> {
   void set(Channel? c) => setState(() => channel = c);
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SizedBox(width: 500, child: LivePreview(channel: channel)),
+    // Na tela a prévia fica numa coluna que rola.
+    body: SingleChildScrollView(
+      child: SizedBox(width: 500, child: LivePreview(channel: channel)),
+    ),
   );
 }
 
@@ -123,7 +126,8 @@ void main() {
     await pumpPreview(tester);
     await tester.pumpAndSettle();
     expect(find.text('Jornal da Band'), findsOneWidget);
-    expect(find.text('Esporte 1 · 20:00–21:45 · faltam 1h15'), findsOneWidget);
+    expect(find.text('Esporte 1'), findsOneWidget);
+    expect(find.text('20:00–21:45 · faltam 1h15'), findsOneWidget);
     expect(find.text('As notícias do dia.'), findsOneWidget);
     expect(find.text('A seguir'), findsOneWidget);
     expect(find.text('Futebol'), findsOneWidget);
@@ -137,7 +141,7 @@ void main() {
     await pumpPreview(tester, guide: false);
     await tester.pumpAndSettle();
     expect(find.text('Esporte 1'), findsOneWidget);
-    expect(find.text('Sem programação'), findsOneWidget);
+    expect(find.text('Sem programação no guia'), findsOneWidget);
     expect(find.text('A seguir'), findsNothing);
   });
 

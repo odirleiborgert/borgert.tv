@@ -10,6 +10,7 @@ import 'package:bbox/core/storage.dart';
 import 'package:bbox/core/vod/tmdb.dart';
 import 'package:bbox/features/vod/vod_browse_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -36,6 +37,8 @@ Map<String, dynamic> info(int id, {bool backdrop = true}) => TmdbInfo(
   List<Channel> items, {
   Map<String, dynamic>? cache,
   bool apiBackdrop = false,
+  List<Channel>? highlights,
+  Override? vodOverride,
 }) {
   final calls = <Uri>[];
   final storage = MemoryStorage()
@@ -44,7 +47,14 @@ Map<String, dynamic> info(int id, {bool backdrop = true}) => TmdbInfo(
       channels: items,
       updatedAt: DateTime(2026),
     )
-    ..tmdbCache = cache ?? {};
+    ..tmdbCache = cache ?? {}
+    ..highlights = highlights == null
+        ? null
+        : SavedPlaylist(
+            source: 'h',
+            channels: highlights,
+            updatedAt: DateTime(2026),
+          );
   final client = MockClient((req) async {
     calls.add(req.url);
     if (req.url.path.contains('/search/')) {
@@ -80,6 +90,7 @@ Map<String, dynamic> info(int id, {bool backdrop = true}) => TmdbInfo(
         return TmdbRepository(TmdbClient(client, 'tok.en'), s);
       }),
       randomProvider.overrideWithValue(Random(1)),
+      ?vodOverride,
     ],
   );
   addTearDown(c.dispose);
@@ -87,21 +98,28 @@ Map<String, dynamic> info(int id, {bool backdrop = true}) => TmdbInfo(
 }
 
 void main() {
-  test('prefere título já no cache com fundo, sem consultar', () async {
+  test('prefere títulos já no cache com fundo, sem consultar', () async {
     final (c, calls) = make(
       movies(50),
-      cache: {'movie:filme 30|2030': info(30)},
+      cache: {
+        for (final i in [3, 11, 22, 30, 41])
+          'movie:filme $i|${2000 + i}': info(i),
+      },
     );
-    final pick = await c.read(heroProvider(VodSection.movies).future);
-    expect(pick!.movie!.name, 'Filme 30');
-    expect(pick.info!.backdropUrl, isNotNull);
+    final picks = await c.read(heroProvider(VodSection.movies).future);
+    expect(picks.length, kHeroCount);
+    expect(
+      {for (final p in picks) p.movie!.name},
+      {'Filme 3', 'Filme 11', 'Filme 22', 'Filme 30', 'Filme 41'},
+    );
+    expect(picks.every((p) => p.info!.backdropUrl != null), isTrue);
     expect(calls, isEmpty);
   });
 
   test('sem cache: consulta até 10 títulos (em paralelo) e usa o primeiro com fundo', () async {
     final (c, calls) = make(movies(50), apiBackdrop: true);
-    final pick = await c.read(heroProvider(VodSection.movies).future);
-    expect(pick!.info!.backdropPath, '/api.jpg');
+    final picks = await c.read(heroProvider(VodSection.movies).future);
+    expect(picks.first.info!.backdropPath, '/api.jpg');
     expect(
       calls.where((u) => u.path.contains('/search/')).length,
       lessThanOrEqualTo(10),
@@ -112,9 +130,9 @@ void main() {
     'ninguém com fundo: no máximo 10 títulos consultados, destaque sem info',
     () async {
       final (c, calls) = make(movies(50));
-      final pick = await c.read(heroProvider(VodSection.movies).future);
-      expect(pick, isNotNull);
-      expect(pick!.info?.backdropPath, isNull);
+      final picks = await c.read(heroProvider(VodSection.movies).future);
+      expect(picks.length, kHeroCount);
+      expect(picks.first.info?.backdropPath, isNull);
       expect(
         calls.where((u) => u.path.contains('/search/')).length,
         lessThanOrEqualTo(10),
@@ -131,7 +149,10 @@ void main() {
     final b = await c.read(heroProvider(VodSection.movies).future);
     expect(identical(a, b), isTrue);
     expect(
-      (await c.read(heroProvider(VodSection.series).future))!.series!.name,
+      (await c.read(heroProvider(VodSection.series).future))
+          .single
+          .series!
+          .name,
       'Dark',
     );
   });
@@ -159,9 +180,9 @@ void main() {
     );
     addTearDown(c.dispose);
     final sw = Stopwatch()..start();
-    final pick = await c.read(heroProvider(VodSection.movies).future);
-    expect(pick, isNotNull);
-    expect(pick!.info, isNull);
+    final picks = await c.read(heroProvider(VodSection.movies).future);
+    expect(picks.length, kHeroCount);
+    expect(picks.first.info, isNull);
     expect(sw.elapsedMilliseconds, lessThan(2000));
   });
 
@@ -216,6 +237,65 @@ void main() {
           if (p.movie != null) p.movie!.name,
       ];
       expect(names.toSet(), {'Filme 3', 'Filme 7', 'Filme 9'});
+    });
+  });
+
+  group('lista de destaques', () {
+    final destaques = [
+      for (var i = 0; i < 6; i++)
+        Channel(
+          number: 900 + i,
+          name: 'Novo $i (2026)',
+          url: 'http://n/$i',
+          group: 'N',
+        ),
+      for (var i = 0; i < 3; i++)
+        Channel(
+          number: 950 + i,
+          name: 'Nova Serie $i (2026) S01E01',
+          url: 'http://ns/$i',
+          group: 'NS',
+        ),
+    ];
+
+    test('Início e abas sorteiam só da lista de destaques', () async {
+      final (c, _) = make([
+        ...movies(40),
+        ...series(10),
+      ], highlights: destaques);
+      final home = await c.read(homeHeroProvider.future);
+      expect(home.length, 5);
+      expect(home.every((p) => p.name.startsWith('Nov')), isTrue);
+      final m = await c.read(heroProvider(VodSection.movies).future);
+      expect(m.length, 5);
+      expect(m.every((p) => p.name.startsWith('Novo')), isTrue);
+      final s = await c.read(heroProvider(VodSection.series).future);
+      expect(s.length, 3);
+      expect(s.every((p) => p.name.startsWith('Nova Serie')), isTrue);
+    });
+
+    test('não espera o catálogo completo', () async {
+      final (c, _) = make(
+        movies(5),
+        highlights: destaques,
+        vodOverride: vodCatalogProvider.overrideWith(
+          (ref) => Completer<Never>().future,
+        ),
+      );
+      final home = await c
+          .read(homeHeroProvider.future)
+          .timeout(const Duration(seconds: 5));
+      expect(home.length, 5);
+    });
+
+    test('sem séries nos destaques: aba Séries sorteia do catálogo', () async {
+      final (c, _) = make([
+        ...movies(5),
+        ...series(4),
+      ], highlights: destaques.take(6).toList());
+      final s = await c.read(heroProvider(VodSection.series).future);
+      expect(s.length, 4);
+      expect(s.every((p) => p.name.startsWith('Serie')), isTrue);
     });
   });
 }

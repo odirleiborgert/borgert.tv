@@ -97,7 +97,10 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   bool _showNext = false;
   bool _handingOver = false;
   late final Player _player = _openPlayer();
-  late final VideoController _video = VideoController(_player);
+  late final VideoController _video = VideoController(
+    _player,
+    configuration: videoControllerConfig,
+  );
   final _tracker = TuneTracker();
   final List<StreamSubscription<Object?>> _subs = [];
 

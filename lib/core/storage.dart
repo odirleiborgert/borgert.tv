@@ -88,7 +88,17 @@ class SavedPlaylist {
   );
 }
 
-enum PlaylistKind { channels, vod }
+/// Tipos de lista: canais, filmes e séries, e destaques (uma lista pequena
+/// de onde saem os títulos sorteados do Início e das abas — o catálogo
+/// completo pode levar mais de um minuto para montar numa TV Box).
+enum PlaylistKind {
+  channels,
+  vod,
+  highlights;
+
+  /// Lista de filmes e séries (monta catálogo na leitura).
+  bool get isVod => this != channels;
+}
 
 /// Guarda as listas, o último canal e o guia em arquivos dentro de [dir].
 class Storage {
@@ -101,9 +111,8 @@ class Storage {
   final Directory profileDir;
 
   File get _legacyPlaylist => File('${dir.path}/playlist.json');
-  File _playlistFile(PlaylistKind k) => File(
-    '${dir.path}/playlist_${k == PlaylistKind.channels ? 'channels' : 'vod'}.json',
-  );
+  File _playlistFile(PlaylistKind k) =>
+      File('${dir.path}/playlist_${k.name}.json');
 
   /// Completa quando todas as gravações pendentes terminaram.
   Future<void> get idle => _queue;
@@ -120,7 +129,7 @@ class Storage {
         // o catálogo já vem montado de lá.
         final (p, titles) = await compute(_readPlaylistFile, (
           f.path,
-          kind == PlaylistKind.vod,
+          kind.isVod,
         ));
         if (titles != null) {
           // Gravada sem os títulos lidos (versão antiga ou lista nova):
@@ -396,6 +405,7 @@ class Storage {
       _legacyPlaylist,
       _playlistFile(PlaylistKind.channels),
       _playlistFile(PlaylistKind.vod),
+      _playlistFile(PlaylistKind.highlights),
       _lastChannel,
       _epg,
       _progress,

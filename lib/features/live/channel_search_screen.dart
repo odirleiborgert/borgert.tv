@@ -43,11 +43,17 @@ class _ChannelSearchScreenState extends ConsumerState<ChannelSearchScreen> {
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
                 child: Row(
                   children: [
-                    ExcludeFocus(
-                      child: IconButton(
-                        tooltip: 'Voltar',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back),
+                    // Focável: ↑ no campo de busca chega aqui pelo controle.
+                    IconButton(
+                      tooltip: 'Voltar',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.arrow_back),
+                      style: ButtonStyle(
+                        side: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.focused)
+                              ? const BorderSide(color: Brand.accent, width: 2)
+                              : null,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -56,6 +62,8 @@ class _ChannelSearchScreenState extends ConsumerState<ChannelSearchScreen> {
                         shortcuts: const {
                           SingleActivator(LogicalKeyboardKey.arrowDown):
                               NextFocusIntent(),
+                          SingleActivator(LogicalKeyboardKey.arrowUp):
+                              PreviousFocusIntent(),
                         },
                         child: TextField(
                           controller: _search,

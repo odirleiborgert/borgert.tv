@@ -39,7 +39,8 @@ class MovieDetailsScreen extends ConsumerWidget {
         : null;
     final favorite =
         ref.watch(favoritesProvider).value?.contains(movie.key) ?? false;
-    final title = info?.title ?? movie.name;
+    // Nome da lista: o do TMDB pode vir no idioma original.
+    final title = movie.name;
 
     return _DetailsScaffold(
       name: movie.name,
@@ -148,7 +149,7 @@ class _SeriesDetailsScreenState extends ConsumerState<SeriesDetailsScreen> {
     final epInfo = season == null
         ? const <int, TmdbEpisodeInfo>{}
         : ref.watch(seasonInfoProvider((s.key, season))).value ?? const {};
-    final title = info?.title ?? s.name;
+    final title = s.name;
     final target = seriesTarget(s, history);
     final resume = target?.resume;
     final resumePos = resume != null && resume.position >= kMinProgress
@@ -424,7 +425,7 @@ class _DetailsScaffold extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            i?.title ?? name,
+                            name,
                             style: TextStyle(
                               fontSize: scale(scale.isPhone ? 30 : 42),
                               fontWeight: FontWeight.w900,
@@ -507,11 +508,17 @@ class _DetailsScaffold extends StatelessWidget {
                 top: 8,
                 left: 8,
                 child: SafeArea(
-                  child: ExcludeFocus(
-                    child: IconButton(
-                      tooltip: 'Voltar',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back),
+                  // Focável: ↑ a partir dos botões chega aqui pelo controle.
+                  child: IconButton(
+                    tooltip: 'Voltar',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back),
+                    style: ButtonStyle(
+                      side: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.focused)
+                            ? const BorderSide(color: Brand.accent, width: 2)
+                            : null,
+                      ),
                     ),
                   ),
                 ),

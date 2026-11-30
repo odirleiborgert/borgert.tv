@@ -1,5 +1,22 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+/// Config do vídeo. No Android usa `hwdec=no` (decodificação por software):
+/// o decodificador por hardware da TV Box (Formuler/Amlogic) entrega alguns
+/// canais com o stride desalinhado — a imagem sai repetida/deslocada na
+/// horizontal (duas/três cópias lado a lado). O `mediacodec-copy` corrige
+/// parte dos canais, mas não todos; só o software acerta o stride em todos.
+/// Celular e PC ficam no padrão (hardware), onde o problema não acontece.
+/// O valor pode ser trocado no build com `--dart-define=HWDEC=mediacodec-copy`
+/// (ou `auto-safe`) para voltar ao hardware, se o software pesar em algum
+/// aparelho.
+const _hwdec = String.fromEnvironment('HWDEC', defaultValue: 'no');
+VideoControllerConfiguration get videoControllerConfig => Platform.isAndroid
+    ? const VideoControllerConfiguration(hwdec: _hwdec)
+    : const VideoControllerConfiguration();
 
 /// Players (mpv) abertos agora. Fechar o app com um tocando derruba o
 /// processo no Android: o mpv chama o Dart depois que o motor do Flutter

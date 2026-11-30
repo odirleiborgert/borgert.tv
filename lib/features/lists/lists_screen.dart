@@ -325,6 +325,8 @@ class _SectionBody extends ConsumerWidget {
         _ListCard(kind: PlaylistKind.channels),
         SizedBox(height: 16),
         _ListCard(kind: PlaylistKind.vod),
+        SizedBox(height: 16),
+        _ListCard(kind: PlaylistKind.highlights),
       ],
     ),
     SettingsSection.guide =>
@@ -528,7 +530,7 @@ class _Choices<T> extends StatelessWidget {
 }
 
 /// Versão mostrada em Sobre (igual ao pubspec.yaml).
-const kAppVersion = '1.1.2';
+const kAppVersion = '1.1.3';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -567,7 +569,11 @@ class _ListCardState extends ConsumerState<_ListCard> {
   String? _error;
 
   bool get _isChannels => widget.kind == PlaylistKind.channels;
-  String get _title => _isChannels ? 'Canais' : 'Filmes e séries';
+  String get _title => switch (widget.kind) {
+    PlaylistKind.channels => 'Canais',
+    PlaylistKind.vod => 'Filmes e séries',
+    PlaylistKind.highlights => 'Destaques',
+  };
   PlaylistNotifier get _notifier =>
       ref.read(playlistsProvider(widget.kind).notifier);
 
@@ -596,15 +602,19 @@ class _ListCardState extends ConsumerState<_ListCard> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          _isChannels
-              ? 'Remover a lista de canais?'
-              : 'Remover a lista de filmes e séries?',
+          'Remover a lista ${switch (widget.kind) {
+            PlaylistKind.channels => 'de canais',
+            PlaylistKind.vod => 'de filmes e séries',
+            PlaylistKind.highlights => 'de destaques',
+          }}?',
         ),
-        content: Text(
-          _isChannels
-              ? 'Os canais, o guia e o último canal saem deste aparelho.'
-              : 'Os filmes e séries saem deste aparelho.',
-        ),
+        content: Text(switch (widget.kind) {
+          PlaylistKind.channels =>
+            'Os canais, o guia e o último canal saem deste aparelho.',
+          PlaylistKind.vod => 'Os filmes e séries saem deste aparelho.',
+          PlaylistKind.highlights =>
+            'Os destaques voltam a ser sorteados da lista de filmes e séries.',
+        }),
         actions: [
           TextButton(
             autofocus: true,
@@ -637,10 +647,11 @@ class _ListCardState extends ConsumerState<_ListCard> {
         children: [
           Row(
             children: [
-              Icon(
-                _isChannels ? Icons.live_tv : Icons.movie_outlined,
-                color: Brand.accent,
-              ),
+              Icon(switch (widget.kind) {
+                PlaylistKind.channels => Icons.live_tv,
+                PlaylistKind.vod => Icons.movie_outlined,
+                PlaylistKind.highlights => Icons.star_outline,
+              }, color: Brand.accent),
               const SizedBox(width: 10),
               Text(_title, style: Theme.of(context).textTheme.titleMedium),
             ],

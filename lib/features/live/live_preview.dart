@@ -186,24 +186,45 @@ class _LivePreviewState extends ConsumerState<LivePreview> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        if (current == null) ...[
-          Text(
-            c.name,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          const Text('Sem programação', style: dim),
-        ] else ...[
+        const SizedBox(height: 12),
+        // Canal sempre no topo do texto: número e nome.
+        Row(
+          children: [
+            Text(
+              '${c.number}',
+              style: const TextStyle(
+                color: Brand.textSecondary,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                c.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (current == null)
+          const Text('Sem programação no guia', style: dim)
+        else ...[
           Text(
             current.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
-            '${c.name} · ${hhmm(current.start)}–${hhmm(current.stop)} · '
+            '${hhmm(current.start)}–${hhmm(current.stop)} · '
             '${remainingLabel(current.stop.difference(now))}',
             style: dim,
           ),
@@ -252,6 +273,11 @@ class _LivePreviewState extends ConsumerState<LivePreview> {
               ),
             ),
         ],
+        const SizedBox(height: 14),
+        const Text(
+          'OK assiste  ·  S favorita  ·  G programação',
+          style: TextStyle(color: Brand.textDisabled, fontSize: 12),
+        ),
       ],
     );
   }
@@ -272,7 +298,10 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
   bool _released = false;
   PlaybackPrefs _prefs = PlaybackPrefs.defaults;
   late final Player _player = _openPlayer();
-  late final VideoController _video = VideoController(_player);
+  late final VideoController _video = VideoController(
+    _player,
+    configuration: videoControllerConfig,
+  );
   final List<StreamSubscription<Object?>> _subs = [];
   Timer? _timeout;
   bool _started = false;

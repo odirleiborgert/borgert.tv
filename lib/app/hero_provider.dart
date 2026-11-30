@@ -23,85 +23,71 @@ class HeroPick {
 
 const _maxLookups = 10;
 
+/// Quantos títulos o carrossel mostra.
+const kHeroCount = 5;
+
 /// Tempo máximo procurando um título com fundo (TMDB lento ou fora).
 final heroBudgetProvider = Provider<Duration>(
   (ref) => const Duration(milliseconds: 3500),
 );
 
-/// Sorteado uma vez por abertura do app: prefere quem já tem fundo no cache;
-/// senão consulta até 10 títulos; senão o primeiro sorteado sem imagem.
-final heroProvider = FutureProvider.family<HeroPick?, VodSection>((
+/// De onde saem os destaques: a lista de destaques, se houver (pequena, fica
+/// pronta em segundos); senão o catálogo completo.
+final heroSourceProvider = FutureProvider<VodCatalog?>((ref) async {
+  final h = await ref.watch(highlightsCatalogProvider.future);
+  if (h != null && (h.movies.isNotEmpty || h.series.isNotEmpty)) return h;
+  return await ref.watch(vodCatalogProvider.future);
+});
+
+/// Destaques da aba Filmes ou Séries: 5 títulos sorteados uma vez por
+/// abertura do app, de preferência com fundo. Se a lista de destaques não
+/// tem nenhum do tipo, sorteia do catálogo completo.
+final heroProvider = FutureProvider.family<List<HeroPick>, VodSection>((
   ref,
   section,
 ) async {
-  final catalog = await ref.watch(vodCatalogProvider.future);
-  if (catalog == null) return null;
+  final movies = section == VodSection.movies;
+  bool has(VodCatalog c) => movies ? c.movies.isNotEmpty : c.series.isNotEmpty;
+  final source = await ref.watch(heroSourceProvider.future);
+  final catalog = source == null || has(source)
+      ? source
+      : await ref.watch(vodCatalogProvider.future);
+  if (catalog == null || !has(catalog)) return const [];
   final repo = await ref.watch(tmdbRepositoryProvider.future);
   await repo.ready();
   final rnd = ref.read(randomProvider);
-
-  if (section == VodSection.movies) {
-    if (catalog.movies.isEmpty) return null;
-    final order = [...catalog.movies]..shuffle(rnd);
-    for (final m in order) {
-      final i = repo.cachedMovie(m);
-      if (i?.backdropPath != null) return HeroPick(movie: m, info: i);
-    }
-    final found = await _firstWithBackdrop(
-      order.take(_maxLookups),
+  final budget = ref.read(heroBudgetProvider);
+  if (movies) {
+    final r = await _pickMany(
+      [...catalog.movies]..shuffle(rnd),
+      kHeroCount,
+      repo.cachedMovie,
       repo.movie,
-      ref.read(heroBudgetProvider),
+      budget,
     );
-    if (found != null) return HeroPick(movie: found.$1, info: found.$2);
-    return HeroPick(movie: order.first, info: repo.cachedMovie(order.first));
+    return [for (final (m, i) in r) HeroPick(movie: m, info: i)];
   }
-
-  if (catalog.series.isEmpty) return null;
-  final order = [...catalog.series]..shuffle(rnd);
-  for (final s in order) {
-    final i = repo.cachedSeries(s);
-    if (i?.backdropPath != null) return HeroPick(series: s, info: i);
-  }
-  final found = await _firstWithBackdrop(
-    order.take(_maxLookups),
+  final r = await _pickMany(
+    [...catalog.series]..shuffle(rnd),
+    kHeroCount,
+    repo.cachedSeries,
     repo.series,
-    ref.read(heroBudgetProvider),
+    budget,
   );
-  if (found != null) return HeroPick(series: found.$1, info: found.$2);
-  return HeroPick(series: order.first, info: repo.cachedSeries(order.first));
+  return [for (final (s, i) in r) HeroPick(series: s, info: i)];
 });
-
-/// Primeiro (na ordem do sorteio) com fundo; consultas em paralelo e com
-/// prazo total — quem não respondeu a tempo fica de fora.
-Future<(T, TmdbInfo)?> _firstWithBackdrop<T>(
-  Iterable<T> items,
-  Future<TmdbInfo?> Function(T) lookup,
-  Duration budget,
-) async {
-  final list = items.toList();
-  final results = List<TmdbInfo?>.filled(list.length, null);
-  await Future.wait<void>([
-    for (var k = 0; k < list.length; k++)
-      lookup(list[k]).then<void>((i) => results[k] = i, onError: (_) {}),
-  ]).timeout(budget, onTimeout: () => const []);
-  for (var k = 0; k < list.length; k++) {
-    final i = results[k];
-    if (i != null && i.backdropPath != null) return (list[k], i);
-  }
-  return null;
-}
 
 /// Destaques do Início: 3 filmes e 2 séries (o que faltar de um tipo vem do
 /// outro), alternados filme/série. Sorteados uma vez por abertura do app.
 final homeHeroProvider = FutureProvider<List<HeroPick>>((ref) async {
-  final catalog = await ref.watch(vodCatalogProvider.future);
+  final catalog = await ref.watch(heroSourceProvider.future);
   if (catalog == null) return const [];
   final repo = await ref.watch(tmdbRepositoryProvider.future);
   await repo.ready();
   final rnd = ref.read(randomProvider);
   final budget = ref.read(heroBudgetProvider);
 
-  const total = 5, wantSeries = 2;
+  const total = kHeroCount, wantSeries = 2;
   final nSeries = min(
     catalog.series.length,
     max(wantSeries, total - catalog.movies.length),

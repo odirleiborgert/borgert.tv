@@ -58,7 +58,8 @@ class HeroBanner extends ConsumerWidget {
     final resuming = m != null
         ? movieResume(ref, m) != null
         : seriesTarget(s!, history) != null;
-    final title = i?.title ?? pick.name;
+    // Nome da lista: o do TMDB pode vir no idioma original (ex.: chinês).
+    final title = pick.name;
     final year = m?.year ?? s?.year ?? i?.year;
     final meta = [
       if (year != null) '$year',

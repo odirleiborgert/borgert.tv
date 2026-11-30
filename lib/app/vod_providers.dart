@@ -38,6 +38,16 @@ final vodCatalogProvider = FutureProvider<VodCatalog?>((ref) async {
   return raw == null ? null : filterCatalog(raw, rule);
 });
 
+/// Filmes e séries da lista de destaques que o perfil pode ver; null sem
+/// ela. Pequena: fica pronta bem antes do catálogo completo.
+final highlightsCatalogProvider = FutureProvider<VodCatalog?>((ref) async {
+  final playlist = await ref.watch(highlightsPlaylistProvider.future);
+  if (playlist == null) return null;
+  final raw = playlist.catalog ?? await buildCatalogAsync(playlist.channels);
+  await ref.watch(parentalProvider.future);
+  return filterCatalog(raw, ref.watch(contentRuleProvider));
+});
+
 /// Todos os filmes e séries da lista, sem filtro.
 final rawVodCatalogProvider = FutureProvider<VodCatalog?>((ref) async {
   final playlist = await ref.watch(vodPlaylistProvider.future);

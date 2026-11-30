@@ -11,9 +11,9 @@ void main() {
     File('${d.path}/FILMES.M3U').writeAsStringSync('#EXTM3U');
     File('${d.path}/notas.txt').writeAsStringSync('x');
     final found = await findListFiles([d, Directory('${d.path}/nao-existe')]);
-    expect(
-      found.map((f) => f.uri.pathSegments.last).toSet(),
-      {'canais.m3u8', 'FILMES.M3U'},
-    );
+    expect(found.map((f) => f.uri.pathSegments.last).toSet(), {
+      'canais.m3u8',
+      'FILMES.M3U',
+    });
   });
 }

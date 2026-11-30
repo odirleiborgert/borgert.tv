@@ -12,7 +12,6 @@ import '../../app/epg_provider.dart';
 import '../../app/providers.dart';
 import '../../core/channel.dart';
 import '../../core/channel_prefs.dart';
-import '../../core/epg/epg_guide.dart';
 import '../../core/vod/title_parser.dart';
 import '../../app/ui_scale.dart';
 import '../../widgets/focusable_tile.dart';
@@ -27,7 +26,9 @@ import 'live_preview.dart';
 const kAllGroups = 'Todos';
 const kFavoritesGroup = '★ Favoritos';
 const kRecentsGroup = 'Recentes';
-const _rowExtent = 84.0;
+
+/// Linha compacta: cabem ~8 canais numa TV 960x540 (lógico).
+const _rowExtent = 56.0;
 
 /// Todos, Recentes e Favoritos (quando houver) no topo; as categorias da
 /// lista depois, de A a Z.
@@ -70,7 +71,10 @@ int compareNames(String a, String b) {
 }
 
 class LiveScreen extends ConsumerStatefulWidget {
-  const LiveScreen({super.key});
+  const LiveScreen({super.key, this.upTarget});
+
+  /// Para onde ↑ sai do topo das categorias ou da lista (um botão da barra).
+  final FocusNode? upTarget;
 
   @override
   ConsumerState<LiveScreen> createState() => _LiveScreenState();
@@ -82,6 +86,24 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   bool _ready = false;
   ScrollController? _scroll;
   Timer? _tick;
+
+  /// Zona da lista de canais: as teclas chegam aqui enquanto um canal tem foco.
+  final _listNode = FocusNode(
+    debugLabel: 'canais-lista',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// Um foco estável por categoria (para voltar a ela vindo da lista).
+  final _catNodes = <String, FocusNode>{};
+  FocusNode _catNode(String g) =>
+      _catNodes.putIfAbsent(g, () => FocusNode(debugLabel: 'cat-$g'));
+
+  static final _backKeys = {
+    LogicalKeyboardKey.escape,
+    LogicalKeyboardKey.goBack,
+    LogicalKeyboardKey.browserBack,
+  };
   late final _number = NumberEntryController(onNumber: _openNumber)
     ..addListener(() {
       if (mounted) setState(() {});
@@ -115,7 +137,98 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     _tick?.cancel();
     _number.dispose();
     _scroll?.dispose();
+    _listNode.dispose();
+    for (final n in _catNodes.values) {
+      n.dispose();
+    }
     super.dispose();
+  }
+
+  bool _inList(FocusNode? n) => n != null && n.ancestors.contains(_listNode);
+  bool _inCategories(FocusNode? n) => n != null && _catNodes.containsValue(n);
+
+  /// Entra na lista de canais pelo primeiro item visível.
+  void _enterList() {
+    void focusFirst() =>
+        _listNode.traversalDescendants.firstOrNull?.requestFocus();
+    // Vindo de → a lista já está montada; foca na hora.
+    focusFirst();
+    // Vindo de OK a categoria acabou de refiltrar: tenta de novo após o frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_inList(FocusManager.instance.primaryFocus)) focusFirst();
+    });
+  }
+
+  /// Volta para a categoria aberta.
+  void _toCategories() => _catNode(_group).requestFocus();
+
+  void _toUpTarget() => widget.upTarget?.requestFocus();
+
+  /// Faixa de categorias: ← → trocam de categoria; ↓ (ou OK) entra na
+  /// lista; ↑ sobe para a barra.
+  KeyEventResult _onCategoryKey(FocusNode node, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.arrowDown) {
+      _enterList();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowUp) {
+      _toUpTarget();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowLeft ||
+        k == LogicalKeyboardKey.arrowRight) {
+      // Nas pontas da faixa o foco não escapa para a lista.
+      final before = FocusManager.instance.primaryFocus;
+      before?.focusInDirection(
+        k == LogicalKeyboardKey.arrowLeft
+            ? TraversalDirection.left
+            : TraversalDirection.right,
+      );
+      scheduleMicrotask(() {
+        if (mounted && !_inCategories(FocusManager.instance.primaryFocus)) {
+          before?.requestFocus();
+        }
+      });
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Lista: ← (ou Voltar) volta para a categoria; → não escapa para a
+  /// prévia; ↑ no topo sobe para as categorias; ↓ segue rolando a lista.
+  KeyEventResult _onListKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (_backKeys.contains(k) || k == LogicalKeyboardKey.arrowLeft) {
+      _toCategories();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight) {
+      // Nada interativo à direita (só a prévia): não deixa o foco se perder.
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowUp) {
+      final before = FocusManager.instance.primaryFocus;
+      // Primeiro canal: vai direto à categoria aberta (subir "pela seta"
+      // cairia na categoria mais próxima e trocaria a lista).
+      final slot = before?.context
+          ?.findAncestorWidgetOfExactType<_ChannelSlot>();
+      if (slot != null && slot.index == 0) {
+        _toCategories();
+        return KeyEventResult.handled;
+      }
+      final moved = before?.focusInDirection(TraversalDirection.up) ?? false;
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        if (!moved || !_inList(FocusManager.instance.primaryFocus)) {
+          _toCategories();
+        }
+      });
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   void _open(List<Channel> visible, int index) async {
@@ -256,86 +369,123 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final wide =
         MediaQuery.sizeOf(context).width >= 900 && !UiScale.of(context).isPhone;
 
+    final list = Focus(
+      focusNode: _listNode,
+      onKeyEvent: _onListKey,
+      child: FocusTraversalGroup(
+        child: visible.isEmpty
+            ? const Center(child: Text('Nenhum canal nesta categoria'))
+            : ListView.builder(
+                key: ValueKey(group),
+                controller: group == kAllGroups ? _scroll : null,
+                padding: const EdgeInsets.fromLTRB(16, 4, 8, 16),
+                itemExtent: _rowExtent,
+                itemCount: visible.length,
+                itemBuilder: (context, i) {
+                  final c = visible[i];
+                  final fav = favKeys?.contains(channelKey(c)) ?? false;
+                  return _ChannelSlot(
+                    index: i,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: GestureDetector(
+                        onLongPress: () => _toggleFavorite(c),
+                        child: FocusableTile(
+                          autofocus: i == focusIndex,
+                          focusScale: 1.02,
+                          onFocused: () {
+                            if (_focusedPreview != c) {
+                              setState(() => _focusedPreview = c);
+                            }
+                          },
+                          onSelect: () => _open(visible, i),
+                          child: _ChannelRow(channel: c, favorite: fav),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+      ),
+    );
+
     return Scaffold(
       body: Focus(
         onKeyEvent: _onKey,
         child: Stack(
           children: [
             SafeArea(
-              child: Row(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Categorias numa faixa: a tela fica para a lista e a prévia.
                   SizedBox(
-                    width: 230,
-                    child: FocusTraversalGroup(
-                      child: ListView(
-                        padding: const EdgeInsets.all(12),
-                        children: [
-                          for (final g in groups)
-                            FocusableTile(
-                              selected: g == group,
-                              onSelect: () => setState(() => _group = g),
-                              child: _GroupRow(
-                                name: g,
-                                count: countOf(g),
-                                selected: g == group,
+                    height: 52,
+                    child: Focus(
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      onKeyEvent: _onCategoryKey,
+                      child: FocusTraversalGroup(
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                          children: [
+                            for (final g in groups)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: FocusableTile(
+                                  focusNode: _catNode(g),
+                                  selected: g == group,
+                                  focusScale: 1.05,
+                                  radius: BorderRadius.circular(20),
+                                  // A lista e a prévia acompanham o foco.
+                                  onFocused: () {
+                                    if (_group != g) {
+                                      setState(() => _group = g);
+                                    }
+                                  },
+                                  // OK entra na lista (como ↓).
+                                  onSelect: () {
+                                    setState(() => _group = g);
+                                    _enterList();
+                                  },
+                                  child: _GroupChip(
+                                    name: g,
+                                    count: countOf(g),
+                                    selected: g == group,
+                                  ),
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                   Expanded(
-                    flex: 5,
-                    child: FocusTraversalGroup(
-                      child: visible.isEmpty
-                          ? const Center(
-                              child: Text('Nenhum canal nesta categoria'),
-                            )
-                          : ListView.builder(
-                              key: ValueKey(group),
-                              controller: group == kAllGroups ? _scroll : null,
-                              padding: const EdgeInsets.all(12),
-                              itemExtent: _rowExtent,
-                              itemCount: visible.length,
-                              itemBuilder: (context, i) {
-                                final c = visible[i];
-                                final fav =
-                                    favKeys?.contains(channelKey(c)) ?? false;
-                                return _ChannelSlot(
-                                  index: i,
-                                  child: GestureDetector(
-                                    onLongPress: () => _toggleFavorite(c),
-                                    child: FocusableTile(
-                                      autofocus: i == focusIndex,
-                                      onFocused: () {
-                                        if (_focusedPreview != c) {
-                                          setState(() => _focusedPreview = c);
-                                        }
-                                      },
-                                      onSelect: () => _open(visible, i),
-                                      child: _ChannelRow(
-                                        channel: c,
-                                        favorite: fav,
-                                      ),
-                                    ),
+                    child: wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(flex: 4, child: list),
+                              Expanded(
+                                flex: 5,
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    4,
+                                    24,
+                                    12,
                                   ),
-                                );
-                              },
-                            ),
-                    ),
+                                  child: LivePreview(
+                                    channel: previewChannel,
+                                    paused: _opening,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : list,
                   ),
-                  if (wide)
-                    Expanded(
-                      flex: 4,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 28, 12),
-                        child: LivePreview(
-                          channel: previewChannel,
-                          paused: _opening,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -352,9 +502,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   }
 }
 
-/// Categoria com a contagem; a escolhida ganha a barrinha verde-água.
-class _GroupRow extends StatelessWidget {
-  const _GroupRow({
+/// Categoria na faixa, com a contagem; a escolhida fica destacada.
+class _GroupChip extends StatelessWidget {
+  const _GroupChip({
     required this.name,
     required this.count,
     required this.selected,
@@ -365,28 +515,26 @@ class _GroupRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    alignment: Alignment.center,
     decoration: BoxDecoration(
-      border: Border(
-        left: BorderSide(
-          color: selected ? Brand.accent : Colors.transparent,
-          width: 3,
-        ),
-      ),
+      color: selected
+          ? Brand.accent.withValues(alpha: 0.22)
+          : Colors.white.withValues(alpha: 0.05),
+      borderRadius: BorderRadius.circular(20),
     ),
-    padding: const EdgeInsets.fromLTRB(11, 12, 12, 12),
     child: Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: name == kFavoritesGroup
-                ? const TextStyle(color: Brand.accent)
-                : null,
+        Text(
+          name,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected || name == kFavoritesGroup ? Brand.accent : null,
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         Text(
           '$count',
           style: const TextStyle(color: Brand.textDisabled, fontSize: 12),
@@ -396,7 +544,8 @@ class _GroupRow extends StatelessWidget {
   );
 }
 
-/// Linha do canal: número, logo, nome, ★ e o programa de agora.
+/// Linha compacta do canal: número, logo, nome, ★ e o programa de agora
+/// (a barra de progresso fica na prévia).
 class _ChannelRow extends ConsumerWidget {
   const _ChannelRow({required this.channel, required this.favorite});
   final Channel channel;
@@ -409,18 +558,22 @@ class _ChannelRow extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final current = guide?.nowFor(c.url, now);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
           SizedBox(
-            width: 48,
+            width: 40,
             child: Text(
               '${c.number}',
-              style: const TextStyle(color: Brand.textSecondary),
+              style: const TextStyle(
+                color: Brand.textSecondary,
+                fontSize: 13,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ),
-          ChannelLogo(channel: c),
-          const SizedBox(width: 14),
+          ChannelLogo(channel: c, size: 34),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -433,6 +586,10 @@ class _ChannelRow extends ConsumerWidget {
                         c.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     if (favorite) ...[
@@ -441,28 +598,16 @@ class _ChannelRow extends ConsumerWidget {
                     ],
                   ],
                 ),
-                if (current != null) ...[
-                  const SizedBox(height: 2),
+                if (current != null)
                   Text(
                     current.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Brand.textSecondary,
-                      fontSize: 13,
+                      fontSize: 12,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    width: 180,
-                    child: LinearProgressIndicator(
-                      value: progressOf(current, now),
-                      minHeight: 3,
-                      color: Brand.accent,
-                      backgroundColor: Colors.white12,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

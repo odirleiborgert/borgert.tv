@@ -17,31 +17,44 @@ class MemoryStorage extends Storage {
   /// Atalho para a lista de canais.
   SavedPlaylist? playlist;
   SavedPlaylist? vod;
+  SavedPlaylist? highlights;
   String? lastChannelUrl;
   EpgGuide? epg;
 
   @override
   Future<SavedPlaylist?> loadPlaylist([
     PlaylistKind kind = PlaylistKind.channels,
-  ]) async => kind == PlaylistKind.channels ? playlist : vod;
+  ]) async => _get(kind);
+
+  SavedPlaylist? _get(PlaylistKind kind) => switch (kind) {
+    PlaylistKind.channels => playlist,
+    PlaylistKind.vod => vod,
+    PlaylistKind.highlights => highlights,
+  };
   @override
   Future<void> savePlaylist(
     SavedPlaylist p, [
     PlaylistKind kind = PlaylistKind.channels,
   ]) async {
-    if (kind == PlaylistKind.channels) {
-      playlist = p;
-    } else {
-      vod = p;
+    switch (kind) {
+      case PlaylistKind.channels:
+        playlist = p;
+      case PlaylistKind.vod:
+        vod = p;
+      case PlaylistKind.highlights:
+        highlights = p;
     }
   }
 
   @override
-  Future<bool> hasPlaylist(PlaylistKind kind) async =>
-      (kind == PlaylistKind.channels ? playlist : vod) != null;
+  Future<bool> hasPlaylist(PlaylistKind kind) async => _get(kind) != null;
 
   @override
   Future<void> removePlaylist(PlaylistKind kind) async {
+    if (kind == PlaylistKind.highlights) {
+      highlights = null;
+      return;
+    }
     if (kind == PlaylistKind.vod) {
       vod = null;
       xtreamEpisodes = {};
@@ -124,6 +137,7 @@ class MemoryStorage extends Storage {
   Future<void> clear() async {
     playlist = null;
     vod = null;
+    highlights = null;
     lastChannelUrl = null;
     epg = null;
   }

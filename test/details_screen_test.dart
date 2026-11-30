@@ -44,7 +44,8 @@ const items = [
 
 const matrixInfo = TmdbInfo(
   id: 603,
-  title: 'Matrix',
+  // Título do TMDB no idioma original: a ficha usa o nome da lista.
+  title: '黑客帝国',
   overview: 'Um hacker descobre a verdade.',
   year: 1999,
   runtime: 136,
@@ -102,6 +103,7 @@ void main() {
   testWidgets('ficha com dados do TMDB', (tester) async {
     await pump(tester, (c) => MovieDetailsScreen(movie: movie(c, 'Matrix')));
     expect(find.text('Matrix'), findsWidgets);
+    expect(find.text('黑客帝国'), findsNothing);
     expect(find.text('Um hacker descobre a verdade.'), findsOneWidget);
     expect(find.textContaining('1999'), findsWidgets);
     expect(find.textContaining('Ação, Ficção científica'), findsOneWidget);

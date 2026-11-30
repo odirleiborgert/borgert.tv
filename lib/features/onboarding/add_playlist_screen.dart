@@ -48,6 +48,7 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
   }
 
   bool get _isChannels => widget.kind == PlaylistKind.channels;
+  bool get _isHighlights => widget.kind == PlaylistKind.highlights;
 
   PlaylistNotifier get _notifier =>
       ref.read(playlistsProvider(widget.kind).notifier);
@@ -176,9 +177,11 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
                   const Center(child: BrandLogo(size: 56)),
                   const SizedBox(height: 16),
                   Text(
-                    _isChannels
-                        ? 'Lista de canais'
-                        : 'Lista de filmes e séries',
+                    switch (widget.kind) {
+                      PlaylistKind.channels => 'Lista de canais',
+                      PlaylistKind.vod => 'Lista de filmes e séries',
+                      PlaylistKind.highlights => 'Lista de destaques',
+                    },
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
@@ -191,15 +194,27 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
                               'Ela fica guardada só neste aparelho.',
                     textAlign: TextAlign.center,
                   ),
+                  if (_isHighlights) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Uma lista pequena (ex.: só os lançamentos) de onde '
+                      'saem os destaques do Início, de Filmes e de Séries.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Brand.textSecondary),
+                    ),
+                  ],
                   const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      _modeButton('Link M3U', false),
-                      const SizedBox(width: 12),
-                      _modeButton('Login Xtream', true),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
+                  // Destaques: só M3U (link ou arquivo).
+                  if (!_isHighlights) ...[
+                    Row(
+                      children: [
+                        _modeButton('Link M3U', false),
+                        const SizedBox(width: 12),
+                        _modeButton('Login Xtream', true),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                  ],
                   if (_xtream) ...[
                     _field(
                       _server,
