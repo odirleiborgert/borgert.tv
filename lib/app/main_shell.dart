@@ -11,6 +11,7 @@ import '../features/lists/lists_screen.dart';
 import '../features/live/channel_search_screen.dart';
 import '../features/live/live_screen.dart';
 import '../features/onboarding/welcome_screen.dart';
+import '../features/sports/sports_screen.dart';
 import '../features/vod/search_screen.dart';
 import '../features/vod/explore_screen.dart';
 import '../features/vod/vod_browse_screen.dart';
@@ -26,8 +27,9 @@ import 'shell_providers.dart';
 import 'ui_scale.dart';
 
 /// Abas em texto; Ajustes ([kSettingsTab]) é a engrenagem à direita.
-const kTabs = ['Início', 'Ao vivo', 'Filmes', 'Séries'];
-const kSettingsTab = 4;
+const kTabs = ['Início', 'Ao vivo', 'Filmes', 'Séries', 'Esportes'];
+const kSportsTab = 4;
+const kSettingsTab = 5;
 
 /// Barra de abas no topo + conteúdo da aba.
 class MainShell extends ConsumerStatefulWidget {
@@ -86,6 +88,12 @@ class _MainShellState extends ConsumerState<MainShell> {
         return const VodBrowseScreen(section: VodSection.movies);
       case 3:
         return const VodBrowseScreen(section: VodSection.series);
+      case kSportsTab:
+        // Os jogos só aparecem com os canais da lista onde eles passam.
+        if (ref.watch(playlistProvider).value == null) {
+          return const _NoChannels();
+        }
+        return const SportsScreen();
       default:
         return ListsScreen(upTarget: _settingsNode);
     }
