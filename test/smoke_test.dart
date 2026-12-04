@@ -12,13 +12,13 @@ void main() {
       ),
     );
     // Logotipo: "BORGERTFLIX" letra a letra (cada uma com contorno e
-    // preenchimento) + telinha com ".TV".
+    // preenchimento), sem a telinha.
     expect(Brand.wordmark, 'BORGERTFLIX');
     for (final l in ['B', 'O', 'F', 'L', 'I', 'X']) {
       expect(find.text(l), findsNWidgets(2));
     }
     expect(find.text('R'), findsNWidgets(4));
-    expect(find.text('.TV'), findsOneWidget);
+    expect(find.text('.TV'), findsNothing);
     expect(Brand.name, 'Borgertflix');
     expect(
       find.bySemanticsLabel('Borgertflix'),

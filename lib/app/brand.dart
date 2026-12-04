@@ -34,7 +34,7 @@ class Brand {
 }
 
 /// Logotipo: "BORGERTFLIX" em vermelho, letras altas e estreitas com as das
-/// pontas maiores (o nome parece curvado), seguido da telinha com ".TV".
+/// pontas maiores (o nome parece curvado).
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.size = 28});
 
@@ -43,8 +43,6 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stroke = (size * 0.09).clamp(1.5, 6.0);
-    final screenH = size * 0.95;
     const letters = Brand.wordmark;
     final mid = (letters.length - 1) / 2;
     // Bebas Neue: a maiúscula ocupa 0,7 do tamanho da fonte.
@@ -87,35 +85,6 @@ class BrandLogo extends StatelessWidget {
                   ],
                 ),
               ),
-            SizedBox(width: size * 0.22),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(height: size * 0.12),
-                Container(
-                  height: screenH,
-                  padding: EdgeInsets.symmetric(horizontal: size * 0.2),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Brand.accent, width: stroke),
-                    borderRadius: BorderRadius.circular(screenH * 0.24),
-                  ),
-                  child: Text(
-                    '.TV',
-                    style: font.copyWith(fontSize: size * 0.52 / 0.7),
-                  ),
-                ),
-                SizedBox(height: size * 0.08),
-                Container(
-                  width: size * 0.6,
-                  height: stroke,
-                  decoration: BoxDecoration(
-                    color: Brand.accent,
-                    borderRadius: BorderRadius.circular(stroke),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
       ),

@@ -173,7 +173,7 @@ void main() {
               style: TextStyle(fontFamily: 'Roboto'),
               child: Directionality(
                 textDirection: TextDirection.ltr,
-                child: BrandLogo(size: 40),
+                child: BrandLogo(size: 44),
               ),
             ),
           ),
