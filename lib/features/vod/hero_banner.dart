@@ -52,6 +52,7 @@ class HeroBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scale = UiScale.of(context);
+    final phone = scale.isPhone;
     final i = pick.info;
     final m = pick.movie, s = pick.series;
     final history = ref.watch(watchHistoryProvider).value ?? WatchHistory.empty;
@@ -77,6 +78,29 @@ class HeroBanner extends ConsumerWidget {
     void openDetails() =>
         m != null ? openMovie(context, m) : openSeries(context, s!);
 
+    final play = _Edge(
+      arrow: LogicalKeyboardKey.arrowLeft,
+      onArrow: onPrev,
+      child: FilledButton.icon(
+        style: playButtonStyle,
+        autofocus: autofocus,
+        focusNode: focusNode,
+        onPressed: () => m != null
+            ? playMovie(context, ref, m, title: title)
+            : playSeries(context, ref, s!, title: title),
+        icon: const Icon(Icons.play_arrow),
+        label: Text(resuming ? 'Continuar' : 'Assistir'),
+      ),
+    );
+    final info = _Edge(
+      arrow: LogicalKeyboardKey.arrowRight,
+      onArrow: onNext,
+      child: OutlinedButton.icon(
+        onPressed: openDetails,
+        icon: const Icon(Icons.info_outline),
+        label: Text(phone ? 'Info' : 'Mais informações'),
+      ),
+    );
     return SizedBox(
       height: heroHeight(context),
       child: Stack(
@@ -162,35 +186,20 @@ class HeroBanner extends ConsumerWidget {
                           );
                         }
                       },
-                      child: Wrap(
-                        spacing: scale(12),
-                        runSpacing: scale(8),
-                        children: [
-                          _Edge(
-                            arrow: LogicalKeyboardKey.arrowLeft,
-                            onArrow: onPrev,
-                            child: FilledButton.icon(
-                              style: playButtonStyle,
-                              autofocus: autofocus,
-                              focusNode: focusNode,
-                              onPressed: () => m != null
-                                  ? playMovie(context, ref, m, title: title)
-                                  : playSeries(context, ref, s!, title: title),
-                              icon: const Icon(Icons.play_arrow),
-                              label: Text(resuming ? 'Continuar' : 'Assistir'),
+                      // Celular: os dois lado a lado, dividindo a largura.
+                      child: phone
+                          ? Row(
+                              children: [
+                                Expanded(child: play),
+                                SizedBox(width: scale(10)),
+                                Expanded(child: info),
+                              ],
+                            )
+                          : Wrap(
+                              spacing: scale(12),
+                              runSpacing: scale(8),
+                              children: [play, info],
                             ),
-                          ),
-                          _Edge(
-                            arrow: LogicalKeyboardKey.arrowRight,
-                            onArrow: onNext,
-                            child: OutlinedButton.icon(
-                              onPressed: openDetails,
-                              icon: const Icon(Icons.info_outline),
-                              label: const Text('Mais informações'),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ],
                 ),

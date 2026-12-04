@@ -190,6 +190,11 @@ void main() {
     expect((lupa.center.dy - logo.center.dy).abs(), lessThan(4));
     expect(inicio.top, greaterThan(logo.bottom), reason: 'abas embaixo');
     expect(inicio.left, 16, reason: 'abas alinhadas com o logotipo');
+    // Botões do destaque lado a lado, com o rótulo curto.
+    final play = tester.getRect(find.text('Assistir').first);
+    final info = tester.getRect(find.text('Info').first);
+    expect((play.center.dy - info.center.dy).abs(), lessThan(2));
+    expect(info.left, greaterThan(play.right));
   });
 
   testWidgets('Ao vivo no celular: sem espaço dobrado da barra de status', (
