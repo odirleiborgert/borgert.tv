@@ -485,6 +485,7 @@ Future<void> _writePlaylistLines(
       ..remove('channels')
       ..['format'] = _playlistFormat
       ..['count'] = p.channels.length;
+    if (titles != null) header['titles'] = kTitleParserVersion;
     sink.writeln(jsonEncode(header));
     final buf = StringBuffer();
     for (var i = 0; i < p.channels.length; i++) {
@@ -546,7 +547,10 @@ Future<(SavedPlaylist, List<List<Object>>?)> _readPlaylistFile(
     );
     channels.add(c);
     if (catalog != null) {
-      var t = r.length > 9 ? decodeTitle(c.name, r[9]) : null;
+      // Títulos de um analisador antigo: lê os nomes de novo (e regrava).
+      var t = r.length > 9 && header['titles'] == kTitleParserVersion
+          ? decodeTitle(c.name, r[9])
+          : null;
       if (t == null) {
         t = parseTitle(c.name);
         if (channels.length == 1) titles = [];

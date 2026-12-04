@@ -46,6 +46,17 @@ void main() {
     );
   });
 
+  test('parêntese grudado na palavra faz parte do nome', () {
+    final t = parseTitle('(Des)encontro Perfeito (2015) [Dublado]');
+    expect(t.name, '(Des)encontro Perfeito');
+    expect(t.year, 2015);
+    expect(parseTitle('(des)conhecidos [Dublado]').name, '(des)conhecidos');
+    expect(parseTitle('Amigo(s) de Verdade').name, 'Amigo(s) de Verdade');
+    // Anotação solta entre parênteses continua saindo.
+    expect(parseTitle('Duna (Legendado)').name, 'Duna');
+    expect(parseTitle('Duna (Versão Estendida) 2021').name, 'Duna');
+  });
+
   test('número no nome não vira ano por engano', () {
     final t = parseTitle('2001 Uma Odisseia no Espaço (1968)');
     expect(t.year, 1968);

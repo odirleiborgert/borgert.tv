@@ -165,7 +165,16 @@ final _episodeRe = RegExp(
 );
 final _parenYearRe = RegExp(r'\((19\d{2}|20\d{2})\)');
 final _looseYearRe = RegExp(r'(?<![0-9])(19\d{2}|20\d{2})(?![0-9])');
-final _bracketRe = RegExp(r'\[[^\]]*\]|\([^)]*\)');
+// Parêntese grudado numa palavra é parte do nome ("(Des)encontro",
+// "Amigo(s)"); solto, é anotação ("(Legendado)") e sai.
+final _bracketRe = RegExp(
+  r'\[[^\]]*\]|(?<![\p{L}\p{N}])\([^)]*\)(?![\p{L}\p{N}])',
+  unicode: true,
+);
+
+/// Muda quando [parseTitle] passa a ler nomes de outro jeito: os títulos
+/// gravados com a lista por uma versão anterior são lidos de novo.
+const kTitleParserVersion = 2;
 
 ParsedTitle parseTitle(String raw) {
   var s = raw.trim();

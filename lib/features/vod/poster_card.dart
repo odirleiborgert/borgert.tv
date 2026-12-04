@@ -88,6 +88,8 @@ class PosterCard extends ConsumerWidget {
     final namePoster = NamePoster(name: name);
 
     final Widget picture;
+    // Capa gerada com o nome: embaixo fica só o ano/legenda (sem repetir).
+    final namedCover = image == null && !infoAsync.isLoading;
     if (image != null) {
       picture = Image.network(
         image,
@@ -154,15 +156,16 @@ class PosterCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(height: scale(8)),
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: scale(14),
-                      fontWeight: FontWeight.w600,
+                  if (!namedCover)
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: scale(14),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
                   Text(
                     caption ?? shownYear?.toString() ?? '',
                     maxLines: 1,

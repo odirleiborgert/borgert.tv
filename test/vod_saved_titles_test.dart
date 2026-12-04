@@ -121,6 +121,30 @@ void main() {
       expect(second.channels, p.channels);
     });
 
+    test('títulos lidos por um analisador antigo são lidos de novo', () async {
+      await storage.savePlaylist(p, PlaylistKind.vod);
+      await storage.loadPlaylist(PlaylistKind.vod);
+      await storage.idle;
+      // Simula o arquivo gravado pela versão antiga: sem a versão do
+      // analisador no cabeçalho e com o nome cortado ("encontro Perfeito").
+      final lines = file().readAsStringSync().split('\n');
+      lines[0] = lines[0].replaceFirst(RegExp(r',"titles":\d+'), '');
+      final i = lines.indexWhere((l) => l.contains('(Des)encontro'));
+      lines[i] = lines[i].replaceFirst(
+        RegExp(r',\[\d+,2015'),
+        ',["encontro Perfeito",2015',
+      );
+      expect(lines[i], contains('"encontro Perfeito"'));
+      file().writeAsStringSync(lines.join('\n'));
+
+      final back = await storage.loadPlaylist(PlaylistKind.vod);
+      await storage.idle;
+      final names = back!.catalog!.movies.map((m) => m.name);
+      expect(names, contains('(Des)encontro Perfeito'));
+      expect(names, isNot(contains('encontro Perfeito')));
+      expect(file().readAsStringSync(), isNot(contains('"encontro Perfeito"')));
+    });
+
     test('canais não montam catálogo', () async {
       await storage.savePlaylist(p);
       expect((await storage.loadPlaylist())!.catalog, isNull);

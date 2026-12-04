@@ -108,6 +108,21 @@ void main() {
     expect(find.text('Dark'), findsNothing);
   });
 
+  testWidgets('capa sem imagem mostra o nome uma vez só', (tester) async {
+    await pump(tester, VodSection.movies);
+    final named = find.ancestor(
+      of: find.byType(NamePoster),
+      matching: find.byType(PosterCard),
+    );
+    expect(named, findsWidgets);
+    final card = tester.widget<PosterCard>(named.first);
+    final name = card.movie!.name;
+    expect(
+      find.descendant(of: named.first, matching: find.text(name)),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('séries mostram só séries', (tester) async {
     await pump(tester, VodSection.series);
     expect(find.text('Séries | Suspense'), findsOneWidget);
