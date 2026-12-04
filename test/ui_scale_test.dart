@@ -2,6 +2,7 @@ import 'package:bbox/app/brand.dart';
 import 'package:bbox/app/theme.dart';
 import 'package:bbox/app/ui_scale.dart';
 import 'package:bbox/main.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,5 +55,38 @@ void main() {
       ),
     );
     expect(inside.isTv, isFalse, reason: 'tela de teste 800 px');
+  });
+
+  testWidgets('botão Assistir ganha o contorno vermelho com o mouse', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: FilledButton(
+            style: playButtonStyle,
+            onPressed: () {},
+            child: const Text('Assistir'),
+          ),
+        ),
+      ),
+    );
+    BorderSide? side() {
+      final m = tester.widget<Material>(
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(Material),
+        ),
+      );
+      return (m.shape! as OutlinedBorder).side;
+    }
+
+    expect(side(), BorderSide.none);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(FilledButton)));
+    await tester.pumpAndSettle();
+    expect(side()!.color, Brand.accent);
   });
 }

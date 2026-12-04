@@ -128,7 +128,8 @@ class FadeUpPageTransitionsBuilder extends PageTransitionsBuilder {
 }
 
 /// Botão principal "Assistir": branco com texto preto; com foco ganha um
-/// contorno vermelho (o branco do foco sumiria sobre o botão branco).
+/// contorno vermelho (o branco do foco sumiria sobre o botão branco). Com o
+/// mouse (Windows) o contorno aparece ao passar por cima, como o foco da TV.
 final playButtonStyle =
     FilledButton.styleFrom(
       backgroundColor: Colors.white,
@@ -146,7 +147,8 @@ final playButtonStyle =
             : Colors.white,
       ),
       side: WidgetStateProperty.resolveWith<BorderSide?>(
-        (s) => s.contains(WidgetState.focused)
+        (s) =>
+            s.contains(WidgetState.focused) || s.contains(WidgetState.hovered)
             ? const BorderSide(color: Brand.accent, width: 3)
             : BorderSide.none,
       ),
