@@ -34,7 +34,7 @@ if [ $BUILD -eq 1 ]; then
   "$ROOT/gerar_builds.sh" tvbox
 fi
 
-APK=$(ls -t "$ROOT"/plataformas/tvbox/BorgertTV-*-tvbox.apk 2>/dev/null | head -1 || true)
+APK=$(ls -t "$ROOT"/plataformas/tvbox/Borgertflix-*-tvbox.apk 2>/dev/null | head -1 || true)
 [ -n "$APK" ] || { echo "ERRO: nenhum APK em plataformas/tvbox. Rode ./gerar_builds.sh tvbox (ou use --build)." >&2; exit 1; }
 echo "APK: $(basename "$APK")"
 

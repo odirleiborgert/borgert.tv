@@ -19,9 +19,9 @@ void main() {
     }
     expect(find.text('R'), findsNWidgets(4));
     expect(find.text('.TV'), findsOneWidget);
-    expect(Brand.name, 'Borgert.TV');
+    expect(Brand.name, 'Borgertflix');
     expect(
-      find.bySemanticsLabel('Borgert.TV'),
+      find.bySemanticsLabel('Borgertflix'),
       findsOneWidget,
       reason: 'leitor de tela lê o nome inteiro',
     );

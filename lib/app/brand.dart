@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Identidade do Borgert.TV. Trocar a marca = editar só este arquivo (e theme.dart).
+/// Identidade do Borgertflix. Trocar a marca = editar só este arquivo (e theme.dart).
 class Brand {
-  static const name = 'Borgert.TV';
+  static const name = 'Borgertflix';
 
   /// Nome escrito no logotipo.
   static const wordmark = 'BORGERTFLIX';

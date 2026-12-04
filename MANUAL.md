@@ -30,17 +30,17 @@ Os arquivos ficam em `C:\dev\bbox\plataformas` (fora do git), com a versão no n
 
 ```
 plataformas\
-  windows\   BorgertTV-1.2.0-windows.zip      zip para copiar/enviar
-             BorgertTV-1.2.0\BorgertTV.exe    mesma coisa já descompactada
-  tvbox\     BorgertTV-1.2.0-tvbox.apk        32 bits (armeabi-v7a): Falcon Prime e TV Box comuns
-  celular\   BorgertTV-1.2.0-celular.apk      64 bits (arm64-v8a): celulares e TV Box mais novas
+  windows\   Borgertflix-1.2.0-windows.zip      zip para copiar/enviar
+             Borgertflix-1.2.0\Borgertflix.exe    mesma coisa já descompactada
+  tvbox\     Borgertflix-1.2.0-tvbox.apk        32 bits (armeabi-v7a): Falcon Prime e TV Box comuns
+  celular\   Borgertflix-1.2.0-celular.apk      64 bits (arm64-v8a): celulares e TV Box mais novas
 ```
 
 - Versões antigas continuam na pasta (o nome muda a cada versão).
 - O script para se a versão do `pubspec.yaml` e a do Sobre forem diferentes.
 - Leva uns 4–5 minutos para as três plataformas.
 
-**Windows:** descompacte o zip em qualquer pasta e abra `BorgertTV.exe`.
+**Windows:** descompacte o zip em qualquer pasta e abra `Borgertflix.exe`.
 
 **Celular:** copie o APK para o celular e abra (o Android pede para permitir
 "instalar apps desconhecidos" na primeira vez).

@@ -1,4 +1,4 @@
-// Gera os PNGs do ícone e do banner da TV do Borgert.TV, nas cores da marca.
+// Gera os PNGs do ícone e do banner da TV do Borgertflix, nas cores da marca.
 // Rodar: flutter test tool/render_icon_test.dart
 // Depois: dart run flutter_launcher_icons (copia para o Android); o .ico do
 // Windows e o banner da TV saem direto daqui.

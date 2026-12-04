@@ -1,10 +1,10 @@
 #!/bin/bash
-# Gera os builds de release do Borgert.TV e organiza em plataformas/:
+# Gera os builds de release do Borgertflix e organiza em plataformas/:
 #
 #   plataformas/
-#     windows/  BorgertTV-<versão>-windows.zip  (+ pasta BorgertTV-<versão>/)
-#     tvbox/    BorgertTV-<versão>-tvbox.apk     (armeabi-v7a: Falcon Prime e TV Box 32 bits)
-#     celular/  BorgertTV-<versão>-celular.apk   (arm64-v8a: celulares e TV Box 64 bits)
+#     windows/  Borgertflix-<versão>-windows.zip  (+ pasta Borgertflix-<versão>/)
+#     tvbox/    Borgertflix-<versão>-tvbox.apk     (armeabi-v7a: Falcon Prime e TV Box 32 bits)
+#     celular/  Borgertflix-<versão>-celular.apk   (arm64-v8a: celulares e TV Box 64 bits)
 #
 # uso: ./gerar_builds.sh [windows] [tvbox] [celular]   (sem argumentos: todos)
 set -euo pipefail
@@ -36,7 +36,7 @@ if [ ! -f android/key.properties ] && { want tvbox || want celular; }; then
   [[ "$r" =~ ^[sS]$ ]] || exit 1
 fi
 
-echo "== Borgert.TV $VERSION (código $CODE) =="
+echo "== Borgertflix $VERSION (código $CODE) =="
 mkdir -p "$OUT"
 
 if want tvbox || want celular; then
@@ -44,11 +44,11 @@ if want tvbox || want celular; then
   ./run.sh build apk --release --split-per-abi
   if want tvbox; then
     mkdir -p "$OUT/tvbox"
-    cp "$APKS/app-armeabi-v7a-release.apk" "$OUT/tvbox/BorgertTV-$VERSION-tvbox.apk"
+    cp "$APKS/app-armeabi-v7a-release.apk" "$OUT/tvbox/Borgertflix-$VERSION-tvbox.apk"
   fi
   if want celular; then
     mkdir -p "$OUT/celular"
-    cp "$APKS/app-arm64-v8a-release.apk" "$OUT/celular/BorgertTV-$VERSION-celular.apk"
+    cp "$APKS/app-arm64-v8a-release.apk" "$OUT/celular/Borgertflix-$VERSION-celular.apk"
   fi
 fi
 
@@ -56,13 +56,13 @@ if want windows; then
   echo "-> Windows"
   ./run.sh build windows --release
   REL="$ROOT/build/windows/x64/runner/Release"
-  [ -f "$REL/BorgertTV.exe" ] || { echo "ERRO: $REL/BorgertTV.exe não foi gerado" >&2; exit 1; }
-  DEST="$OUT/windows/BorgertTV-$VERSION"
+  [ -f "$REL/Borgertflix.exe" ] || { echo "ERRO: $REL/Borgertflix.exe não foi gerado" >&2; exit 1; }
+  DEST="$OUT/windows/Borgertflix-$VERSION"
   rm -rf "$DEST"
   mkdir -p "$DEST"
   cp -r "$REL/." "$DEST/"
-  # Zip com a pasta dentro (descompactou, abriu o BorgertTV.exe).
-  python3 - "$OUT/windows" "BorgertTV-$VERSION" "BorgertTV-$VERSION-windows.zip" <<'PY'
+  # Zip com a pasta dentro (descompactou, abriu o Borgertflix.exe).
+  python3 - "$OUT/windows" "Borgertflix-$VERSION" "Borgertflix-$VERSION-windows.zip" <<'PY'
 import os, sys, zipfile
 base, folder, name = sys.argv[1:4]
 with zipfile.ZipFile(os.path.join(base, name), 'w', zipfile.ZIP_DEFLATED) as z:
@@ -75,4 +75,4 @@ fi
 
 echo
 echo "Pronto: $OUT  (C:\\dev\\bbox\\plataformas)"
-find "$OUT" -maxdepth 2 -type f -name "BorgertTV-$VERSION*" -printf '  %P  (%s bytes)\n' | sort
+find "$OUT" -maxdepth 2 -type f -name "Borgertflix-$VERSION*" -printf '  %P  (%s bytes)\n' | sort
