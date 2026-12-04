@@ -21,32 +21,46 @@ class MainActivity : FlutterActivity() {
                     "isTv" -> result.success(isTv())
                     // Sair = ir para o fundo: o Flutter (e a lista carregada) fica vivo.
                     "moveToBack" -> result.success(moveTaskToBack(true))
+                    // Vídeo na tela: esconde também a barra de status.
+                    "videoFullscreen" -> {
+                        videoFullscreen = call.arguments == true
+                        hideSystemBars()
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
     }
 
+    private var videoFullscreen = false
+
     // Esconde os botões de navegação do rodapé (voltar, início, recentes); a
-    // barra de status fica. Arrastar da borda de baixo mostra os botões por
+    // barra de status fica, menos com vídeo na tela. Arrastar da borda de baixo mostra os botões por
     // um instante. Reaplica ao voltar o foco (teclado, diálogos, outro app).
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideNavigationBar()
+        if (hasFocus) hideSystemBars()
     }
 
-    private fun hideNavigationBar() {
+    private fun hideSystemBars() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.insetsController?.let {
                 it.hide(WindowInsets.Type.navigationBars())
+                if (videoFullscreen) {
+                    it.hide(WindowInsets.Type.statusBars())
+                } else {
+                    it.show(WindowInsets.Type.statusBars())
+                }
                 it.systemBarsBehavior =
                     WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
         } else {
+            var flags = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            if (videoFullscreen) flags = flags or View.SYSTEM_UI_FLAG_FULLSCREEN
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            window.decorView.systemUiVisibility = flags
         }
     }
 

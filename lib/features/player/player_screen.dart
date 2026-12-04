@@ -97,6 +97,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    videoOnScreen(true);
     _tracker.addListener(_onTrackerChange);
     // Pega o Storage uma vez: usar ref depois de await pode cair num widget
     // já desmontado (Esc durante a abertura do canal).
@@ -348,6 +349,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _tracker.dispose();
     _detach();
     if (_fullscreen) WindowFullscreen.player(false);
+    videoOnScreen(false);
     _keysFocus.dispose();
     super.dispose();
   }

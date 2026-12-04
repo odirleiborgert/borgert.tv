@@ -62,6 +62,17 @@ class OpenPlayers {
 
 const _device = MethodChannel('bbox/device');
 
+int _videosOnScreen = 0;
+
+/// Vídeo na tela (Android): esconde também a barra de status; ao sair do
+/// último player ela volta. Os botões do rodapé ficam sempre escondidos.
+void videoOnScreen(bool on) {
+  _videosOnScreen = (_videosOnScreen + (on ? 1 : -1)).clamp(0, 1 << 20);
+  _device
+      .invokeMethod<void>('videoFullscreen', _videosOnScreen > 0)
+      .catchError((_) {}); // fora do Android não há canal
+}
+
 /// Fecha o app liberando antes os players (senão o mpv derruba o processo).
 /// No Android só manda o app para o fundo: a lista já carregada continua na
 /// memória e abrir de novo é na hora (fechar de verdade obrigaria a carregar
