@@ -28,6 +28,10 @@ Future<void> loadRoboto() async {
     loader.addFont(Future.value(ByteData.view(b.buffer)));
   }
   await loader.load();
+  final bebas = FontLoader('BebasNeue');
+  final b = File('assets/fonts/BebasNeue-Regular.ttf').readAsBytesSync();
+  bebas.addFont(Future.value(ByteData.view(b.buffer)));
+  await bebas.load();
 }
 
 /// Telinha com "B": contorno vermelho, letra branca, pezinho vermelho.
@@ -169,7 +173,7 @@ void main() {
               style: TextStyle(fontFamily: 'Roboto'),
               child: Directionality(
                 textDirection: TextDirection.ltr,
-                child: BrandLogo(size: 64),
+                child: BrandLogo(size: 40),
               ),
             ),
           ),

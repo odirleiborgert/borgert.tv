@@ -542,7 +542,7 @@ class _Choices<T> extends StatelessWidget {
 }
 
 /// Versão mostrada em Sobre (igual ao pubspec.yaml).
-const kAppVersion = '1.3.4';
+const kAppVersion = '1.4.0';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 

@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 class Brand {
   static const name = 'Borgert.TV';
 
+  /// Nome escrito no logotipo.
+  static const wordmark = 'BORGERTFLIX';
+
   // Cores
   static const accent = Color(0xFFE50914); // vermelho
   static const accentDark = Color(0xFFB20710); // vermelho escuro do degradê
@@ -30,17 +33,28 @@ class Brand {
   static const normal = Duration(milliseconds: 220);
 }
 
-/// Logotipo: "Borgert" seguido de uma telinha com ".TV" dentro.
+/// Logotipo: "BORGERTFLIX" em vermelho, letras altas e estreitas com as das
+/// pontas maiores (o nome parece curvado), seguido da telinha com ".TV".
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.size = 28});
 
-  /// Altura das letras do nome.
+  /// Altura das letras do nome (no meio; as das pontas crescem um pouco).
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final stroke = (size * 0.09).clamp(1.5, 6.0);
     final screenH = size * 0.95;
+    const letters = Brand.wordmark;
+    final mid = (letters.length - 1) / 2;
+    // Bebas Neue: a maiúscula ocupa 0,7 do tamanho da fonte.
+    final font = TextStyle(
+      fontFamily: 'BebasNeue',
+      fontSize: size / 0.7,
+      height: 1,
+      letterSpacing: size * 0.03,
+      color: Brand.accent,
+    );
     // Encolhe quando não cabe (celular estreito); nunca aumenta.
     return Semantics(
       label: Brand.name,
@@ -51,17 +65,29 @@ class BrandLogo extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(
-              'Borgert',
-              style: TextStyle(
-                fontSize: size,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -size * 0.04,
-                color: Brand.textPrimary,
-                height: 1,
+            for (var i = 0; i < letters.length; i++)
+              Transform.scale(
+                scaleX: 1,
+                scaleY: 1 + 0.16 * ((i - mid) / mid) * ((i - mid) / mid),
+                // Contorno da mesma cor engrossa a letra (traço do Netflix).
+                child: Stack(
+                  children: [
+                    Text(
+                      letters[i],
+                      style: font.copyWith(
+                        color: null,
+                        foreground: Paint()
+                          ..color = Brand.accent
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = size * 0.03
+                          ..strokeJoin = StrokeJoin.miter,
+                      ),
+                    ),
+                    Text(letters[i], style: font),
+                  ],
+                ),
               ),
-            ),
-            SizedBox(width: size * 0.18),
+            SizedBox(width: size * 0.22),
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -76,12 +102,7 @@ class BrandLogo extends StatelessWidget {
                   ),
                   child: Text(
                     '.TV',
-                    style: TextStyle(
-                      fontSize: size * 0.5,
-                      fontWeight: FontWeight.w900,
-                      color: Brand.textPrimary,
-                      height: 1,
-                    ),
+                    style: font.copyWith(fontSize: size * 0.52 / 0.7),
                   ),
                 ),
                 SizedBox(height: size * 0.08),

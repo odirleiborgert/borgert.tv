@@ -11,8 +11,13 @@ void main() {
         child: BboxApp(home: Scaffold(body: BrandLogo())),
       ),
     );
-    // Logotipo D: "Borgert" + telinha com ".TV".
-    expect(find.text('Borgert'), findsOneWidget);
+    // Logotipo: "BORGERTFLIX" letra a letra (cada uma com contorno e
+    // preenchimento) + telinha com ".TV".
+    expect(Brand.wordmark, 'BORGERTFLIX');
+    for (final l in ['B', 'O', 'F', 'L', 'I', 'X']) {
+      expect(find.text(l), findsNWidgets(2));
+    }
+    expect(find.text('R'), findsNWidgets(4));
     expect(find.text('.TV'), findsOneWidget);
     expect(Brand.name, 'Borgert.TV');
     expect(
