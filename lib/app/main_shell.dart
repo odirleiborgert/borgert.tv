@@ -190,7 +190,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                       : const LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0xB30A0D12), Color(0x000A0D12)],
+                          colors: [Color(0xCC141414), Brand.backgroundClear],
                         ),
                 ),
                 child: SafeArea(
@@ -352,25 +352,13 @@ class _SettingsButton extends StatelessWidget {
       focusNode: focusNode,
       onSelect: onSelect,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(scale(8), scale(8), scale(8), scale(3)),
+        padding: EdgeInsets.all(scale(8)),
         child: Tooltip(
           message: 'Ajustes',
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                active ? Icons.settings : Icons.settings_outlined,
-                size: scale(26),
-                color: active ? Brand.accent : Brand.textPrimary,
-              ),
-              const SizedBox(height: 3),
-              AnimatedContainer(
-                duration: Brand.fast,
-                height: 2,
-                width: active ? scale(18) : 0,
-                color: Brand.accent,
-              ),
-            ],
+          child: Icon(
+            active ? Icons.settings : Icons.settings_outlined,
+            size: scale(26),
+            color: active ? Brand.textPrimary : Brand.textSecondary,
           ),
         ),
       ),
@@ -401,25 +389,13 @@ class _TabLabel extends StatelessWidget {
             horizontal: scale.isPhone ? 8 : scale(12),
             vertical: scale(6),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                text,
-                style: TextStyle(
-                  fontSize: scale(15),
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-                  color: active ? Brand.textPrimary : Brand.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 3),
-              AnimatedContainer(
-                duration: Brand.fast,
-                height: 2,
-                width: active ? scale(18) : 0,
-                color: Brand.accent,
-              ),
-            ],
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: scale(15),
+              fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+              color: active ? Brand.textPrimary : Brand.textSecondary,
+            ),
           ),
         ),
       ),

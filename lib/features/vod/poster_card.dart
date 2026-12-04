@@ -12,8 +12,8 @@ import '../../widgets/shimmer.dart';
 
 const kPosterWidth = 150.0;
 const kPosterHeight = 225.0;
-const kWideWidth = 300.0;
-const kWideHeight = 169.0;
+const kWideWidth = 200.0;
+const kWideHeight = 113.0;
 
 /// Espaço do nome/legenda abaixo da imagem + folga para a capa crescer.
 const _below = 52.0;
@@ -25,7 +25,8 @@ double posterRowHeight(BuildContext context, {bool wide = false}) {
   return (wide ? kWideHeight : kPosterHeight) * f + _below * f + _growRoom;
 }
 
-/// Capa de filme ou série (vertical) ou cartão largo 16:9 (Continuar).
+/// Capa de filme ou série: vertical (grades) ou cartão largo 16:9 (fileiras,
+/// no estilo das plataformas de streaming).
 /// Pede os dados ao TMDB só quando aparece na tela.
 class PosterCard extends ConsumerWidget {
   const PosterCard.movie({
@@ -63,7 +64,7 @@ class PosterCard extends ConsumerWidget {
   /// Delete/Backspace/menu ou clique longo.
   final VoidCallback? onRemove;
 
-  /// Cartão 16:9 com a imagem de fundo (Continuar assistindo).
+  /// Cartão 16:9 com a imagem de fundo (fileiras).
   final bool wide;
 
   @override
@@ -78,7 +79,7 @@ class PosterCard extends ConsumerWidget {
         : ref.watch(seriesInfoProvider(sr!.key));
     final TmdbInfo? info = infoAsync.value;
     final image = wide
-        ? (info?.backdropUrl ?? info?.posterUrl)
+        ? (info?.backdropUrl ?? info?.posterUrl ?? logo)
         : (info?.posterUrl ?? logo);
     final shownYear = year ?? info?.year;
     final w = (wide ? kWideWidth : kPosterWidth) * scale.factor;
@@ -209,7 +210,7 @@ class NamePoster extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Brand.surfaceHigh, Color(0xFF0E2A33)],
+        colors: [Brand.surfaceHigh, Color(0xFF3A0A0D)],
       ),
     ),
     child: Text(

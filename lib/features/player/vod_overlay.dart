@@ -635,7 +635,7 @@ class _TimelineState extends State<_Timeline> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: _focused ? Brand.accent : Colors.transparent,
+          color: _focused ? Colors.white : Colors.transparent,
           width: 2,
         ),
       ),

@@ -214,11 +214,11 @@ void main() {
     );
     expect(find.text('Continuar assistindo'), findsOneWidget);
     expect(find.text('Favoritos'), findsOneWidget);
-    final wide = tester
-        .widgetList<PosterCard>(find.byType(PosterCard))
-        .where((c) => c.wide);
-    expect(wide.length, 1, reason: 'Continuar usa cartão 16:9');
-    expect(wide.single.movie!.name, 'Sintel');
+    final cards = tester.widgetList<PosterCard>(find.byType(PosterCard));
+    expect(cards.every((c) => c.wide), isTrue, reason: 'fileiras em 16:9');
+    final cont = cards.where((c) => c.progress != null);
+    expect(cont.length, 1, reason: 'só o Continuar tem progresso');
+    expect(cont.single.movie!.name, 'Sintel');
     final continueY = tester.getTopLeft(find.text('Continuar assistindo')).dy;
     expect(continueY, lessThan(tester.getTopLeft(find.text('Favoritos')).dy));
     await tester.tap(find.widgetWithText(PosterCard, 'Sintel').first);

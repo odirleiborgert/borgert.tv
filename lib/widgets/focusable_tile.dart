@@ -32,7 +32,7 @@ class FocusableTile extends StatefulWidget {
   final double focusScale;
   final BorderRadius? radius;
 
-  /// Fundo verde-água suave com foco (capas não usam: só borda e sombra).
+  /// Fundo claro suave com foco (capas não usam: só borda e sombra).
   final bool showBackground;
 
   @override
@@ -84,13 +84,13 @@ class _FocusableTileState extends State<FocusableTile> {
             duration: Brand.fast,
             decoration: BoxDecoration(
               color: _focused && widget.showBackground
-                  ? Brand.accent.withValues(alpha: 0.14)
+                  ? Colors.white.withValues(alpha: 0.12)
                   : widget.selected
                   ? Colors.white.withValues(alpha: 0.06)
                   : Colors.transparent,
               borderRadius: widget.radius ?? BorderRadius.circular(10),
               border: Border.all(
-                color: _focused ? Brand.accent : Colors.transparent,
+                color: _focused ? Colors.white : Colors.transparent,
                 width: UiScale.of(context).isTv ? 3 : 2,
               ),
               boxShadow: _focused

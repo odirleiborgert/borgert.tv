@@ -23,12 +23,12 @@ void main() {
     expect(UiScale.resolve(width: 400, tvDevice: false).isPhone, isTrue);
   });
 
-  test('tema com a identidade verde-água', () {
+  test('tema com a identidade vermelha', () {
     final t = buildTheme();
-    expect(t.colorScheme.primary, const Color(0xFF00D9A3));
-    expect(t.colorScheme.onPrimary, const Color(0xFF04121C));
-    expect(t.scaffoldBackgroundColor, const Color(0xFF0A0D12));
-    expect(Brand.accent, const Color(0xFF00D9A3));
+    expect(t.colorScheme.primary, const Color(0xFFE50914));
+    expect(t.colorScheme.onPrimary, const Color(0xFFFFFFFF));
+    expect(t.scaffoldBackgroundColor, const Color(0xFF141414));
+    expect(Brand.accent, const Color(0xFFE50914));
   });
 
   testWidgets('sem escopo vale 1.0; o app fornece a escala', (tester) async {

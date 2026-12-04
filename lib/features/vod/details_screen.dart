@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
+import '../../app/theme.dart';
 import '../../app/ui_scale.dart';
 import '../../app/vod_providers.dart';
 import '../../app/watch_providers.dart';
@@ -379,8 +380,8 @@ class _DetailsScaffold extends StatelessWidget {
                         begin: Alignment.topRight,
                         end: Alignment.bottomLeft,
                         colors: [
-                          Color(0x4400D9A3),
-                          Color(0x220077B6),
+                          Color(0x44E50914),
+                          Color(0x22B20710),
                           Brand.background,
                         ],
                       ),
@@ -462,6 +463,7 @@ class _DetailsScaffold extends StatelessWidget {
                             children: [
                               if (resumeLabel != null)
                                 FilledButton.icon(
+                                  style: playButtonStyle,
                                   autofocus: true,
                                   onPressed: onResume,
                                   icon: const Icon(Icons.play_arrow),
@@ -470,6 +472,9 @@ class _DetailsScaffold extends StatelessWidget {
                               (resumeLabel == null
                                   ? FilledButton.icon
                                   : OutlinedButton.icon)(
+                                style: resumeLabel == null
+                                    ? playButtonStyle
+                                    : null,
                                 autofocus: resumeLabel == null,
                                 onPressed: onPlay,
                                 icon: Icon(

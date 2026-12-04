@@ -5,15 +5,18 @@ class Brand {
   static const name = 'Borgert.TV';
 
   // Cores
-  static const accent = Color(0xFF00D9A3); // verde-água
-  static const accentDark = Color(0xFF0077B6); // azul do degradê
-  static const onAccent = Color(0xFF04121C); // texto sobre o verde
-  static const background = Color(0xFF0A0D12);
-  static const surface = Color(0xFF141922);
-  static const surfaceHigh = Color(0xFF1C232E);
+  static const accent = Color(0xFFE50914); // vermelho
+  static const accentDark = Color(0xFFB20710); // vermelho escuro do degradê
+  static const onAccent = Color(0xFFFFFFFF); // texto sobre o vermelho
+  static const background = Color(0xFF141414); // preto-grafite
+  static const surface = Color(0xFF1F1F1F);
+  static const surfaceHigh = Color(0xFF2B2B2B);
   static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0xFFA9B4C2);
-  static const textDisabled = Color(0xFF5C6675);
+  static const textSecondary = Color(0xFFB3B3B3);
+  static const textDisabled = Color(0xFF6D6D6D);
+
+  /// Fundo transparente (degradês que somem sobre o fundo).
+  static const backgroundClear = Color(0x00141414);
 
   static const accentGradient = LinearGradient(
     begin: Alignment.topLeft,

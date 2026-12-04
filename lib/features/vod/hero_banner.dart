@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
+import '../../app/theme.dart';
 import '../../app/hero_provider.dart';
 import '../../app/shell_providers.dart';
 import '../../app/ui_scale.dart';
@@ -91,8 +92,8 @@ class HeroBanner extends ConsumerWidget {
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                   colors: [
-                    Color(0x5500D9A3),
-                    Color(0x330077B6),
+                    Color(0x55E50914),
+                    Color(0x33B20710),
                     Brand.background,
                   ],
                 ),
@@ -170,6 +171,7 @@ class HeroBanner extends ConsumerWidget {
                             arrow: LogicalKeyboardKey.arrowLeft,
                             onArrow: onPrev,
                             child: FilledButton.icon(
+                              style: playButtonStyle,
                               autofocus: autofocus,
                               focusNode: focusNode,
                               onPressed: () => m != null

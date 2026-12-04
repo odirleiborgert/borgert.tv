@@ -127,8 +127,33 @@ class FadeUpPageTransitionsBuilder extends PageTransitionsBuilder {
   }
 }
 
+/// Botão principal "Assistir": branco com texto preto; com foco ganha um
+/// contorno vermelho (o branco do foco sumiria sobre o botão branco).
+final playButtonStyle =
+    FilledButton.styleFrom(
+      backgroundColor: Colors.white,
+      foregroundColor: Colors.black,
+      textStyle: const TextStyle(fontWeight: FontWeight.w800),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Brand.radius),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    ).copyWith(
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (s) =>
+            s.contains(WidgetState.focused) || s.contains(WidgetState.hovered)
+            ? const Color(0xFFE6E6E6)
+            : Colors.white,
+      ),
+      side: WidgetStateProperty.resolveWith<BorderSide?>(
+        (s) => s.contains(WidgetState.focused)
+            ? const BorderSide(color: Brand.accent, width: 3)
+            : BorderSide.none,
+      ),
+    );
+
 /// Botão com foco (controle remoto): contorno branco bem visível — o tom
-/// verde-água do foco some sobre o botão verde-água.
+/// vermelho do foco some sobre o botão vermelho.
 final _focusRing = WidgetStateProperty.resolveWith<BorderSide?>(
   (states) => states.contains(WidgetState.focused)
       ? const BorderSide(color: Colors.white, width: 3)

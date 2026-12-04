@@ -113,6 +113,7 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
       if (favs.isNotEmpty)
         PosterRow(
           title: 'Favoritos',
+          wide: true,
           children: [for (final f in favs) favoriteCard(context, f)],
         ),
     ];
@@ -166,18 +167,22 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
   /// Fileira de um grupo (até 30 capas + "Ver todos").
   Widget _groupRow(VodCatalog c, List<String> groups, int i) {
     final g = groups[i];
-    final cards = _movies
-        ? [for (final m in c.moviesIn(g)) _movieCard(m)]
-        : [for (final s in c.seriesIn(g)) _seriesCard(s)];
+    // Fileira em cartões 16:9; a grade do "Ver todos" em capas verticais.
+    List<Widget> cards({required bool wide}) => _movies
+        ? [for (final m in c.moviesIn(g)) _movieCard(m, wide: wide)]
+        : [for (final s in c.seriesIn(g)) _seriesCard(s, wide: wide)];
+    final row = cards(wide: true);
     return PosterRow(
       title: g,
+      wide: true,
       children: [
-        ...cards.take(_rowLimit),
-        if (cards.length > _rowLimit)
+        ...row.take(_rowLimit),
+        if (row.length > _rowLimit)
           _SeeAll(
             onSelect: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => _GroupScreen(title: g, children: cards),
+                builder: (_) =>
+                    _GroupScreen(title: g, children: cards(wide: false)),
               ),
             ),
           ),
@@ -185,13 +190,15 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
     );
   }
 
-  Widget _movieCard(VodMovie m) => PosterCard.movie(
+  Widget _movieCard(VodMovie m, {bool wide = false}) => PosterCard.movie(
+    wide: wide,
     key: ValueKey(m.key),
     movie: m,
     onSelect: () => openMovie(context, m),
   );
 
-  Widget _seriesCard(VodSeries s) => PosterCard.series(
+  Widget _seriesCard(VodSeries s, {bool wide = false}) => PosterCard.series(
+    wide: wide,
     key: ValueKey(s.key),
     series: s,
     onSelect: () => openSeries(context, s),
@@ -212,8 +219,8 @@ class _SeeAll extends StatelessWidget {
         focusScale: 1.08,
         radius: BorderRadius.circular(Brand.radius),
         child: Container(
-          width: kPosterWidth * f,
-          height: kPosterHeight * f,
+          width: kWideWidth * f,
+          height: kWideHeight * f,
           decoration: BoxDecoration(
             color: Brand.surface,
             borderRadius: BorderRadius.circular(Brand.radius),

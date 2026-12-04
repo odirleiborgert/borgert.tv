@@ -78,6 +78,7 @@ class HomeScreen extends ConsumerWidget {
       if (favs.isNotEmpty)
         PosterRow(
           title: 'Favoritos',
+          wide: true,
           children: [for (final f in favs) favoriteCard(context, f)],
         ),
       ?channels,

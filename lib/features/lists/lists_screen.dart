@@ -542,7 +542,7 @@ class _Choices<T> extends StatelessWidget {
 }
 
 /// Versão mostrada em Sobre (igual ao pubspec.yaml).
-const kAppVersion = '1.2.1';
+const kAppVersion = '1.3.0';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -550,7 +550,9 @@ String _two(int n) => n.toString().padLeft(2, '0');
 (String, Color)? _freshness(SavedPlaylist p, DateTime now) {
   if (p.isFile) return null;
   final age = now.difference(p.updatedAt);
-  if (age < const Duration(hours: 24)) return ('● em dia', Brand.accent);
+  if (age < const Duration(hours: 24)) {
+    return ('● em dia', const Color(0xFF46D369));
+  }
   final days = age.inDays;
   return (
     '● atualizada há $days ${days == 1 ? 'dia' : 'dias'}',

@@ -82,7 +82,7 @@ class _PosterRowState extends State<PosterRow> {
           padding: EdgeInsets.fromLTRB(scale(40), scale(14), scale(40), 0),
           child: Text(
             widget.title,
-            style: TextStyle(fontSize: scale(19), fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: scale(17), fontWeight: FontWeight.w700),
           ),
         ),
         SizedBox(
@@ -129,14 +129,16 @@ Widget continueCard(BuildContext context, WidgetRef ref, ContinueItem item) =>
         ),
     };
 
-/// Capa de favorito (filme ou série): abre a ficha.
+/// Cartão de favorito (filme ou série, 16:9): abre a ficha.
 Widget favoriteCard(BuildContext context, Object item) => switch (item) {
   VodMovie m => PosterCard.movie(
+    wide: true,
     key: ValueKey('f:${m.key}'),
     movie: m,
     onSelect: () => openMovie(context, m),
   ),
   VodSeries s => PosterCard.series(
+    wide: true,
     key: ValueKey('f:${s.key}'),
     series: s,
     onSelect: () => openSeries(context, s),

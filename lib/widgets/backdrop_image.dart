@@ -43,9 +43,9 @@ class BackdropImage extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  Color(0xF00A0D12),
-                  Color(0x990A0D12),
-                  Color(0x000A0D12),
+                  Color(0xF0141414),
+                  Color(0x99141414),
+                  Brand.backgroundClear,
                 ],
                 stops: [0, 0.45, 0.8],
               ),
@@ -56,7 +56,7 @@ class BackdropImage extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.bottomCenter,
               end: Alignment.topCenter,
-              colors: [Brand.background, Color(0x000A0D12)],
+              colors: [Brand.background, Brand.backgroundClear],
               stops: [0, 0.45],
             ),
           ),
