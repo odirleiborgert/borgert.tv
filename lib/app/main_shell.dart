@@ -250,7 +250,11 @@ class _MainShellState extends ConsumerState<MainShell> {
                                   padding: EdgeInsets.all(scale(8)),
                                   child: Tooltip(
                                     message: 'Buscar canais',
-                                    child: Icon(Icons.search, size: scale(26)),
+                                    child: Icon(
+                                      Icons.search,
+                                      size: scale(26),
+                                      shadows: _iconShadow,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -284,7 +288,11 @@ class _MainShellState extends ConsumerState<MainShell> {
                                   padding: EdgeInsets.all(scale(8)),
                                   child: Tooltip(
                                     message: 'Filtrar e ordenar',
-                                    child: Icon(Icons.tune, size: scale(26)),
+                                    child: Icon(
+                                      Icons.tune,
+                                      size: scale(26),
+                                      shadows: _iconShadow,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -295,7 +303,11 @@ class _MainShellState extends ConsumerState<MainShell> {
                                   padding: EdgeInsets.all(scale(8)),
                                   child: Tooltip(
                                     message: 'Buscar',
-                                    child: Icon(Icons.search, size: scale(26)),
+                                    child: Icon(
+                                      Icons.search,
+                                      size: scale(26),
+                                      shadows: _iconShadow,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -355,11 +367,7 @@ class _SettingsButton extends StatelessWidget {
         padding: EdgeInsets.all(scale(8)),
         child: Tooltip(
           message: 'Ajustes',
-          child: Icon(
-            active ? Icons.settings : Icons.settings_outlined,
-            size: scale(26),
-            color: active ? Brand.textPrimary : Brand.textSecondary,
-          ),
+          child: Icon(Icons.settings, size: scale(26), shadows: _iconShadow),
         ),
       ),
     );
@@ -424,3 +432,7 @@ class _NoChannels extends StatelessWidget {
     ),
   );
 }
+
+/// Sombra leve para os ícones da barra continuarem visíveis sobre imagens
+/// claras do destaque.
+const _iconShadow = [Shadow(color: Color(0x99000000), blurRadius: 6)];

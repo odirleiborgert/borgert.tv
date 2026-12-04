@@ -1,120 +1,190 @@
-// Gera os PNGs do ícone e do banner do Bbox.
+// Gera os PNGs do ícone e do banner da TV do Borgert.TV, nas cores da marca.
 // Rodar: flutter test tool/render_icon_test.dart
+// Depois: dart run flutter_launcher_icons (copia para o Android); o .ico do
+// Windows e o banner da TV saem direto daqui.
 import 'dart:io';
-import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:bbox/app/brand.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
 
-const accent = Color(0xFF00D9A3);
-const accentDark = Color(0xFF0077B6);
-const ink = Color(0xFF04121C);
+/// Fonte Roboto do cache do Flutter, a mesma que o Android usa no app.
+Future<void> loadRoboto() async {
+  final root = Platform.environment['FLUTTER_ROOT'] ?? r'C:\dev\flutter';
+  final dir = '$root/bin/cache/artifacts/material_fonts';
+  final loader = FontLoader('Roboto');
+  for (final f in [
+    'roboto-black.ttf',
+    'roboto-bold.ttf',
+    'roboto-regular.ttf',
+  ]) {
+    final file = File('$dir/$f');
+    expect(file.existsSync(), isTrue, reason: file.path);
+    final b = file.readAsBytesSync();
+    loader.addFont(Future.value(ByteData.view(b.buffer)));
+  }
+  await loader.load();
+}
 
-/// "b" geométrico: haste arredondada + anel. [box] = área do glifo.
-void drawB(Canvas c, Rect box, Color color) {
-  final w = box.width * 0.27; // espessura do traço
-  final p = Paint()..color = color;
-  final ringR = box.width * 0.34;
-  final center = Offset(box.left + w / 2 + ringR, box.bottom - ringR - w / 2);
-  // haste
+/// Telinha com "B": contorno vermelho, letra branca, pezinho vermelho.
+/// [box] é o quadrado onde o desenho cabe inteiro.
+void drawTv(Canvas c, Rect box) {
+  final u = box.width / 112; // medidas do desenho em 112 unidades
+  final stroke = 9 * u;
+  final screen = Rect.fromLTWH(
+    box.left,
+    box.top + 6 * u,
+    112 * u,
+    82 * u,
+  ).deflate(stroke / 2);
+  c.drawRRect(
+    RRect.fromRectAndRadius(screen, Radius.circular(16 * u)),
+    Paint()
+      ..color = Brand.accent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke,
+  );
   c.drawRRect(
     RRect.fromRectAndRadius(
-      Rect.fromLTWH(box.left, box.top, w, box.height),
-      Radius.circular(w / 2),
+      Rect.fromLTWH(box.left + 30 * u, box.top + 100 * u, 52 * u, stroke),
+      Radius.circular(stroke / 2),
     ),
-    p,
+    Paint()..color = Brand.accent,
   );
-  // anel
-  c.drawCircle(
-    center,
-    ringR,
-    Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w,
-  );
+  final tp = TextPainter(
+    text: TextSpan(
+      text: 'B',
+      style: TextStyle(
+        fontFamily: 'Roboto',
+        fontWeight: FontWeight.w900,
+        fontSize: 52 * u,
+        height: 1,
+        color: Colors.white,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  tp.paint(c, screen.center - Offset(tp.width / 2, tp.height / 2));
 }
 
-void drawO(Canvas c, Rect box, Color color) {
-  final w = box.width * 0.27;
-  final r = box.width * 0.34;
-  c.drawCircle(
-    Offset(box.left + w / 2 + r, box.bottom - r - w / 2),
-    r,
-    Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w,
-  );
-}
-
-void drawX(Canvas c, Rect box, Color color) {
-  final w = box.width * 0.27;
-  final r = box.width * 0.34;
-  final size = 2 * r + w;
-  final sq = Rect.fromLTWH(box.left, box.bottom - size, size, size).deflate(w / 2);
-  final p = Paint()
-    ..color = color
-    ..strokeWidth = w
-    ..strokeCap = StrokeCap.round;
-  c.drawLine(sq.topLeft, sq.bottomRight, p);
-  c.drawLine(sq.bottomLeft, sq.topRight, p);
-}
-
-Paint gradientPaint(Rect r) => Paint()
-  ..shader = ui.Gradient.linear(r.topLeft, r.bottomRight, [accent, accentDark]);
-
-Future<void> save(int w, int h, void Function(Canvas) paint, String path) async {
+Future<Uint8List> png(int w, int h, void Function(Canvas) paint) async {
   final rec = ui.PictureRecorder();
   paint(Canvas(rec));
   final img = await rec.endRecording().toImage(w, h);
   final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-  File(path).writeAsBytesSync(bytes!.buffer.asUint8List());
-  expect(img.width, w);
-  expect(img.height, h);
+  return bytes!.buffer.asUint8List();
 }
 
-/// Glifo centralizado opticamente em [area].
-Rect glyphBox(Rect area, double scale) {
-  final h = area.height * scale;
-  final wGlyph = h * 0.62;
-  return Rect.fromCenter(center: area.center.translate(h * 0.02, 0), width: wGlyph, height: h);
+Future<void> save(
+  int w,
+  int h,
+  void Function(Canvas) paint,
+  String path,
+) async => File(path).writeAsBytesSync(await png(w, h, paint));
+
+/// Ícone completo de [s] pixels: fundo grafite arredondado e a telinha.
+void drawIcon(Canvas c, double s) {
+  final full = Rect.fromLTWH(0, 0, s, s);
+  c.drawRRect(
+    RRect.fromRectAndRadius(full, Radius.circular(s * 0.22)),
+    Paint()..color = Brand.background,
+  );
+  drawTv(
+    c,
+    Rect.fromCenter(center: full.center, width: s * 0.6, height: s * 0.6),
+  );
+}
+
+/// .ico do Windows com um PNG desenhado em cada tamanho (fica nítido no
+/// explorador, na barra de tarefas e no título da janela).
+Future<void> saveIco(String path) async {
+  const sizes = [16, 24, 32, 48, 64, 128, 256];
+  final images = [
+    for (final n in sizes) await png(n, n, (c) => drawIcon(c, n.toDouble())),
+  ];
+  final out = BytesBuilder();
+  final head = ByteData(6)
+    ..setUint16(2, 1, Endian.little)
+    ..setUint16(4, sizes.length, Endian.little);
+  out.add(head.buffer.asUint8List());
+  var offset = 6 + 16 * sizes.length;
+  for (var i = 0; i < sizes.length; i++) {
+    final n = sizes[i] == 256 ? 0 : sizes[i];
+    final e = ByteData(16)
+      ..setUint8(0, n)
+      ..setUint8(1, n)
+      ..setUint16(4, 1, Endian.little)
+      ..setUint16(6, 32, Endian.little)
+      ..setUint32(8, images[i].length, Endian.little)
+      ..setUint32(12, offset, Endian.little);
+    out.add(e.buffer.asUint8List());
+    offset += images[i].length;
+  }
+  for (final img in images) {
+    out.add(img);
+  }
+  File(path).writeAsBytesSync(out.toBytes());
 }
 
 void main() {
-  test('gera ícone, foreground adaptativo e banner', () async {
-    await TestWidgetsFlutterBinding.ensureInitialized().runAsync(() async {
-      const s = 1024.0;
-      // Ícone completo (Windows, Android antigo).
-      await save(1024, 1024, (c) {
-        final r = const Rect.fromLTWH(0, 0, s, s);
-        c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(s * 0.22)), gradientPaint(r));
-        drawB(c, glyphBox(r, 0.6), ink);
-      }, 'assets/icon/icon.png');
+  testWidgets('gera ícone, foreground adaptativo e banner', (tester) async {
+    await tester.runAsync(loadRoboto);
+    const s = 1024.0;
+    const full = Rect.fromLTWH(0, 0, s, s);
 
-      // Foreground adaptativo: só o glifo, dentro da zona segura (66 %).
+    await tester.runAsync(() async {
+      // Ícone completo (Windows, Android antigo): fundo grafite arredondado.
+      await save(1024, 1024, (c) => drawIcon(c, s), 'assets/icon/icon.png');
+      await saveIco('windows/runner/resources/app_icon.ico');
+
+      // Foreground adaptativo: só a telinha, dentro da zona segura.
       await save(1024, 1024, (c) {
-        final r = const Rect.fromLTWH(0, 0, s, s);
-        drawB(c, glyphBox(r, 0.42), ink);
+        drawTv(
+          c,
+          Rect.fromCenter(
+            center: full.center,
+            width: s * 0.56,
+            height: s * 0.56,
+          ),
+        );
       }, 'assets/icon/icon_foreground.png');
-
-      // Banner Android TV 320×180: degradê + "bbox".
-      await save(320, 180, (c) {
-        const r = Rect.fromLTWH(0, 0, 320, 180);
-        c.drawRect(r, gradientPaint(r));
-        const h = 74.0;
-        const gw = h * 0.62;
-        const gap = h * 0.10;
-        final total = gw * 4 + gap * 3;
-        var x = (320 - total) / 2;
-        const top = (180 - h) / 2;
-        for (final f in [drawB, drawB, drawO, drawX]) {
-          f(c, Rect.fromLTWH(x, top, gw, h), ink);
-          x += gw + gap;
-        }
-      }, 'assets/icon/banner.png');
     });
-    expect(math.pi > 3, isTrue);
+
+    // Banner da TV 320×180: o logotipo do app sobre o fundo grafite.
+    final key = GlobalKey();
+    tester.view.physicalSize = const Size(320, 180);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: const ColoredBox(
+          color: Brand.background,
+          child: Center(
+            child: DefaultTextStyle(
+              style: TextStyle(fontFamily: 'Roboto'),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: BrandLogo(size: 64),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final img = await boundary.toImage();
+      final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+      File('assets/icon/banner.png')
+          .writeAsBytesSync(bytes!.buffer.asUint8List());
+      expect(img.width, 320);
+      expect(img.height, 180);
+    });
   });
 }
