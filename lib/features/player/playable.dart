@@ -99,7 +99,9 @@ class _VodPlayerScreenState extends ConsumerState<VodPlayerScreen> {
   late final Player _player = _openPlayer();
   late final VideoController _video = VideoController(
     _player,
-    configuration: videoControllerConfig,
+    configuration: videoControllerConfig(
+      ref.read(playbackPrefsProvider).value?.decoder ?? VideoDecoder.hardware,
+    ),
   );
   final _tracker = TuneTracker();
   final List<StreamSubscription<Object?>> _subs = [];

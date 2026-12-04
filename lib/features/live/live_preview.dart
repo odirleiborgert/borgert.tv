@@ -344,7 +344,9 @@ class _MpvPreviewState extends ConsumerState<_MpvPreview> {
   late final Player _player = _openPlayer();
   late final VideoController _video = VideoController(
     _player,
-    configuration: videoControllerConfig,
+    configuration: videoControllerConfig(
+      ref.read(playbackPrefsProvider).value?.decoder ?? VideoDecoder.hardware,
+    ),
   );
   final List<StreamSubscription<Object?>> _subs = [];
   Timer? _timeout;

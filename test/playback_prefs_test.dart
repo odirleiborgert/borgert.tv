@@ -13,12 +13,13 @@ import 'fakes.dart';
 void main() {
   test('padrões', () {
     const p = PlaybackPrefs.defaults;
-    expect(p.latency, LiveLatency.off);
+    expect(p.latency, LiveLatency.balanced);
     expect(p.fill, isFalse);
     expect(p.subSize, SubSize.medium);
     expect(p.subColor, SubColor.white);
     expect(p.subBackground, SubBackground.outline);
     expect(p.normalizeAudio, isFalse);
+    expect(p.decoder, VideoDecoder.hardware);
   });
 
   test('JSON ida e volta; vazio ou desconhecido vira padrão', () {
@@ -30,8 +31,11 @@ void main() {
       subBackground: SubBackground.box,
       normalizeAudio: true,
       skip: SkipMode.auto,
+      decoder: VideoDecoder.software,
     );
     final back = PlaybackPrefs.fromJson(p.toJson());
+    expect(back.decoder, VideoDecoder.software);
+    expect(PlaybackPrefs.fromJson(const {}).decoder, VideoDecoder.hardware);
     expect(back.skip, SkipMode.auto);
     expect(PlaybackPrefs.fromJson(const {}).skip, SkipMode.ask);
     expect(back.latency, LiveLatency.aggressive);
@@ -41,37 +45,46 @@ void main() {
     expect(back.subBackground, SubBackground.box);
     expect(back.normalizeAudio, isTrue);
     final d = PlaybackPrefs.fromJson(const {'latency': 'turbo', 'fill': 'x'});
-    expect(d.latency, LiveLatency.off);
+    expect(d.latency, LiveLatency.balanced);
+    expect(
+      PlaybackPrefs.fromJson(const {'latency': 'off'}).latency,
+      LiveLatency.off,
+    );
     expect(d.fill, isFalse);
     expect(PlaybackPrefs.fromJson(const {}).subSize, SubSize.medium);
   });
 
   test('mpvOptions', () {
-    const d = PlaybackPrefs.defaults;
-    expect(mpvOptions(d, live: true), isEmpty);
-    expect(mpvOptions(d, live: false), isEmpty);
-    final bal = d.copyWith(latency: LiveLatency.balanced);
-    expect(mpvOptions(bal, live: true), {
-      'cache-secs': '4',
-      'demuxer-readahead-secs': '4',
-    });
+    const light = {
+      'framedrop': 'decoder+vo',
+      'vd-lavc-skiploopfilter': 'nonref',
+    };
+    final off = PlaybackPrefs.defaults.copyWith(latency: LiveLatency.off);
+    expect(mpvOptions(off, live: true), light, reason: 'ao vivo sempre leve');
+    expect(mpvOptions(off, live: false), isEmpty);
+    final bal = off.copyWith(latency: LiveLatency.balanced);
+    expect(mpvOptions(bal, live: true), light, reason: 'não limita o cache');
     expect(mpvOptions(bal, live: false), isEmpty, reason: 'só ao vivo');
-    final agg = d.copyWith(latency: LiveLatency.aggressive);
+    final agg = off.copyWith(latency: LiveLatency.aggressive);
     // Não troca a lista demuxer-lavf-o do media_kit; perfil é comando.
-    expect(mpvOptions(agg, live: true), {
-      'cache-secs': '1',
-      'demuxer-readahead-secs': '1',
-    });
+    expect(mpvOptions(agg, live: true), {...light, 'vd-lavc-threads': '0'});
     expect(mpvCommands(agg, live: true), [
       ['apply-profile', 'low-latency'],
     ]);
     expect(mpvCommands(agg, live: false), isEmpty);
     expect(mpvCommands(bal, live: true), isEmpty);
-    final vol = d.copyWith(normalizeAudio: true);
+    final vol = off.copyWith(normalizeAudio: true);
     expect(mpvOptions(vol, live: false), {
       'af': 'lavfi=[dynaudnorm=f=250:g=9]',
     });
     expect(mpvOptions(vol, live: true)['af'], 'lavfi=[dynaudnorm=f=250:g=9]');
+  });
+
+  test('liveTargetSecs', () {
+    const d = PlaybackPrefs.defaults;
+    expect(liveTargetSecs(d.copyWith(latency: LiveLatency.off)), isNull);
+    expect(liveTargetSecs(d.copyWith(latency: LiveLatency.balanced)), 8);
+    expect(liveTargetSecs(d.copyWith(latency: LiveLatency.aggressive)), 4);
   });
 
   test('subtitleStyle e videoFit', () {
@@ -100,13 +113,13 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('bbox_pb');
     addTearDown(() => dir.deleteSync(recursive: true));
     final s = Storage(dir);
-    expect((await s.loadPlayback()).latency, LiveLatency.off);
-    await s.savePlayback(
-      PlaybackPrefs.defaults.copyWith(latency: LiveLatency.balanced),
-    );
     expect((await s.loadPlayback()).latency, LiveLatency.balanced);
+    await s.savePlayback(
+      PlaybackPrefs.defaults.copyWith(latency: LiveLatency.aggressive),
+    );
+    expect((await s.loadPlayback()).latency, LiveLatency.aggressive);
     File('${dir.path}/playback.json').writeAsStringSync('{lixo');
-    expect((await s.loadPlayback()).latency, LiveLatency.off);
+    expect((await s.loadPlayback()).latency, LiveLatency.balanced);
   });
 
   test('provider change grava', () async {

@@ -437,6 +437,8 @@ void main() {
       await pick('Amarela');
       await pick('Faixa escura');
       await pick('Ligado');
+      await pick('Software');
+      expect(storage.playback.decoder, VideoDecoder.software);
       expect(storage.playback.latency, LiveLatency.aggressive);
       expect(storage.playback.fill, isTrue);
       expect(storage.playback.subColor, SubColor.yellow);

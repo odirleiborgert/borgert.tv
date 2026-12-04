@@ -4,19 +4,32 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-/// Config do vídeo. No Android usa `hwdec=no` (decodificação por software):
-/// o decodificador por hardware da TV Box (Formuler/Amlogic) entrega alguns
-/// canais com o stride desalinhado — a imagem sai repetida/deslocada na
-/// horizontal (duas/três cópias lado a lado). O `mediacodec-copy` corrige
-/// parte dos canais, mas não todos; só o software acerta o stride em todos.
-/// Celular e PC ficam no padrão (hardware), onde o problema não acontece.
-/// O valor pode ser trocado no build com `--dart-define=HWDEC=mediacodec-copy`
-/// (ou `auto-safe`) para voltar ao hardware, se o software pesar em algum
-/// aparelho.
-const _hwdec = String.fromEnvironment('HWDEC', defaultValue: 'no');
-VideoControllerConfiguration get videoControllerConfig => Platform.isAndroid
-    ? const VideoControllerConfiguration(hwdec: _hwdec)
-    : const VideoControllerConfiguration();
+import '../core/playback_prefs.dart';
+
+/// Config do vídeo no Android.
+///
+/// Hardware (padrão): o chip de vídeo decodifica e desenha direto na tela
+/// (`vo=mediacodec_embed`, sem copiar o quadro de volta). Medido na Falcon
+/// Prime: HEVC 1080p com ~1 quadro perdido e CPU ~100% (de 400%).
+///
+/// Não usar `mediacodec-copy`: na cópia de volta o HEVC sai com o stride
+/// desalinhado (imagem repetida lado a lado) e a cópia pesa tanto que o
+/// 1080p perde centenas de quadros.
+///
+/// Software (`hwdec=no`): funciona em qualquer aparelho, mas HEVC na TV Box
+/// passa de 290% de CPU e perde mais da metade dos quadros (vídeo engasgando).
+/// Fica nos Ajustes para aparelho cujo chip não se der bem com o hardware.
+///
+/// Celular e PC ficam no padrão do media_kit.
+VideoControllerConfiguration videoControllerConfig(VideoDecoder decoder) =>
+    !Platform.isAndroid
+    ? const VideoControllerConfiguration()
+    : decoder == VideoDecoder.software
+    ? const VideoControllerConfiguration(hwdec: 'no')
+    : const VideoControllerConfiguration(
+        vo: 'mediacodec_embed',
+        hwdec: 'mediacodec',
+      );
 
 /// Players (mpv) abertos agora. Fechar o app com um tocando derruba o
 /// processo no Android: o mpv chama o Dart depois que o motor do Flutter

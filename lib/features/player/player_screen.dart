@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,8 @@ import '../../core/channel_prefs.dart';
 import '../live/channel_logo.dart';
 import '../live/channel_number_overlay.dart';
 import 'player_controls.dart';
+import 'live_stats_panel.dart';
+import 'live_sync.dart';
 import 'player_keys.dart';
 import 'tune_tracker.dart';
 
@@ -57,13 +60,15 @@ class PlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
-  late final Player _player = _openPlayer();
-  late final VideoController _video = VideoController(
-    _player,
-    configuration: videoControllerConfig,
-  );
+  // Trocados juntos quando o canal pede outro decodificador ([_useDecoder]).
+  late Player _player;
+  late VideoController _video;
+  late LiveSync _sync;
+  late VideoDecoder _decoder;
+  final List<StreamSubscription<Object?>> _playerSubs = [];
+
+  bool _showStats = false;
   final _keysFocus = FocusNode(debugLabel: 'player-keys');
-  final List<StreamSubscription<Object?>> _subs = [];
 
   late int _index = widget.initialIndex;
 
@@ -96,18 +101,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // Pega o Storage uma vez: usar ref depois de await pode cair num widget
     // já desmontado (Esc durante a abertura do canal).
     _storage = ref.read(storageProvider.future);
-    _subs.add(
-      _player.stream.width.listen((w) {
-        if ((w ?? 0) > 0) _tracker.onVideoFrame();
-      }),
+    _attach(
+      ref.read(playbackPrefsProvider).value?.decoder ?? VideoDecoder.hardware,
     );
-    // Canais só de áudio (rádios) não têm largura: o tempo andando basta.
-    _subs.add(
-      _player.stream.position.listen((p) {
-        if (p > Duration.zero) _tracker.onAudioProgress();
-      }),
-    );
-    _subs.add(_player.stream.error.listen((_) => _tracker.onError()));
     // Ajustes de reprodução (latência, volume) antes do primeiro canal.
     _prefsReady = ref
         .read(playbackPrefsProvider.future)
@@ -119,8 +115,59 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _tune(_index);
   }
 
+  /// Cria o player com o decodificador [d] (o do Android não troca depois
+  /// de criado: a saída de vídeo é fixa).
+  void _attach(VideoDecoder d) {
+    final player = _openPlayer();
+    _decoder = d;
+    _player = player;
+    _video = VideoController(player, configuration: videoControllerConfig(d));
+    _sync = LiveSync(player);
+    _playerSubs.addAll([
+      player.stream.width.listen((w) {
+        if ((w ?? 0) > 0) _tracker.onVideoFrame();
+      }),
+      // Canais só de áudio (rádios) não têm largura: o tempo andando basta.
+      player.stream.position.listen((p) {
+        if (p > Duration.zero) _tracker.onAudioProgress();
+      }),
+      player.stream.error.listen((_) => _tracker.onError()),
+    ]);
+  }
+
+  void _detach() {
+    for (final s in _playerSubs) {
+      s.cancel();
+    }
+    _playerSubs.clear();
+    _sync.dispose();
+    OpenPlayers.instance.release(_player);
+  }
+
+  /// Troca o player quando o canal pede outro decodificador.
+  Future<void> _useDecoder(VideoDecoder d) async {
+    if (d == _decoder) return;
+    _detach();
+    setState(() => _attach(d));
+    await applyPlayback(_player, _prefs, live: true);
+  }
+
+  /// Decodificador para o canal: o dos Ajustes, ou software se o canal já
+  /// falhou no hardware nesta sessão.
+  VideoDecoder _decoderFor(Channel c) =>
+      _softwareOnly.contains(c.url) ? VideoDecoder.software : _prefs.decoder;
+
   void _onTrackerChange() {
     if (_tracker.status != TuneStatus.opening) _openTimer?.cancel();
+    // Não abriu no hardware: tenta de novo no software (alguns canais o chip
+    // da TV Box não aceita) e lembra para as próximas vezes.
+    if (_tracker.status == TuneStatus.failed &&
+        _decoder == VideoDecoder.hardware &&
+        Platform.isAndroid &&
+        _softwareOnly.add(_channel.url)) {
+      _tune(_index);
+      return;
+    }
     if (mounted) setState(() {});
   }
 
@@ -137,6 +184,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _openTimer?.cancel();
     _openTimer = Timer(_openTimeout, () => _tracker.onTimeout(gen));
 
+    _sync.stop();
     final c = _channel;
     final headers = <String, String>{
       if (c.userAgent != null) 'User-Agent': c.userAgent!,
@@ -148,6 +196,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         .touch(c)
         .catchError((Object _) {});
     await _prefsReady;
+    if (!mounted || _channel != c) return;
+    await _useDecoder(_decoderFor(c));
     if (!mounted || _channel != c) return;
     // Vídeo protegido (DRM) derruba o mpv: nem tenta abrir.
     final unsupported = await ref.read(streamCheckProvider).isUnsupported(c);
@@ -161,6 +211,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       await _player.open(
         Media(c.url, httpHeaders: headers.isEmpty ? null : headers),
       );
+      if (mounted && _channel == c) {
+        _sync.start(c.name, liveTargetSecs(_prefs));
+      }
     } catch (_) {
       _tracker.onError();
     }
@@ -236,6 +289,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           PlayerAction.nextEpisode ||
           PlayerAction.showControls:
         break; // só no modo filme
+      case PlayerAction.stats:
+        setState(() => _showStats = !_showStats);
       case PlayerAction.favorite:
         _toggleFavorite();
       case PlayerAction.mute:
@@ -291,11 +346,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _openTimer?.cancel();
     _tracker.removeListener(_onTrackerChange);
     _tracker.dispose();
-    for (final s in _subs) {
-      s.cancel();
-    }
+    _detach();
     if (_fullscreen) WindowFullscreen.player(false);
-    OpenPlayers.instance.release(_player);
     _keysFocus.dispose();
     super.dispose();
   }
@@ -320,6 +372,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               fit: StackFit.expand,
               children: [
                 Video(
+                  key: ObjectKey(_video),
                   controller: _video,
                   controls: NoVideoControls,
                   fit: videoFit(_prefs),
@@ -361,6 +414,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           _tune(wrapIndex(_index + 1, _channels.length)),
                       onList: _toggleList,
                       onFullscreen: () => _setFullscreen(!_fullscreen),
+                    ),
+                  ),
+                if (_showStats && !_showList)
+                  Positioned(
+                    top: 16,
+                    left: 16,
+                    child: ListenableBuilder(
+                      listenable: _sync,
+                      builder: (_, _) => LiveStatsPanel(stats: _sync.stats),
                     ),
                   ),
                 if (_showList)
@@ -440,7 +502,7 @@ class _Banner extends StatelessWidget {
         const SizedBox(width: 12),
         const Flexible(
           child: Text(
-            '↑↓ canais · G guia · L lista · F tela cheia · Esc volta',
+            '↑↓ canais · G guia · L lista · I info · Esc volta',
             style: TextStyle(color: Brand.textSecondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -558,6 +620,10 @@ class _ChannelListState extends State<_ChannelList> {
     ),
   );
 }
+
+/// Canais que não abriram no decodificador de hardware (nesta sessão):
+/// abrem direto no software.
+final _softwareOnly = <String>{};
 
 /// Player novo, registrado para ser liberado antes de o app fechar.
 Player _openPlayer() {

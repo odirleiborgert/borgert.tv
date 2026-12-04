@@ -453,6 +453,18 @@ class _PlaybackSection extends ConsumerWidget {
           value: p.skip,
           onPick: (v) => set((x) => x.copyWith(skip: v)),
         ),
+        _Choices(
+          title: 'Decodificação de vídeo',
+          hint:
+              'Hardware é bem mais leve. Se a imagem sair preta ou repetida, '
+              'use Software.',
+          options: const {
+            VideoDecoder.hardware: 'Hardware (recomendado)',
+            VideoDecoder.software: 'Software',
+          },
+          value: p.decoder,
+          onPick: (v) => set((x) => x.copyWith(decoder: v)),
+        ),
       ],
     );
   }
@@ -530,7 +542,7 @@ class _Choices<T> extends StatelessWidget {
 }
 
 /// Versão mostrada em Sobre (igual ao pubspec.yaml).
-const kAppVersion = '1.2.0';
+const kAppVersion = '1.2.1';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 

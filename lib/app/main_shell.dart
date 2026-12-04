@@ -22,6 +22,7 @@ import 'brand.dart';
 import 'parental_providers.dart';
 import 'back_to_exit.dart';
 import 'profile_providers.dart';
+import 'playback_providers.dart';
 import 'providers.dart';
 import 'shell_providers.dart';
 import 'ui_scale.dart';
@@ -50,6 +51,13 @@ class _MainShellState extends ConsumerState<MainShell> {
   }
 
   late int _tab = widget.initialTab;
+
+  @override
+  void initState() {
+    super.initState();
+    // Os players leem a decodificação na hora de abrir: já deixa carregado.
+    ref.read(playbackPrefsProvider);
+  }
 
   /// Perfil infantil (com 2+ perfis): sem Ajustes.
   bool get _kids {

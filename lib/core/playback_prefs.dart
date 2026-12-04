@@ -10,20 +10,27 @@ enum SubColor { white, yellow }
 
 enum SubBackground { none, outline, box }
 
+/// Quem decodifica o vídeo no Android: o chip de vídeo (leve, padrão) ou o
+/// processador (compatível com qualquer aparelho, mas pesado na TV Box).
+enum VideoDecoder { hardware, software }
+
 /// Abertura, resumo e prévia: botão para pular, pular sozinho ou nada.
 enum SkipMode { ask, auto, off }
 
 /// Ajustes de reprodução da casa (valem na próxima abertura do player).
 class PlaybackPrefs {
   const PlaybackPrefs({
-    this.latency = LiveLatency.off,
+    this.latency = LiveLatency.balanced,
     this.fill = false,
     this.subSize = SubSize.medium,
     this.subColor = SubColor.white,
     this.subBackground = SubBackground.outline,
     this.normalizeAudio = false,
     this.skip = SkipMode.ask,
+    this.decoder = VideoDecoder.hardware,
   });
+
+  final VideoDecoder decoder;
 
   final SkipMode skip;
 
@@ -48,6 +55,7 @@ class PlaybackPrefs {
     SubBackground? subBackground,
     bool? normalizeAudio,
     SkipMode? skip,
+    VideoDecoder? decoder,
   }) => PlaybackPrefs(
     latency: latency ?? this.latency,
     fill: fill ?? this.fill,
@@ -56,6 +64,7 @@ class PlaybackPrefs {
     subBackground: subBackground ?? this.subBackground,
     normalizeAudio: normalizeAudio ?? this.normalizeAudio,
     skip: skip ?? this.skip,
+    decoder: decoder ?? this.decoder,
   );
 
   Map<String, dynamic> toJson() => {
@@ -66,6 +75,7 @@ class PlaybackPrefs {
     'subBackground': subBackground.name,
     'normalizeAudio': normalizeAudio,
     'skip': skip.name,
+    'decoder': decoder.name,
   };
 
   factory PlaybackPrefs.fromJson(Map<String, dynamic> j) {
@@ -77,7 +87,7 @@ class PlaybackPrefs {
     }
 
     return PlaybackPrefs(
-      latency: pick(LiveLatency.values, j['latency'], LiveLatency.off),
+      latency: pick(LiveLatency.values, j['latency'], LiveLatency.balanced),
       fill: j['fill'] == true,
       subSize: pick(SubSize.values, j['subSize'], SubSize.medium),
       subColor: pick(SubColor.values, j['subColor'], SubColor.white),
@@ -88,20 +98,25 @@ class PlaybackPrefs {
       ),
       normalizeAudio: j['normalizeAudio'] == true,
       skip: pick(SkipMode.values, j['skip'], SkipMode.ask),
+      decoder: pick(VideoDecoder.values, j['decoder'], VideoDecoder.hardware),
     );
   }
 }
 
 /// Opções do mpv para os ajustes ([live]: player de canais/prévia).
+///
+/// Ao vivo sempre: se a CPU não acompanha (TV Box decodificando por
+/// software), o mpv descarta quadros em vez de atrasar a imagem, e o H.264
+/// pula o filtro de blocos nos quadros que não servem de referência (alivia
+/// bem a CPU, perde pouca nitidez).
+///
+/// A latência não limita mais o cache (`cache-secs`): o buffer à frente é o
+/// que o [LiveSync] mede para saber quanto o canal está atrasado.
 Map<String, String> mpvOptions(PlaybackPrefs p, {required bool live}) => {
-  if (live && p.latency == LiveLatency.balanced) ...{
-    'cache-secs': '4',
-    'demuxer-readahead-secs': '4',
-  },
-  if (live && p.latency == LiveLatency.aggressive) ...{
-    'cache-secs': '1',
-    'demuxer-readahead-secs': '1',
-  },
+  if (live) ...{'framedrop': 'decoder+vo', 'vd-lavc-skiploopfilter': 'nonref'},
+  // O perfil low-latency põe 1 thread no decodificador: na TV Box, que
+  // decodifica por software, isso trava a imagem. Volta ao automático.
+  if (live && p.latency == LiveLatency.aggressive) 'vd-lavc-threads': '0',
   if (p.normalizeAudio) 'af': 'lavfi=[dynaudnorm=f=250:g=9]',
 };
 
@@ -112,6 +127,14 @@ List<List<String>> mpvCommands(PlaybackPrefs p, {required bool live}) => [
   if (live && p.latency == LiveLatency.aggressive)
     ['apply-profile', 'low-latency'],
 ];
+
+/// Atraso que o ao vivo procura manter (buffer à frente), ou null quando a
+/// baixa latência está desligada.
+double? liveTargetSecs(PlaybackPrefs p) => switch (p.latency) {
+  LiveLatency.off => null,
+  LiveLatency.balanced => 8,
+  LiveLatency.aggressive => 4,
+};
 
 const _black = Color(0xFF000000);
 

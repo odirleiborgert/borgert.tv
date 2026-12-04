@@ -18,6 +18,9 @@ enum PlayerAction {
   seekForward,
   nextEpisode,
   favorite,
+
+  /// Informações técnicas do canal (codec, quadros perdidos, atraso).
+  stats,
 }
 
 final _map = <LogicalKeyboardKey, PlayerAction>{
@@ -43,6 +46,8 @@ final _map = <LogicalKeyboardKey, PlayerAction>{
   LogicalKeyboardKey.keyG: PlayerAction.guide,
   LogicalKeyboardKey.keyS: PlayerAction.favorite,
   LogicalKeyboardKey.contextMenu: PlayerAction.favorite,
+  LogicalKeyboardKey.keyI: PlayerAction.stats,
+  LogicalKeyboardKey.info: PlayerAction.stats,
 };
 
 /// Ação do player para uma tecla (teclado ou controle remoto), ou null.
