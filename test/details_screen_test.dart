@@ -8,6 +8,7 @@ import 'package:bbox/core/vod/watch_history.dart';
 import 'package:bbox/core/xtream.dart';
 import 'package:bbox/features/player/playable.dart';
 import 'package:bbox/features/vod/details_screen.dart';
+import 'package:bbox/features/vod/play.dart';
 import 'package:bbox/features/vod/poster_card.dart';
 import 'package:bbox/widgets/backdrop_image.dart';
 import 'package:bbox/main.dart';
@@ -139,6 +140,39 @@ void main() {
     expect(played.single.source.url, 'http://v/leg');
     expect(storage.vodPrefs['sintel|2010'], 'Legendado');
   });
+
+  testWidgets(
+    'botão sai da tela com a escolha da versão aberta (destaque girou): '
+    'o filme abre mesmo assim',
+    (tester) async {
+      final show = ValueNotifier(true);
+      await pump(
+        tester,
+        (c) => ValueListenableBuilder(
+          valueListenable: show,
+          builder: (_, on, _) => on
+              ? Consumer(
+                  builder: (context, ref, _) => TextButton(
+                    onPressed: () =>
+                        playMovie(context, ref, movie(c, 'Sintel')),
+                    child: const Text('Assistir'),
+                  ),
+                )
+              : const SizedBox(),
+        ),
+      );
+      await tester.tap(find.text('Assistir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Escolha a versão'), findsOneWidget);
+      show.value = false;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Legendado'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(played.single.source.url, 'http://v/leg');
+      expect(storage.vodPrefs['sintel|2010'], 'Legendado');
+    },
+  );
 
   testWidgets('série: temporadas, episódios e títulos do TMDB', (tester) async {
     await pump(tester, (c) => SeriesDetailsScreen(series: c.series.single));

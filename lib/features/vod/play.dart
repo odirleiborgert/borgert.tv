@@ -77,6 +77,12 @@ Playable episodePlayable(
   );
 }
 
+/// Contexto que continua valendo enquanto o app está aberto: o do Navigator.
+/// O botão que pediu o vídeo pode sair da tela no meio (o destaque do topo
+/// troca de título sozinho com o diálogo de versões aberto).
+BuildContext stableContext(BuildContext context) =>
+    Navigator.of(context).context;
+
 /// Uma versão: devolve direto. Várias: pergunta, com a preferida em primeiro,
 /// e lembra a escolha para o título.
 Future<VodSource?> chooseSource(
@@ -86,11 +92,13 @@ Future<VodSource?> chooseSource(
   List<VodSource> sources,
 ) async {
   if (sources.length == 1) return sources.single;
-  final prefs = await ref.read(preferredVersionProvider.future);
+  final c = ProviderScope.containerOf(context);
+  final nav = stableContext(context);
+  final prefs = await c.read(preferredVersionProvider.future);
   final ordered = orderSources(sources, prefs[titleKey]);
-  if (!context.mounted) return null;
+  if (!nav.mounted) return null;
   final picked = await showDialog<VodSource>(
-    context: context,
+    context: nav,
     builder: (ctx) => SimpleDialog(
       title: const Text('Escolha a versão'),
       children: [
@@ -112,7 +120,7 @@ Future<VodSource?> chooseSource(
     ),
   );
   if (picked != null) {
-    await ref
+    await c
         .read(preferredVersionProvider.notifier)
         .choose(titleKey, picked.label);
   }
@@ -134,17 +142,15 @@ Future<void> playMovie(
   String? title,
   bool resume = true,
 }) async {
+  final c = ProviderScope.containerOf(context);
+  final nav = stableContext(context);
   final entry = resume ? movieResume(ref, m) : null;
   final VodSource? src = entry != null
-      ? await preferredSource(
-          ProviderScope.containerOf(context),
-          m.key,
-          m.sources,
-        )
+      ? await preferredSource(c, m.key, m.sources)
       : await chooseSource(context, ref, m.key, m.sources);
-  if (src == null || !context.mounted) return;
-  await ref.read(playVodProvider)(
-    context,
+  if (src == null || !nav.mounted) return;
+  await c.read(playVodProvider)(
+    nav,
     moviePlayable(
       m,
       src,
@@ -200,10 +206,11 @@ Future<void> playSeries(
     return;
   }
   final first = s.seasons.values.first.first;
+  final nav = stableContext(context);
   final src = await chooseSource(context, ref, s.key, first.sources);
-  if (src == null || !context.mounted) return;
-  await ref.read(playVodProvider)(
-    context,
+  if (src == null || !nav.mounted) return;
+  await c.read(playVodProvider)(
+    nav,
     episodePlayable(c, s, first, src, title: title),
   );
 }
