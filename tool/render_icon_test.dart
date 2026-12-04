@@ -34,45 +34,42 @@ Future<void> loadRoboto() async {
   await bebas.load();
 }
 
-/// Telinha com "B": contorno vermelho, letra branca, pezinho vermelho.
-/// [box] é o quadrado onde o desenho cabe inteiro.
-void drawTv(Canvas c, Rect box) {
-  final u = box.width / 112; // medidas do desenho em 112 unidades
-  final stroke = 9 * u;
-  final screen = Rect.fromLTWH(
-    box.left,
-    box.top + 6 * u,
-    112 * u,
-    82 * u,
-  ).deflate(stroke / 2);
-  c.drawRRect(
-    RRect.fromRectAndRadius(screen, Radius.circular(16 * u)),
-    Paint()
-      ..color = Brand.accent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke,
-  );
-  c.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromLTWH(box.left + 30 * u, box.top + 100 * u, 52 * u, stroke),
-      Radius.circular(stroke / 2),
-    ),
-    Paint()..color = Brand.accent,
-  );
-  final tp = TextPainter(
+/// "B" vermelho na letra do logotipo (Bebas Neue engrossada), centrado em
+/// [box]; [box] é a altura da letra.
+void drawB(Canvas c, Rect box) {
+  final h = box.height;
+  TextPainter paint(Paint? stroke) => TextPainter(
     text: TextSpan(
       text: 'B',
       style: TextStyle(
-        fontFamily: 'Roboto',
-        fontWeight: FontWeight.w900,
-        fontSize: 52 * u,
+        fontFamily: 'BebasNeue',
+        fontSize: h / 0.7,
         height: 1,
-        color: Colors.white,
+        color: stroke == null ? Brand.accent : null,
+        foreground: stroke,
       ),
     ),
     textDirection: TextDirection.ltr,
   )..layout();
-  tp.paint(c, screen.center - Offset(tp.width / 2, tp.height / 2));
+  final fill = paint(null);
+  final outline = paint(
+    Paint()
+      ..color = Brand.accent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = h * 0.05
+      ..strokeJoin = StrokeJoin.miter,
+  );
+  // Centra a maiúscula (não a caixa da fonte): a base fica na linha de base
+  // e a altura da maiúscula é [h].
+  final baseline = fill.computeDistanceToActualBaseline(
+    TextBaseline.alphabetic,
+  );
+  final at = Offset(
+    box.center.dx - fill.width / 2,
+    box.center.dy + h / 2 - baseline,
+  );
+  outline.paint(c, at);
+  fill.paint(c, at);
 }
 
 Future<Uint8List> png(int w, int h, void Function(Canvas) paint) async {
@@ -90,16 +87,16 @@ Future<void> save(
   String path,
 ) async => File(path).writeAsBytesSync(await png(w, h, paint));
 
-/// Ícone completo de [s] pixels: fundo grafite arredondado e a telinha.
+/// Ícone completo de [s] pixels: fundo grafite arredondado e o B vermelho.
 void drawIcon(Canvas c, double s) {
   final full = Rect.fromLTWH(0, 0, s, s);
   c.drawRRect(
     RRect.fromRectAndRadius(full, Radius.circular(s * 0.22)),
     Paint()..color = Brand.background,
   );
-  drawTv(
+  drawB(
     c,
-    Rect.fromCenter(center: full.center, width: s * 0.6, height: s * 0.6),
+    Rect.fromCenter(center: full.center, width: s * 0.6, height: s * 0.56),
   );
 }
 
@@ -145,14 +142,14 @@ void main() {
       await save(1024, 1024, (c) => drawIcon(c, s), 'assets/icon/icon.png');
       await saveIco('windows/runner/resources/app_icon.ico');
 
-      // Foreground adaptativo: só a telinha, dentro da zona segura.
+      // Foreground adaptativo: só o B, dentro da zona segura.
       await save(1024, 1024, (c) {
-        drawTv(
+        drawB(
           c,
           Rect.fromCenter(
             center: full.center,
-            width: s * 0.56,
-            height: s * 0.56,
+            width: s * 0.44,
+            height: s * 0.44,
           ),
         );
       }, 'assets/icon/icon_foreground.png');
