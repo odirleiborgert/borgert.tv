@@ -127,13 +127,11 @@ class FadeUpPageTransitionsBuilder extends PageTransitionsBuilder {
   }
 }
 
-/// Botão principal "Assistir": branco com texto preto; com foco ganha um
-/// contorno vermelho (o branco do foco sumiria sobre o botão branco). Com o
-/// mouse (Windows) o contorno aparece ao passar por cima, como o foco da TV.
+/// Botão principal "Assistir": vermelho com texto branco. Com foco (controle)
+/// ou com o mouse por cima fica um vermelho mais vivo e ganha contorno branco.
 final playButtonStyle =
     FilledButton.styleFrom(
-      backgroundColor: Colors.white,
-      foregroundColor: Colors.black,
+      foregroundColor: Brand.onAccent,
       textStyle: const TextStyle(fontWeight: FontWeight.w800),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Brand.radius),
@@ -141,18 +139,17 @@ final playButtonStyle =
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     ).copyWith(
       backgroundColor: WidgetStateProperty.resolveWith(
-        (s) =>
-            s.contains(WidgetState.focused) || s.contains(WidgetState.hovered)
-            ? const Color(0xFFE6E6E6)
-            : Colors.white,
+        (s) => _lit(s) ? const Color(0xFFF6121D) : Brand.accent,
       ),
       side: WidgetStateProperty.resolveWith<BorderSide?>(
-        (s) =>
-            s.contains(WidgetState.focused) || s.contains(WidgetState.hovered)
-            ? const BorderSide(color: Brand.accent, width: 3)
+        (s) => _lit(s)
+            ? const BorderSide(color: Colors.white, width: 3)
             : BorderSide.none,
       ),
     );
+
+bool _lit(Set<WidgetState> s) =>
+    s.contains(WidgetState.focused) || s.contains(WidgetState.hovered);
 
 /// Botão com foco (controle remoto): contorno branco bem visível — o tom
 /// vermelho do foco some sobre o botão vermelho.

@@ -57,7 +57,7 @@ void main() {
     expect(inside.isTv, isFalse, reason: 'tela de teste 800 px');
   });
 
-  testWidgets('botão Assistir ganha o contorno vermelho com o mouse', (
+  testWidgets('botão Assistir é vermelho e ganha contorno branco com o mouse', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -81,12 +81,19 @@ void main() {
       return (m.shape! as OutlinedBorder).side;
     }
 
+    final bg = tester.widget<Material>(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(Material),
+      ),
+    );
+    expect(bg.color, Brand.accent);
     expect(side(), BorderSide.none);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.byType(FilledButton)));
     await tester.pumpAndSettle();
-    expect(side()!.color, Brand.accent);
+    expect(side()!.color, Colors.white);
   });
 }
