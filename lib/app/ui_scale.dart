@@ -13,6 +13,14 @@ class UiScale {
 
   double call(double v) => v * factor;
 
+  /// Margem lateral do conteúdo (destaque, fileiras, detalhes). No celular é
+  /// estreita, alinhada com o logotipo e as abas da barra.
+  double get edge => isPhone ? 16 : call(40);
+
+  /// Altura da barra do topo (sem a barra de status). No celular são duas
+  /// linhas: logotipo e botões em cima, abas embaixo.
+  double get topBar => isPhone ? 2 * kPhoneBarRow : call(64);
+
   /// TV: aparelho Android TV com tela ≥ 1200, ou qualquer tela ≥ 1600.
   static UiScale resolve({required double width, required bool tvDevice}) {
     if ((tvDevice && width >= 1200) || width >= 1600) {
@@ -35,6 +43,9 @@ class UiScaleScope extends InheritedWidget {
   bool updateShouldNotify(UiScaleScope old) =>
       old.scale.factor != scale.factor || old.scale.isPhone != scale.isPhone;
 }
+
+/// Altura de cada linha da barra do topo no celular.
+const kPhoneBarRow = 46.0;
 
 const _device = MethodChannel('bbox/device');
 

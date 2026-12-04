@@ -143,7 +143,7 @@ class _VodBrowseScreenState extends ConsumerState<VodBrowseScreen> {
     final hasHero = picks.isNotEmpty || heroAsync.isLoading;
     return ListView.builder(
       padding: EdgeInsets.only(
-        top: hasHero ? 0 : kTopBarHeight * UiScale.of(context).factor,
+        top: hasHero ? 0 : UiScale.of(context).topBar,
         bottom: 24,
       ),
       itemCount: top.length + groups.length,

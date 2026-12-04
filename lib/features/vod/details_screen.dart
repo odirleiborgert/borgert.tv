@@ -392,9 +392,9 @@ class _DetailsScaffold extends StatelessWidget {
               SafeArea(
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(
-                    scale(40),
+                    scale.edge,
                     scale(48),
-                    scale(40),
+                    scale.edge,
                     scale(32),
                   ),
                   children: [

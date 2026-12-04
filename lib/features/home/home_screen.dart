@@ -41,10 +41,7 @@ class HomeScreen extends ConsumerWidget {
     if (catalog case AsyncData(value: null)) {
       // Sem filmes e séries: o que houver de canais + convite para a lista.
       return ListView(
-        padding: EdgeInsets.only(
-          top: kTopBarHeight * UiScale.of(context).factor,
-          bottom: 24,
-        ),
+        padding: EdgeInsets.only(top: UiScale.of(context).topBar, bottom: 24),
         children: [
           ?live,
           ?channels,
@@ -93,7 +90,7 @@ class HomeScreen extends ConsumerWidget {
       },
       child: ListView(
         padding: EdgeInsets.only(
-          top: hasHero ? 0 : kTopBarHeight * UiScale.of(context).factor,
+          top: hasHero ? 0 : UiScale.of(context).topBar,
           bottom: 24,
         ),
         children: [

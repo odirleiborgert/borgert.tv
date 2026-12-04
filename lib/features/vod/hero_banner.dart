@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/brand.dart';
 import '../../app/theme.dart';
 import '../../app/hero_provider.dart';
-import '../../app/shell_providers.dart';
 import '../../app/ui_scale.dart';
 import '../../app/watch_providers.dart';
 import '../../core/vod/watch_history.dart';
@@ -22,7 +21,7 @@ double heroHeight(BuildContext context) {
   final phone = UiScale.of(context).isPhone;
   final scale = UiScale.of(context);
   // Mínimo: barra de abas + título, dados, sinopse e botões cabem.
-  final minimum = kTopBarHeight * scale.factor + scale(phone ? 330 : 360);
+  final minimum = scale.topBar + scale(phone ? 330 : 360);
   return max(size.height * (phone ? 0.52 : 0.62), minimum);
 }
 
@@ -101,8 +100,8 @@ class HeroBanner extends ConsumerWidget {
             ),
           ),
           Positioned(
-            left: scale(40),
-            right: scale(40),
+            left: scale.edge,
+            right: scale.edge,
             bottom: scale(36) + bottomInset,
             child: Align(
               alignment: Alignment.bottomLeft,

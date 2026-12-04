@@ -149,7 +149,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
             ),
             if (picks.length > 1)
               Positioned(
-                left: scale(40),
+                left: scale.edge,
                 bottom: scale(22),
                 child: Row(
                   children: [

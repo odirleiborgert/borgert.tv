@@ -110,6 +110,129 @@ class _MainShellState extends ConsumerState<MainShell> {
   /// Início, Filmes e Séries: destaque no topo e lupa de filmes/séries.
   bool get _vodTab => _tab == 0 || _tab == 2 || _tab == 3;
 
+  /// Abas (rolam de lado se não couberem).
+  Widget _tabs() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (var i = 0; i < kTabs.length; i++)
+          _TabLabel(
+            text: kTabs[i],
+            active: i == _tab,
+            onSelect: () => _select(i),
+          ),
+      ],
+    ),
+  );
+
+  /// Celular: logotipo à esquerda e botões à direita; abas na linha de baixo,
+  /// alinhadas com a margem do conteúdo.
+  Widget _phoneBar(UiScale scale) => SizedBox(
+    height: scale.topBar,
+    child: Column(
+      children: [
+        SizedBox(
+          height: kPhoneBarRow,
+          child: Padding(
+            padding: EdgeInsets.only(left: scale.edge, right: scale.edge - 8),
+            child: Row(
+              children: [
+                const Flexible(child: BrandLogo(size: 22)),
+                const Spacer(),
+                ..._actions(scale),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(
+          height: scale.topBar - kPhoneBarRow,
+          child: Padding(
+            padding: EdgeInsets.only(left: scale.edge - 10),
+            child: Align(alignment: Alignment.centerLeft, child: _tabs()),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Botões da direita: busca, filtros, guia, ajustes e perfil.
+  List<Widget> _actions(UiScale scale) => [
+    if (_tab == 1 && ref.watch(playlistProvider).value != null) ...[
+      FocusableTile(
+        focusNode: _liveSearchNode,
+        onSelect: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const ChannelSearchScreen()),
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(scale(8)),
+          child: Tooltip(
+            message: 'Buscar canais',
+            child: Icon(Icons.search, size: scale(26), shadows: _iconShadow),
+          ),
+        ),
+      ),
+      FocusableTile(
+        onSelect: () => openGuideGrid(context),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: scale(10),
+            vertical: scale(8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.event_note, size: scale(22)),
+              SizedBox(width: scale(6)),
+              const Text('Guia'),
+            ],
+          ),
+        ),
+      ),
+    ],
+    if (_tab == 2 || _tab == 3)
+      FocusableTile(
+        onSelect: () => openExplore(
+          context,
+          _tab == 2 ? VodSection.movies : VodSection.series,
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(scale(8)),
+          child: Tooltip(
+            message: 'Filtrar e ordenar',
+            child: Icon(Icons.tune, size: scale(26), shadows: _iconShadow),
+          ),
+        ),
+      ),
+    if (_vodTab)
+      FocusableTile(
+        onSelect: _openSearch,
+        child: Padding(
+          padding: EdgeInsets.all(scale(8)),
+          child: Tooltip(
+            message: 'Buscar',
+            child: Icon(Icons.search, size: scale(26), shadows: _iconShadow),
+          ),
+        ),
+      ),
+    if (!_kids)
+      _SettingsButton(
+        focusNode: _settingsNode,
+        active: _tab == kSettingsTab,
+        onSelect: () => _select(kSettingsTab),
+      ),
+    if (_activeProfile case final p?)
+      FocusableTile(
+        onSelect: _switchProfile,
+        child: Padding(
+          padding: EdgeInsets.all(scale(8)),
+          child: Tooltip(
+            message: 'Trocar perfil',
+            child: ProfileAvatar(avatar: p.avatar, size: scale(30)),
+          ),
+        ),
+      ),
+  ];
+
   void _openSearch() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => SearchScreen(
@@ -152,7 +275,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final scale = UiScale.of(context);
-    final barHeight = kTopBarHeight * scale.factor;
+    final barHeight = scale.topBar;
     // Início/Filmes/Séries: barra transparente sobre o destaque até rolar.
     final solid = !_vodTab || ref.watch(topBarSolidProvider);
     return PopScope(
@@ -195,146 +318,41 @@ class _MainShellState extends ConsumerState<MainShell> {
                 ),
                 child: SafeArea(
                   bottom: false,
-                  child: SizedBox(
-                    height: barHeight,
-                    child: FocusTraversalGroup(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: scale.isPhone ? 8 : scale(32),
-                        ),
-                        child: Row(
-                          children: [
-                            // Logotipo e abas à esquerda; o que sobra empurra
-                            // os botões (busca, guia, perfil) para a direita.
-                            Expanded(
+                  child: FocusTraversalGroup(
+                    child: scale.isPhone
+                        ? _phoneBar(scale)
+                        : SizedBox(
+                            height: barHeight,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: scale(32),
+                              ),
                               child: Row(
                                 children: [
-                                  // Logotipo só onde sobra espaço para as abas;
-                                  // se apertar, ele encolhe (1 : 3), não as abas.
-                                  if (!scale.isPhone &&
-                                      MediaQuery.sizeOf(context).width >=
-                                          900) ...[
-                                    Flexible(child: BrandLogo(size: scale(22))),
-                                    SizedBox(width: scale(20)),
-                                  ],
-                                  // No celular as abas rolam de lado.
-                                  Flexible(
-                                    flex: 3,
-                                    child: SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: Row(
-                                        children: [
-                                          for (var i = 0; i < kTabs.length; i++)
-                                            _TabLabel(
-                                              text: kTabs[i],
-                                              active: i == _tab,
-                                              onSelect: () => _select(i),
-                                            ),
+                                  // Logotipo e abas à esquerda; o que sobra
+                                  // empurra os botões para a direita.
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        // Logotipo só onde sobra espaço para
+                                        // as abas; se apertar, ele encolhe
+                                        // (1 : 3), não as abas.
+                                        if (MediaQuery.sizeOf(context).width >=
+                                            900) ...[
+                                          Flexible(
+                                            child: BrandLogo(size: scale(22)),
+                                          ),
+                                          SizedBox(width: scale(20)),
                                         ],
-                                      ),
+                                        Flexible(flex: 3, child: _tabs()),
+                                      ],
                                     ),
                                   ),
+                                  ..._actions(scale),
                                 ],
                               ),
                             ),
-                            if (_tab == 1 &&
-                                ref.watch(playlistProvider).value != null) ...[
-                              FocusableTile(
-                                focusNode: _liveSearchNode,
-                                onSelect: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => const ChannelSearchScreen(),
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.all(scale(8)),
-                                  child: Tooltip(
-                                    message: 'Buscar canais',
-                                    child: Icon(
-                                      Icons.search,
-                                      size: scale(26),
-                                      shadows: _iconShadow,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              FocusableTile(
-                                onSelect: () => openGuideGrid(context),
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: scale(10),
-                                    vertical: scale(8),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.event_note, size: scale(22)),
-                                      SizedBox(width: scale(6)),
-                                      const Text('Guia'),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (_tab == 2 || _tab == 3)
-                              FocusableTile(
-                                onSelect: () => openExplore(
-                                  context,
-                                  _tab == 2
-                                      ? VodSection.movies
-                                      : VodSection.series,
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.all(scale(8)),
-                                  child: Tooltip(
-                                    message: 'Filtrar e ordenar',
-                                    child: Icon(
-                                      Icons.tune,
-                                      size: scale(26),
-                                      shadows: _iconShadow,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (_vodTab)
-                              FocusableTile(
-                                onSelect: _openSearch,
-                                child: Padding(
-                                  padding: EdgeInsets.all(scale(8)),
-                                  child: Tooltip(
-                                    message: 'Buscar',
-                                    child: Icon(
-                                      Icons.search,
-                                      size: scale(26),
-                                      shadows: _iconShadow,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (!_kids)
-                              _SettingsButton(
-                                focusNode: _settingsNode,
-                                active: _tab == kSettingsTab,
-                                onSelect: () => _select(kSettingsTab),
-                              ),
-                            if (_activeProfile case final p?)
-                              FocusableTile(
-                                onSelect: _switchProfile,
-                                child: Padding(
-                                  padding: EdgeInsets.all(scale(8)),
-                                  child: Tooltip(
-                                    message: 'Trocar perfil',
-                                    child: ProfileAvatar(
-                                      avatar: p.avatar,
-                                      size: scale(30),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                          ),
                   ),
                 ),
               ),

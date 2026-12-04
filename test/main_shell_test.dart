@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bbox/app/brand.dart';
 import 'package:bbox/app/home_gate.dart';
 import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
@@ -173,6 +174,22 @@ void main() {
     expect(lupa, findsOneWidget);
     final r = tester.getRect(lupa);
     expect(r.right, lessThanOrEqualTo(400));
+  });
+
+  testWidgets('celular: logotipo e botões em cima, abas na linha de baixo', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpHome(tester, MemoryStorage()..vod = pl());
+    final logo = tester.getRect(find.byType(BrandLogo));
+    final lupa = tester.getRect(find.byTooltip('Buscar'));
+    final inicio = tester.getRect(find.text('Início'));
+    expect(logo.left, 16, reason: 'logotipo na margem do conteúdo');
+    expect((lupa.center.dy - logo.center.dy).abs(), lessThan(4));
+    expect(inicio.top, greaterThan(logo.bottom), reason: 'abas embaixo');
+    expect(inicio.left, 16, reason: 'abas alinhadas com o logotipo');
   });
 
   testWidgets('Ao vivo no celular: sem espaço dobrado da barra de status', (

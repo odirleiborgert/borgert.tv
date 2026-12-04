@@ -79,7 +79,7 @@ class _PosterRowState extends State<PosterRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(scale(40), scale(14), scale(40), 0),
+          padding: EdgeInsets.fromLTRB(scale.edge, scale(14), scale.edge, 0),
           child: Text(
             widget.title,
             style: TextStyle(fontSize: scale(17), fontWeight: FontWeight.w700),
@@ -94,7 +94,9 @@ class _PosterRowState extends State<PosterRow> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
-                padding: EdgeInsets.symmetric(horizontal: scale(34)),
+                padding: EdgeInsets.symmetric(
+                  horizontal: scale.edge - scale(6),
+                ),
                 children: widget.children,
               ),
             ),
