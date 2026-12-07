@@ -327,6 +327,8 @@ class _SectionBody extends ConsumerWidget {
         _ListCard(kind: PlaylistKind.vod),
         SizedBox(height: 16),
         _ListCard(kind: PlaylistKind.highlights),
+        SizedBox(height: 16),
+        _ListCard(kind: PlaylistKind.shows),
       ],
     ),
     SettingsSection.guide =>
@@ -542,7 +544,7 @@ class _Choices<T> extends StatelessWidget {
 }
 
 /// Versão mostrada em Sobre (igual ao pubspec.yaml).
-const kAppVersion = '1.4.7';
+const kAppVersion = '1.5.0';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -587,6 +589,7 @@ class _ListCardState extends ConsumerState<_ListCard> {
     PlaylistKind.channels => 'Canais',
     PlaylistKind.vod => 'Filmes e séries',
     PlaylistKind.highlights => 'Destaques',
+    PlaylistKind.shows => 'Shows',
   };
   PlaylistNotifier get _notifier =>
       ref.read(playlistsProvider(widget.kind).notifier);
@@ -620,6 +623,7 @@ class _ListCardState extends ConsumerState<_ListCard> {
             PlaylistKind.channels => 'de canais',
             PlaylistKind.vod => 'de filmes e séries',
             PlaylistKind.highlights => 'de destaques',
+            PlaylistKind.shows => 'de shows',
           }}?',
         ),
         content: Text(switch (widget.kind) {
@@ -628,6 +632,7 @@ class _ListCardState extends ConsumerState<_ListCard> {
           PlaylistKind.vod => 'Os filmes e séries saem deste aparelho.',
           PlaylistKind.highlights =>
             'Os destaques voltam a ser sorteados da lista de filmes e séries.',
+          PlaylistKind.shows => 'Os shows saem deste aparelho.',
         }),
         actions: [
           TextButton(
@@ -665,6 +670,7 @@ class _ListCardState extends ConsumerState<_ListCard> {
                 PlaylistKind.channels => Icons.live_tv,
                 PlaylistKind.vod => Icons.movie_outlined,
                 PlaylistKind.highlights => Icons.star_outline,
+                PlaylistKind.shows => Icons.music_video,
               }, color: Brand.accent),
               const SizedBox(width: 10),
               Text(_title, style: Theme.of(context).textTheme.titleMedium),

@@ -1,9 +1,12 @@
 package com.bbox.app
 
 import android.app.UiModeManager
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.view.WindowInsets
@@ -27,6 +30,8 @@ class MainActivity : FlutterActivity() {
                         hideSystemBars()
                         result.success(null)
                     }
+                    // Shows: vídeo/playlist do YouTube no app do YouTube.
+                    "openYoutube" -> result.success(openYoutube(call.arguments as String))
                     else -> result.notImplemented()
                 }
             }
@@ -62,6 +67,22 @@ class MainActivity : FlutterActivity() {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = flags
         }
+    }
+
+    // App do YouTube de TV, senão o de celular, senão quem abrir o link.
+    private fun openYoutube(url: String): Boolean {
+        val uri = Uri.parse(url)
+        val packages = listOf("com.google.android.youtube.tv", "com.google.android.youtube", null)
+        for (pkg in packages) {
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+            if (pkg != null) intent.setPackage(pkg)
+            try {
+                startActivity(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+            }
+        }
+        return false
     }
 
     /// Android TV ou TV Box (leanback ou modo TV).

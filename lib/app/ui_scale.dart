@@ -3,13 +3,25 @@ import 'package:material_ui/material_ui.dart';
 
 /// Tamanhos maiores na TV (vista de longe) e ajuste para celular.
 class UiScale {
-  const UiScale._(this.factor, this.isTv, this.isPhone);
+  const UiScale._(
+    this.factor,
+    this.isTv,
+    this.isPhone, {
+    this.tvDevice = false,
+  });
 
   static const normal = UiScale._(1.0, false, false);
 
   final double factor;
+
+  /// Tela grande vista de longe (tamanhos maiores).
   final bool isTv;
   final bool isPhone;
+
+  /// O aparelho é uma Android TV / TV Box, qualquer que seja o tamanho da
+  /// tela (a Falcon Prime desenha em 960×540): controle remoto e teclado da
+  /// TV, que flutua por cima da tela.
+  final bool tvDevice;
 
   double call(double v) => v * factor;
 
@@ -24,10 +36,12 @@ class UiScale {
   /// TV: aparelho Android TV com tela ≥ 1200, ou qualquer tela ≥ 1600.
   static UiScale resolve({required double width, required bool tvDevice}) {
     if ((tvDevice && width >= 1200) || width >= 1600) {
-      return const UiScale._(1.35, true, false);
+      return UiScale._(1.35, true, false, tvDevice: tvDevice);
     }
-    if (width < 600) return const UiScale._(1.0, false, true);
-    return normal;
+    if (width < 600) return UiScale._(1.0, false, true, tvDevice: tvDevice);
+    return tvDevice
+        ? const UiScale._(1.0, false, false, tvDevice: true)
+        : normal;
   }
 
   static UiScale of(BuildContext context) =>
@@ -41,7 +55,9 @@ class UiScaleScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(UiScaleScope old) =>
-      old.scale.factor != scale.factor || old.scale.isPhone != scale.isPhone;
+      old.scale.factor != scale.factor ||
+      old.scale.isPhone != scale.isPhone ||
+      old.scale.tvDevice != scale.tvDevice;
 }
 
 /// Altura de cada linha da barra do topo no celular.

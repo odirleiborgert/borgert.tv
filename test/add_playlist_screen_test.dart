@@ -1,6 +1,7 @@
 import 'package:bbox/app/home_gate.dart';
 import 'package:bbox/app/profile_providers.dart';
 import 'package:bbox/app/providers.dart';
+import 'package:bbox/app/ui_scale.dart';
 import 'package:bbox/core/playlist_loader.dart';
 import 'package:bbox/core/storage.dart';
 import 'package:bbox/core/xtream.dart';
@@ -387,5 +388,72 @@ void main() {
               .isNotEmpty,
       isTrue,
     );
+  });
+
+  group('TV: teclado flutua por cima do campo', () {
+    Future<(MemoryStorage, List<Uri>)> pumpTv(WidgetTester tester) async {
+      final storage = MemoryStorage();
+      final asked = <Uri>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageProvider.overrideWith((ref) async => storage),
+            profileStoreProvider.overrideWith(
+              (ref) async => MemoryProfileStore(),
+            ),
+            playlistLoaderProvider.overrideWithValue(
+              PlaylistLoader(
+                MockClient((r) async {
+                  asked.add(r.url);
+                  return http.Response('x', 404);
+                }),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            home: UiScaleScope(
+              // Falcon Prime: TV que desenha em 960×540.
+              scale: UiScale.resolve(width: 960, tvDevice: true),
+              child: const AddPlaylistScreen(kind: PlaylistKind.shows),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (storage, asked);
+    }
+
+    testWidgets('o texto digitado aparece na faixa do topo', (tester) async {
+      await pumpTv(tester);
+      final field = find.widgetWithText(TextField, 'Link da lista (M3U)');
+      await tester.enterText(field, 'https://servidor/shows.m3u8');
+      await tester.pump();
+      expect(find.byType(TypingBanner), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TypingBanner),
+          matching: find.text('https://servidor/shows.m3u8'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('✓ do teclado vai para Adicionar lista sem enviar', (
+      tester,
+    ) async {
+      final (_, asked) = await pumpTv(tester);
+      final field = find.widgetWithText(TextField, 'Link da lista (M3U)');
+      await tester.enterText(field, 'https://servidor/shows.m3u8');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(asked, isEmpty);
+      expect(find.byType(TypingBanner), findsNothing);
+      final focused = FocusManager.instance.primaryFocus!;
+      expect(focused.debugLabel, 'adicionar-lista');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(asked.single.toString(), 'https://servidor/shows.m3u8');
+      expect(find.text('Não consegui baixar essa lista'), findsOneWidget);
+    });
   });
 }

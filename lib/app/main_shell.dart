@@ -11,6 +11,7 @@ import '../features/lists/lists_screen.dart';
 import '../features/live/channel_search_screen.dart';
 import '../features/live/live_screen.dart';
 import '../features/onboarding/welcome_screen.dart';
+import '../features/shows/shows_screen.dart';
 import '../features/sports/sports_screen.dart';
 import '../features/vod/search_screen.dart';
 import '../features/vod/explore_screen.dart';
@@ -28,9 +29,10 @@ import 'shell_providers.dart';
 import 'ui_scale.dart';
 
 /// Abas em texto; Ajustes ([kSettingsTab]) é a engrenagem à direita.
-const kTabs = ['Início', 'Ao vivo', 'Filmes', 'Séries', 'Esportes'];
+const kTabs = ['Início', 'Ao vivo', 'Filmes', 'Séries', 'Esportes', 'Shows'];
 const kSportsTab = 4;
-const kSettingsTab = 5;
+const kShowsTab = 5;
+const kSettingsTab = 6;
 
 /// Barra de abas no topo + conteúdo da aba.
 class MainShell extends ConsumerStatefulWidget {
@@ -102,6 +104,8 @@ class _MainShellState extends ConsumerState<MainShell> {
           return const _NoChannels();
         }
         return const SportsScreen();
+      case kShowsTab:
+        return const ShowsScreen();
       default:
         return ListsScreen(upTarget: _settingsNode);
     }

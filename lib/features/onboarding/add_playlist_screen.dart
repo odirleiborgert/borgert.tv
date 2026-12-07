@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/brand.dart';
 import '../../app/providers.dart';
+import '../../app/ui_scale.dart';
 import '../../core/playlist_loader.dart';
 import '../../core/storage.dart';
 import '../../core/xtream.dart';
@@ -37,8 +38,47 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
   bool _busy = false;
   String? _error;
 
+  /// Foco de cada campo e o que está sendo digitado agora (faixa da TV).
+  final _nodes = <TextEditingController, FocusNode>{};
+  final _labels = <TextEditingController, (String, bool)>{};
+  TextEditingController? _typing;
+
+  /// Botão principal: o ✓ do teclado da TV leva o foco para ele.
+  final _submitNode = FocusNode(debugLabel: 'adicionar-lista');
+
+  FocusNode _nodeFor(TextEditingController c) =>
+      _nodes.putIfAbsent(c, () => FocusNode()..addListener(_onFieldFocus));
+
+  void _onFieldFocus() {
+    TextEditingController? now;
+    for (final e in _nodes.entries) {
+      if (e.value.hasFocus) now = e.key;
+    }
+    if (now != _typing && mounted) setState(() => _typing = now);
+  }
+
+  /// TV: o teclado flutua por cima da tela e esconde o campo. O ✓ fecha o
+  /// teclado e passa para "Adicionar lista" (dá para conferir o que foi
+  /// digitado antes). Fora da TV, Enter já envia.
+  bool get _tvKeyboard {
+    final scale = UiScale.of(context);
+    return scale.tvDevice || scale.isTv;
+  }
+
+  void _onFieldSubmitted() {
+    if (_tvKeyboard) {
+      _submitNode.requestFocus();
+    } else {
+      _submit();
+    }
+  }
+
   @override
   void dispose() {
+    for (final n in _nodes.values) {
+      n.dispose();
+    }
+    _submitNode.dispose();
     _link.dispose();
     _epg.dispose();
     _server.dispose();
@@ -49,6 +89,7 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
 
   bool get _isChannels => widget.kind == PlaylistKind.channels;
   bool get _isHighlights => widget.kind == PlaylistKind.highlights;
+  bool get _isShows => widget.kind == PlaylistKind.shows;
 
   PlaylistNotifier get _notifier =>
       ref.read(playlistsProvider(widget.kind).notifier);
@@ -102,28 +143,32 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
     bool autofocus = false,
     bool obscure = false,
     TextInputType? keyboard,
-  }) => Shortcuts(
-    shortcuts: const {
-      SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
-      SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
-    },
-    child: TextField(
-      controller: c,
-      autofocus: autofocus,
-      enabled: !_busy,
-      obscureText: obscure,
-      autocorrect: !obscure,
-      enableSuggestions: !obscure,
-      keyboardType: keyboard,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => _submit(),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: const OutlineInputBorder(),
+  }) {
+    _labels[c] = (label, obscure);
+    return Shortcuts(
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
+        SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+      },
+      child: TextField(
+        controller: c,
+        focusNode: _nodeFor(c),
+        autofocus: autofocus,
+        enabled: !_busy,
+        obscureText: obscure,
+        autocorrect: !obscure,
+        enableSuggestions: !obscure,
+        keyboardType: keyboard,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _onFieldSubmitted(),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          border: const OutlineInputBorder(),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _modeButton(String label, bool xtream) {
     final on = _xtream == xtream;
@@ -165,129 +210,216 @@ class _AddPlaylistScreenState extends ConsumerState<AddPlaylistScreen> {
       appBar: widget.popOnDone
           ? AppBar(backgroundColor: Colors.transparent)
           : null,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: FocusTraversalGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(child: BrandLogo(size: 56)),
-                  const SizedBox(height: 16),
-                  Text(
-                    switch (widget.kind) {
-                      PlaylistKind.channels => 'Lista de canais',
-                      PlaylistKind.vod => 'Lista de filmes e séries',
-                      PlaylistKind.highlights => 'Lista de destaques',
-                    },
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _xtream
-                        ? 'Entre com o servidor, usuário e senha que o seu '
-                              'provedor enviou. Ficam guardados só neste aparelho.'
-                        : 'Cole o link da sua lista M3U ou escolha o arquivo. '
-                              'Ela fica guardada só neste aparelho.',
-                    textAlign: TextAlign.center,
-                  ),
-                  if (_isHighlights) ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Uma lista pequena (ex.: só os lançamentos) de onde '
-                      'saem os destaques do Início, de Filmes e de Séries.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Brand.textSecondary),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  // Destaques: só M3U (link ou arquivo).
-                  if (!_isHighlights) ...[
-                    Row(
-                      children: [
-                        _modeButton('Link M3U', false),
-                        const SizedBox(width: 12),
-                        _modeButton('Login Xtream', true),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                  if (_xtream) ...[
-                    _field(
-                      _server,
-                      'Servidor',
-                      hint: 'http://servidor:porta',
-                      keyboard: TextInputType.url,
-                    ),
-                    const SizedBox(height: 12),
-                    _field(_user, 'Usuário'),
-                    const SizedBox(height: 12),
-                    _field(_pass, 'Senha', obscure: true),
-                  ] else
-                    _field(
-                      _link,
-                      'Link da lista (M3U)',
-                      hint: 'http://… ou https://…',
-                      autofocus: true,
-                      keyboard: TextInputType.url,
-                    ),
-                  if (_isChannels) ...[
-                    const SizedBox(height: 12),
-                    _field(
-                      _epg,
-                      'Guia de programação (XMLTV, opcional)',
-                      hint: _xtream
-                          ? 'Deixe em branco para usar o do servidor'
-                          : 'Deixe em branco para usar o da lista',
-                      keyboard: TextInputType.url,
-                    ),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+      body: Stack(
+        children: [
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: FocusTraversalGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(child: BrandLogo(size: 56)),
+                      const SizedBox(height: 16),
+                      Text(
+                        switch (widget.kind) {
+                          PlaylistKind.channels => 'Lista de canais',
+                          PlaylistKind.vod => 'Lista de filmes e séries',
+                          PlaylistKind.highlights => 'Lista de destaques',
+                          PlaylistKind.shows => 'Lista de shows',
+                        },
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  if (_busy)
-                    Column(
-                      children: [
-                        const CircularProgressIndicator(),
-                        SizedBox(height: 8),
-                        Text(_xtream ? 'Entrando…' : 'Lendo a lista…'),
-                      ],
-                    )
-                  else ...[
-                    FilledButton(
-                      onPressed: _submit,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(_xtream ? 'Entrar' : 'Adicionar lista'),
-                      ),
-                    ),
-                    if (!_xtream) ...[
                       const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _pickFile,
-                        child: const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: Text('Escolher arquivo'),
-                        ),
+                      Text(
+                        _xtream
+                            ? 'Entre com o servidor, usuário e senha que o seu '
+                                  'provedor enviou. Ficam guardados só neste aparelho.'
+                            : 'Cole o link da sua lista M3U ou escolha o arquivo. '
+                                  'Ela fica guardada só neste aparelho.',
+                        textAlign: TextAlign.center,
                       ),
+                      if (_isHighlights) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Uma lista pequena (ex.: só os lançamentos) de onde '
+                          'saem os destaques do Início, de Filmes e de Séries.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Brand.textSecondary),
+                        ),
+                      ],
+                      if (_isShows) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Links do YouTube (vídeos ou playlists) e links '
+                          'diretos de vídeo. O group-title de cada item vira '
+                          'o nome da fileira.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Brand.textSecondary),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      // Destaques e shows: só M3U (link ou arquivo).
+                      if (!_isHighlights && !_isShows) ...[
+                        Row(
+                          children: [
+                            _modeButton('Link M3U', false),
+                            const SizedBox(width: 12),
+                            _modeButton('Login Xtream', true),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                      if (_xtream) ...[
+                        _field(
+                          _server,
+                          'Servidor',
+                          hint: 'http://servidor:porta',
+                          keyboard: TextInputType.url,
+                        ),
+                        const SizedBox(height: 12),
+                        _field(_user, 'Usuário'),
+                        const SizedBox(height: 12),
+                        _field(_pass, 'Senha', obscure: true),
+                      ] else
+                        _field(
+                          _link,
+                          'Link da lista (M3U)',
+                          hint: 'http://… ou https://…',
+                          autofocus: true,
+                          keyboard: TextInputType.url,
+                        ),
+                      if (_isChannels) ...[
+                        const SizedBox(height: 12),
+                        _field(
+                          _epg,
+                          'Guia de programação (XMLTV, opcional)',
+                          hint: _xtream
+                              ? 'Deixe em branco para usar o do servidor'
+                              : 'Deixe em branco para usar o da lista',
+                          keyboard: TextInputType.url,
+                        ),
+                      ],
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      if (_busy)
+                        Column(
+                          children: [
+                            const CircularProgressIndicator(),
+                            SizedBox(height: 8),
+                            Text(_xtream ? 'Entrando…' : 'Lendo a lista…'),
+                          ],
+                        )
+                      else ...[
+                        FilledButton(
+                          focusNode: _submitNode,
+                          onPressed: _submit,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(_xtream ? 'Entrar' : 'Adicionar lista'),
+                          ),
+                        ),
+                        if (!_xtream) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton(
+                            onPressed: _pickFile,
+                            child: const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Text('Escolher arquivo'),
+                            ),
+                          ),
+                        ],
+                      ],
                     ],
-                  ],
-                ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          if (_typing case final c? when _tvKeyboard)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: TypingBanner(
+                controller: c,
+                label: _labels[c]?.$1 ?? '',
+                obscure: _labels[c]?.$2 ?? false,
+              ),
+            ),
+        ],
       ),
     );
   }
+}
+
+/// TV: o que está sendo digitado, no topo da tela (o teclado da TV flutua
+/// por cima do meio e de baixo e esconde o campo).
+class TypingBanner extends StatelessWidget {
+  const TypingBanner({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.obscure = false,
+  });
+  final TextEditingController controller;
+  final String label;
+  final bool obscure;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    bottom: false,
+    child: Container(
+      margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+      decoration: BoxDecoration(
+        color: Brand.surfaceHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Brand.accent, width: 2),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 16)],
+      ),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final text = controller.text;
+          final shown = obscure ? '•' * text.length : text;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Digitando: $label',
+                style: const TextStyle(
+                  color: Brand.textSecondary,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                shown.isEmpty ? '(vazio)' : shown,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  color: shown.isEmpty ? Brand.textDisabled : Brand.textPrimary,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }

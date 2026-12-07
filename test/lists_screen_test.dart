@@ -92,8 +92,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(storage.vod, isNull);
     expect(storage.playlist, isNotNull);
-    // Filmes e séries e Destaques (que o teste não preenche).
-    expect(find.text('Nenhuma lista'), findsNWidgets(2));
+    // Filmes e séries, Destaques e Shows (que o teste não preenche).
+    expect(find.text('Nenhuma lista'), findsNWidgets(3));
   });
 
   testWidgets('atualizar com erro mostra a mensagem e mantém a lista', (

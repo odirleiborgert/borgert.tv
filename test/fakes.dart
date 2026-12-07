@@ -18,6 +18,7 @@ class MemoryStorage extends Storage {
   SavedPlaylist? playlist;
   SavedPlaylist? vod;
   SavedPlaylist? highlights;
+  SavedPlaylist? shows;
   String? lastChannelUrl;
   EpgGuide? epg;
 
@@ -30,6 +31,7 @@ class MemoryStorage extends Storage {
     PlaylistKind.channels => playlist,
     PlaylistKind.vod => vod,
     PlaylistKind.highlights => highlights,
+    PlaylistKind.shows => shows,
   };
   @override
   Future<void> savePlaylist(
@@ -43,6 +45,8 @@ class MemoryStorage extends Storage {
         vod = p;
       case PlaylistKind.highlights:
         highlights = p;
+      case PlaylistKind.shows:
+        shows = p;
     }
   }
 
@@ -53,6 +57,10 @@ class MemoryStorage extends Storage {
   Future<void> removePlaylist(PlaylistKind kind) async {
     if (kind == PlaylistKind.highlights) {
       highlights = null;
+      return;
+    }
+    if (kind == PlaylistKind.shows) {
+      shows = null;
       return;
     }
     if (kind == PlaylistKind.vod) {

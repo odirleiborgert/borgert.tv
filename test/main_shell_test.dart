@@ -51,7 +51,7 @@ void main() {
 
   testWidgets('com canais → abas e Ao vivo', (tester) async {
     await pumpHome(tester, MemoryStorage()..playlist = pl());
-    for (final t in ['Ao vivo', 'Filmes', 'Séries', 'Esportes']) {
+    for (final t in ['Ao vivo', 'Filmes', 'Séries', 'Esportes', 'Shows']) {
       expect(find.text(t), findsWidgets, reason: t);
     }
     // Ajustes é a engrenagem, não uma aba em texto.

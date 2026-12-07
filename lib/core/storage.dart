@@ -88,16 +88,18 @@ class SavedPlaylist {
   );
 }
 
-/// Tipos de lista: canais, filmes e séries, e destaques (uma lista pequena
+/// Tipos de lista: canais, filmes e séries, destaques (uma lista pequena
 /// de onde saem os títulos sorteados do Início e das abas — o catálogo
-/// completo pode levar mais de um minuto para montar numa TV Box).
+/// completo pode levar mais de um minuto para montar numa TV Box) e shows
+/// (vídeos e playlists, quase sempre do YouTube, da aba Shows).
 enum PlaylistKind {
   channels,
   vod,
-  highlights;
+  highlights,
+  shows;
 
   /// Lista de filmes e séries (monta catálogo na leitura).
-  bool get isVod => this != channels;
+  bool get isVod => this == vod || this == highlights;
 }
 
 /// Guarda as listas, o último canal e o guia em arquivos dentro de [dir].
@@ -406,6 +408,7 @@ class Storage {
       _playlistFile(PlaylistKind.channels),
       _playlistFile(PlaylistKind.vod),
       _playlistFile(PlaylistKind.highlights),
+      _playlistFile(PlaylistKind.shows),
       _lastChannel,
       _epg,
       _progress,
